@@ -111,6 +111,12 @@ export interface ZephyrexClientExtension {
   signInAlternatives?: SignInAlternative[];
   /** Sign-in modes this extension turns on: `{ magical: true }` for magic links, `{ passkey: true }` for passkeys. */
   authModes?: { magical?: boolean; passkey?: boolean };
+
+  /**
+   * Sources this extension's pages need in the app's Content-Security-Policy, merged with the app's
+   * own (e.g. a payment provider's hosts, only once the app configures it).
+   */
+  contentSecurityPolicy?: CspAdditions;
 }
 
 export interface ZephyrexConfig {
@@ -153,6 +159,12 @@ export interface ZephyrexConfig {
      * and `/waitlist` (which every app gets): e.g. `['/pricing', '/about']`.
      */
     visitorPaths?: readonly string[];
+    /**
+     * Whether markdown shows remote media (on by default): images from any https host and YouTube
+     * embeds. `false` keeps both out of the Content-Security-Policy, for an app that never renders
+     * user markdown with them.
+     */
+    remoteMedia?: boolean;
   };
   auth?: {
     /**
@@ -181,7 +193,12 @@ export interface ZephyrexConfig {
     /** Serve only the landing page (pre-launch). */
     landingOnly?: boolean;
   };
-  /** Sources the app adds to the framework's Content-Security-Policy, e.g. an analytics host. */
+  /**
+   * Sources the app adds to the framework's Content-Security-Policy, e.g. an analytics host. The
+   * framework's own third-party hosts come in only with the feature that needs them: reCAPTCHA with
+   * `auth.recaptchaSiteKey`, Gravatar with `app.gravatar`, remote images and YouTube with
+   * `app.remoteMedia`, and a provider's hosts from the extension that loads it.
+   */
   contentSecurityPolicy?: CspAdditions;
   /**
    * Public values beyond APP_URI, COOKIE_DOMAIN and ENV that this app reads from runtime env with

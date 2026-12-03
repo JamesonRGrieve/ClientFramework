@@ -3,7 +3,7 @@ import { render } from '@testing-library/react';
 import { createElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { paymentExtension as registered } from 'zephyrex/extensions';
-import { paymentExtension } from './extension';
+import { paymentExtension, STRIPE_CSP_ADDITIONS } from './extension';
 
 describe('paymentExtension', () => {
   it('is the registered payment extension, with the subscribe page open to the 402 redirect', () => {
@@ -23,5 +23,10 @@ describe('paymentExtension', () => {
     );
     expect(tables.map((table) => table?.getAttribute('pricing-table-id'))).toEqual(['prctbl_1']);
     expect(tables.map((table) => table?.getAttribute('publishable-key'))).toEqual(['pk_1']);
+  });
+
+  it('brings Stripe’s hosts into the app’s policy only with a pricing table', () => {
+    expect(paymentExtension().contentSecurityPolicy).toBeUndefined();
+    expect(paymentExtension({ pricingTableId: 'prctbl_1' }).contentSecurityPolicy).toBe(STRIPE_CSP_ADDITIONS);
   });
 });

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { contentSecurityPolicy, mintNonce, upgradesInsecure } from './contentSecurityPolicy';
+import { contentSecurityPolicy, type CspFeatures, mintNonce, upgradesInsecure } from './contentSecurityPolicy';
 
 const UPGRADE = 'upgrade-insecure-requests';
+const SCRIPT_SRC = 'script-src';
+const GOOGLE = 'https://www.google.com';
 
 const directive = (policy: string, name: string): string[] =>
   policy
@@ -14,7 +16,7 @@ const directive = (policy: string, name: string): string[] =>
 describe('contentSecurityPolicy', () => {
   it('runs scripts only by nonce or from a trusted script, with no plugins, framing or base rewrites', () => {
     const policy = contentSecurityPolicy({ nonce: 'abc', development: false });
-    const scripts = directive(policy, 'script-src');
+    const scripts = directive(policy, SCRIPT_SRC);
     expect(scripts).toEqual(expect.arrayContaining(["'self'", "'strict-dynamic'", "'nonce-abc'"]));
     expect(scripts).not.toContain("'unsafe-inline'");
     expect(policy).toContain("object-src 'none'");
@@ -34,25 +36,51 @@ describe('contentSecurityPolicy', () => {
     expect(contentSecurityPolicy({ nonce: 'n', development: false, upgradeInsecure: false })).not.toContain(UPGRADE);
   });
 
-  it('lets the provider frames in', () => {
-    const frameSources = directive(contentSecurityPolicy({ nonce: 'n', development: false }), 'frame-src');
-    expect(frameSources).toEqual(expect.arrayContaining(['https://js.stripe.com', 'https://www.google.com']));
+  it('names no third party until a feature needs one', () => {
+    const policy = contentSecurityPolicy({ nonce: 'n', development: false });
+    expect(directive(policy, SCRIPT_SRC)).toEqual(["'self'", "'strict-dynamic'", "'nonce-n'"]);
+    expect(directive(policy, 'img-src')).toEqual(["'self'", 'data:', 'blob:']);
+    expect(directive(policy, 'frame-src')).toEqual(["'none'"]);
+  });
+
+  it('lets in each feature’s hosts only when it is on', () => {
+    const policy = (features: CspFeatures): string => contentSecurityPolicy({ nonce: 'n', development: false, features });
+    const recaptcha = policy({ recaptcha: true });
+    expect(directive(recaptcha, SCRIPT_SRC)).toEqual(expect.arrayContaining([GOOGLE, 'https://www.gstatic.com']));
+    expect(directive(recaptcha, 'frame-src')).toEqual([GOOGLE]);
+    expect(directive(recaptcha, 'img-src')).not.toContain('https:');
+
+    const media = policy({ remoteMedia: true });
+    expect(directive(media, 'img-src')).toContain('https:');
+    expect(directive(media, 'frame-src')).toEqual(['https://www.youtube.com']);
+    expect(directive(media, SCRIPT_SRC)).not.toContain(GOOGLE);
+
+    expect(directive(policy({ gravatar: true }), 'img-src')).toEqual([
+      "'self'",
+      'data:',
+      'blob:',
+      'https://www.gravatar.com',
+    ]);
   });
 
   it('allows what the dev server needs only in development', () => {
     const policy = contentSecurityPolicy({ nonce: 'n', development: true });
-    expect(directive(policy, 'script-src')).toContain("'unsafe-eval'");
+    expect(directive(policy, SCRIPT_SRC)).toContain("'unsafe-eval'");
     expect(directive(policy, 'connect-src')).toContain('ws:');
     expect(policy).not.toContain(UPGRADE);
   });
 
-  it('adds an app’s sources without repeating the framework’s', () => {
+  it('adds the app’s and its extensions’ sources without repeating the framework’s', () => {
     const policy = contentSecurityPolicy({
       nonce: 'n',
       development: false,
-      additions: { 'connect-src': ["'self'", 'https://analytics.example.org'] },
+      additions: [
+        { 'connect-src': ["'self'", 'https://analytics.example.org'] },
+        { 'frame-src': ['https://js.stripe.com'] },
+      ],
     });
     expect(directive(policy, 'connect-src')).toEqual(["'self'", 'https://analytics.example.org']);
+    expect(directive(policy, 'frame-src')).toEqual(['https://js.stripe.com']);
   });
 });
 

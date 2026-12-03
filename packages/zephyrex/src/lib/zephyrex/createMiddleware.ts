@@ -2,7 +2,7 @@
 import { createAuthMiddleware } from '@zephyrex/auth/auth.middleware';
 import { NextResponse, type NextRequest } from 'next/server.js';
 import { accountsEnabled, DEFAULT_AUTH_PATH } from './authPath';
-import { contentSecurityPolicy, mintNonce, upgradesInsecure } from './contentSecurityPolicy';
+import { contentSecurityPolicy, type CspFeatures, mintNonce, upgradesInsecure } from './contentSecurityPolicy';
 import { PUBLIC_ENV_COOKIE, publicEnvCookieValue, runtimePublicEnv } from './publicEnv';
 import { sessionOnlyAuthPaths } from './pages/user/authPagesConfig';
 import { type SignupGate, signupDecision, signupGateFromEnv } from './signupGate';
@@ -80,6 +80,22 @@ const CSP_HEADER = 'Content-Security-Policy';
 const NOT_FOUND_ROUTE = '/_not-found';
 
 /**
+ * The third-party features the policy lets in, from the config: reCAPTCHA once a site key is set,
+ * Gravatar unless the app turns it off, and markdown's remote media unless the app turns it off.
+ * An app without accounts shows neither sign-in pages nor a user's picture.
+ */
+function cspFeaturesFor(
+  config: Pick<ZephyrexConfig, 'auth'> & { app?: Pick<ZephyrexConfig['app'], 'gravatar' | 'remoteMedia'> },
+): CspFeatures {
+  const accounts = accountsEnabled(config);
+  return {
+    recaptcha: accounts && (config.auth?.recaptchaSiteKey ?? '') !== '',
+    gravatar: accounts && config.app?.gravatar !== false,
+    remoteMedia: config.app?.remoteMedia !== false,
+  };
+}
+
+/**
  * Next.js middleware that first turns the sign-up page away when sign-up is closed, or sends it to the
  * welcome page under single sign-on (`REGISTRATION_MODE`, see signupGate), then runs the session guard, then any app hooks, then every extension's
  * hooks, in that order. The first hook that activates answers the request; otherwise the request
@@ -87,7 +103,9 @@ const NOT_FOUND_ROUTE = '/_not-found';
  * nonce, which the continuing request also carries so Next stamps it on its own scripts.
  */
 export function createMiddleware(
-  config: Pick<ZephyrexConfig, 'server' | 'auth' | 'extensions' | 'contentSecurityPolicy' | 'runtimeEnv'>,
+  config: Pick<ZephyrexConfig, 'server' | 'auth' | 'extensions' | 'contentSecurityPolicy' | 'runtimeEnv'> & {
+    app?: Pick<ZephyrexConfig['app'], 'gravatar' | 'remoteMedia'>;
+  },
   options?: {
     hooks?: MiddlewareHook[];
     builtinHooks?: readonly MiddlewareHook[];
@@ -113,6 +131,13 @@ export function createMiddleware(
   const publicCookie = publicEnvCookieValue(publicValues);
   const upgradeInsecure = upgradesInsecure(development, publicValues['APP_URI'] ?? process.env.NEXT_PUBLIC_APP_URI);
   const proxyTo = apiProxyFor(config);
+  const cspFeatures = cspFeaturesFor(config);
+  const cspAdditions = [
+    ...(config.extensions ?? []).flatMap((ext) =>
+      ext.contentSecurityPolicy === undefined ? [] : [ext.contentSecurityPolicy],
+    ),
+    ...(config.contentSecurityPolicy === undefined ? [] : [config.contentSecurityPolicy]),
+  ];
 
   return async function middleware(req: NextRequest): Promise<NextResponse> {
     const nonce = mintNonce();
@@ -120,7 +145,8 @@ export function createMiddleware(
       nonce,
       development,
       upgradeInsecure,
-      ...(config.contentSecurityPolicy === undefined ? {} : { additions: config.contentSecurityPolicy }),
+      features: cspFeatures,
+      additions: cspAdditions,
     });
     const finish = (response: NextResponse): NextResponse => {
       response.headers.set('x-next-pathname', req.nextUrl.pathname);

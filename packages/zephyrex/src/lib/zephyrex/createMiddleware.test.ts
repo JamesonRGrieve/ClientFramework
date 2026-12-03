@@ -94,6 +94,34 @@ describe('createMiddleware', () => {
     expect(response.headers.get(CSP)).toContain('https://analytics.example.org');
   });
 
+  it('lets in only the third parties the config turns on, and the extensions’ own sources', async () => {
+    const policyFor = async (config: Parameters<typeof createMiddleware>[0]): Promise<string> => {
+      const response = await createMiddleware(config, { builtinHooks: [] })(request());
+      return response.headers.get(CSP) ?? '';
+    };
+    const defaults = await policyFor(CONFIG);
+    expect(defaults).toContain('https://www.gravatar.com');
+    expect(defaults).toContain('https://www.youtube.com');
+    expect(defaults).not.toContain('https://www.google.com');
+    expect(defaults).not.toContain('https://js.stripe.com');
+
+    expect(await policyFor({ ...CONFIG, auth: { recaptchaSiteKey: 'site' } })).toContain('https://www.gstatic.com');
+
+    const lite = await policyFor({
+      ...CONFIG,
+      auth: { enabled: false, recaptchaSiteKey: 'site' },
+      app: { remoteMedia: false },
+    });
+    expect(lite).not.toMatch(/https:/);
+    expect(lite).toContain("frame-src 'none'");
+
+    const paid = await policyFor({
+      ...CONFIG,
+      extensions: [{ name: 'payment', contentSecurityPolicy: { 'frame-src': ['https://js.stripe.com'] } }],
+    });
+    expect(paid).toContain('frame-src https://www.youtube.com https://js.stripe.com');
+  });
+
   it('guards nothing, and needs no API, for an app without accounts', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
