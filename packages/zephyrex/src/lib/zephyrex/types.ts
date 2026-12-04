@@ -239,7 +239,10 @@ export interface ZephyrexConfig {
    * app's own, then each extension's) where they were.
    */
   navOrder?: readonly string[];
-  /** Urls of sidebar entries not to show: an extension's own entry the app lists elsewhere, or not at all. */
+  /**
+   * Urls of pages the sidebar doesn't show at all. To replace an extension's entry, list the page in
+   * the app's own `navItems` instead: the sidebar keeps the first entry for each url.
+   */
   navHidden?: readonly string[];
   pageSlots?: PageSlots;
   overrides?: Record<string, ComponentType>;

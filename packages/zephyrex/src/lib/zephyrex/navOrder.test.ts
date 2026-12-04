@@ -28,4 +28,11 @@ describe('orderNav', () => {
       '/plans',
     ]);
   });
+
+  it('keeps one entry per url, the first listed, so the app’s own replaces an extension’s', () => {
+    const own = { title: 'People', url: '/genealogy', group: 'People' };
+    const extension = { title: 'Family tree', url: '/genealogy' };
+    const nav = orderNav([item('/home'), own, extension, item('/home')], {});
+    expect(nav).toEqual([item('/home'), own]);
+  });
 });

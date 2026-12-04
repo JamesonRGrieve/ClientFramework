@@ -2,15 +2,20 @@
 import type { NavItemDefinition } from './types';
 
 /**
- * The sidebar's entries in the app's order: `hidden` urls dropped (an extension's own entry the app
- * lists elsewhere, or not at all), then the urls `order` names, in its order, then every other
- * entry where it was. Only top-level entries are moved or dropped; an entry keeps its children.
+ * The sidebar's entries in the app's order. One entry per url, the first listed: the app's own
+ * `navItems` come before each extension's, so an app that lists a page itself replaces the
+ * extension's entry for it (its own title and group) with no config. Then `hidden` urls are
+ * dropped (a page not to show at all), the urls `order` names come first, in its order, and every
+ * other entry stays where it was. Only top-level entries are moved or dropped; an entry keeps its
+ * children.
  */
 export function orderNav(
   items: readonly NavItemDefinition[],
   { order = [], hidden = [] }: { order?: readonly string[] | undefined; hidden?: readonly string[] | undefined },
 ): NavItemDefinition[] {
-  const shown = items.filter((item) => !hidden.includes(item.url));
+  const shown = items.filter(
+    (item, index) => !hidden.includes(item.url) && items.findIndex((other) => other.url === item.url) === index,
+  );
   const named = order.flatMap((url) => shown.filter((item) => item.url === url));
   return [...named, ...shown.filter((item) => !order.includes(item.url))];
 }
