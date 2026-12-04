@@ -3,6 +3,7 @@ import type { SignInAlternative } from '@zephyrex/auth';
 import type { ComponentType, LazyExoticComponent, ReactNode } from 'react';
 import type { NextRequest, NextResponse } from 'next/server.js';
 import type { CspAdditions } from './contentSecurityPolicy';
+import type { SecurityHeadersConfig } from './securityHeaders';
 import type { PageSlots } from './PageSlots';
 import type { Role } from './pages/team/teamModel';
 
@@ -136,6 +137,11 @@ export interface ZephyrexConfig {
      * `127.0.0.1` to `localhost`, which can resolve to ::1 while the API listens on IPv4 only.
      */
     fallbackUpstreamUrl?: string;
+    /**
+     * The security headers every page carries beside the CSP (see securityHeaders): HSTS off for an
+     * edition served over plain HTTP, Permissions-Policy entries over the defaults.
+     */
+    securityHeaders?: SecurityHeadersConfig;
     /**
      * Whether the middleware proxies `/v1` and `/graphql` under a relative `baseUrl` to `upstreamUrl`
      * (default true). False for an app whose own route handlers answer those paths (a lite edition,

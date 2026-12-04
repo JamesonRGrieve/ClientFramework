@@ -5,6 +5,7 @@ import { accountsEnabled, DEFAULT_AUTH_PATH } from './authPath';
 import { contentSecurityPolicy, type CspFeatures, mintNonce, upgradesInsecure } from './contentSecurityPolicy';
 import { PUBLIC_ENV_COOKIE, publicEnvCookieValue, runtimePublicEnv } from './publicEnv';
 import { sessionOnlyAuthPaths } from './pages/user/authPagesConfig';
+import { securityHeaders } from './securityHeaders';
 import { type SignupGate, signupDecision, signupGateFromEnv } from './signupGate';
 import type { MiddlewareHook, ZephyrexClientExtension, ZephyrexConfig } from './types';
 
@@ -85,6 +86,8 @@ export function apiProxyFor({ server }: Pick<ZephyrexConfig, 'server'>): ((url: 
 /** The request header that carries this response's CSP nonce to server components. */
 export const NONCE_HEADER = 'x-nonce';
 const CSP_HEADER = 'Content-Security-Policy';
+/** The page's path, on the request for the app's layouts to read; never sent to the browser. */
+export const PATHNAME_HEADER = 'x-next-pathname';
 /** Next's own not-found page: rendered at this path, it answers 404. */
 const NOT_FOUND_ROUTE = '/_not-found';
 
@@ -108,8 +111,10 @@ function cspFeaturesFor(
  * Next.js middleware that first turns the sign-up page away when sign-up is closed, or sends it to the
  * welcome page under single sign-on (`REGISTRATION_MODE`, see signupGate), then runs the session guard, then any app hooks, then every extension's
  * hooks, in that order. The first hook that activates answers the request; otherwise the request
- * continues. Every response carries `x-next-pathname` and a Content-Security-Policy with a fresh
- * nonce, which the continuing request also carries so Next stamps it on its own scripts.
+ * continues. Every response carries a Content-Security-Policy with a fresh nonce, which the
+ * continuing request also carries so Next stamps it on its own scripts, and the security headers
+ * (securityHeaders: nosniff, framing, referrer, Permissions-Policy, HSTS in production). The page's
+ * path reaches the app as the request's `x-next-pathname`, never in the response.
  */
 export function createMiddleware(
   config: Pick<ZephyrexConfig, 'server' | 'auth' | 'extensions' | 'contentSecurityPolicy' | 'runtimeEnv'> & {
@@ -141,6 +146,7 @@ export function createMiddleware(
   const upgradeInsecure = upgradesInsecure(development, publicValues['APP_URI'] ?? process.env.NEXT_PUBLIC_APP_URI);
   const proxyTo = apiProxyFor(config);
   const cspFeatures = cspFeaturesFor(config);
+  const pageHeaders = securityHeaders(config.server.securityHeaders, { production: !development });
   const cspAdditions = [
     ...(config.extensions ?? []).flatMap((ext) =>
       ext.contentSecurityPolicy === undefined ? [] : [ext.contentSecurityPolicy],
@@ -158,8 +164,10 @@ export function createMiddleware(
       additions: cspAdditions,
     });
     const finish = (response: NextResponse): NextResponse => {
-      response.headers.set('x-next-pathname', req.nextUrl.pathname);
       response.headers.set(CSP_HEADER, policy);
+      for (const [name, value] of pageHeaders) {
+        response.headers.set(name, value);
+      }
       // The browser's copy of the instance's public values, refreshed when they change.
       if (req.cookies.get(PUBLIC_ENV_COOKIE)?.value !== publicCookie) {
         response.cookies.set(PUBLIC_ENV_COOKIE, publicCookie, {
@@ -175,6 +183,7 @@ export function createMiddleware(
       const headers = new Headers(req.headers);
       headers.set(NONCE_HEADER, nonce);
       headers.set(CSP_HEADER, policy);
+      headers.set(PATHNAME_HEADER, req.nextUrl.pathname);
       return headers;
     };
     const continueRequest = (): NextResponse => NextResponse.next({ request: { headers: requestHeaders() } });

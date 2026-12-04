@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// The security headers come from zephyrex's middleware (server.securityHeaders in the config);
+// zephyrexNextConfig adds what only next.config can: no X-Powered-By, nosniff on static files.
+const { zephyrexNextConfig } = require('zephyrex/next-config');
 const withSerwist = require('@serwist/next').default({
   swSrc: 'src/app/sw.ts',
   swDest: 'public/sw.js',
@@ -13,14 +16,6 @@ const ENV = (process.env.ENV || process.env.NODE_ENV || 'development').toLowerCa
  * COOKIE_DOMAIN stay out of `env` below, which Next would inline at build.
  */
 const APP_URI = process.env.APP_URI || 'http://localhost:1109';
-
-const SECURITY_HEADERS = [
-  { key: 'X-Content-Type-Options', value: 'nosniff' },
-  { key: 'X-Frame-Options', value: 'DENY' },
-  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-  { key: 'Permissions-Policy', value: 'camera=(), geolocation=(), microphone=(self)' },
-  ...(ENV === 'production' ? [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' }] : []),
-];
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -42,11 +37,8 @@ const nextConfig = {
   // The API is served on this origin, so its HttpOnly session cookie is first-party: zephyrex's
   // middleware proxies /v1 and /graphql to the runtime API_URI (a rewrite here is fixed at build).
   async headers() {
-    return [
-      { source: '/:path*', headers: SECURITY_HEADERS },
-      { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' }] },
-    ];
+    return [{ source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' }] }];
   },
 };
 
-module.exports = withSerwist(nextConfig);
+module.exports = withSerwist(zephyrexNextConfig(nextConfig));

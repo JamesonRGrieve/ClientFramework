@@ -50,7 +50,9 @@ describe('createMiddleware', () => {
     const response = await middleware(request());
     expect(log).toEqual(['builtin', 'app', 'extension']);
     expect(response.headers.get(CONTINUES)).toBe('1');
-    expect(response.headers.get('x-next-pathname')).toBe('/team/1');
+    // The page's path goes to the app on the request, never to the browser.
+    expect(response.headers.get('x-middleware-request-x-next-pathname')).toBe('/team/1');
+    expect(response.headers.get('x-next-pathname')).toBeNull();
   });
 
   it('answers with the first activating hook and skips the rest', async () => {
@@ -62,7 +64,22 @@ describe('createMiddleware', () => {
     const response = await middleware(request());
     expect(log).toEqual(['first']);
     expect(response.headers.get('location')).toBe(`${ORIGIN}/elsewhere`);
-    expect(response.headers.get('x-next-pathname')).toBe('/team/1');
+    expect(response.headers.get('x-next-pathname')).toBeNull();
+  });
+
+  it('sends the security headers on every page, with the app’s permissions and HSTS choice', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const app = createMiddleware(
+      { server: { ...CONFIG.server, securityHeaders: { permissions: { microphone: '(self)' } } } },
+      { builtinHooks: [] },
+    );
+    const response = await app(request());
+    expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(response.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
+    expect(response.headers.get('Permissions-Policy')).toContain('microphone=(self)');
+    expect(response.headers.get('Strict-Transport-Security')).toContain('max-age=');
+    const lan = createMiddleware({ server: { ...CONFIG.server, securityHeaders: { hsts: false } } }, { builtinHooks: [] });
+    expect((await lan(request())).headers.get('Strict-Transport-Security')).toBeNull();
   });
 
   it('lets a throwing hook fail the request instead of silently skipping auth', async () => {

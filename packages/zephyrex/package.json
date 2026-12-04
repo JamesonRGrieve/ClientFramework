@@ -70,6 +70,10 @@
       "types": "./dist/lib/zephyrex/createMiddleware.d.ts",
       "default": "./dist/lib/zephyrex/createMiddleware.js"
     },
+    "./next-config": {
+      "types": "./dist/lib/zephyrex/nextConfig.d.ts",
+      "default": "./dist/lib/zephyrex/nextConfig.js"
+    },
     "./publicEnv": {
       "types": "./dist/lib/zephyrex/publicEnv.d.ts",
       "default": "./dist/lib/zephyrex/publicEnv.js"

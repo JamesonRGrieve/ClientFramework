@@ -8,6 +8,8 @@ const config: ZephyrexConfig = {
     baseUrl: '',
     // Where a dev machine with no API_URI finds the API.
     fallbackUpstreamUrl: 'http://127.0.0.1:1996',
+    // The chat input's voice button records in the page itself.
+    securityHeaders: { permissions: { microphone: '(self)' } },
   },
   app: {
     name: process.env.NEXT_PUBLIC_APP_NAME ?? 'Zephyrex',
