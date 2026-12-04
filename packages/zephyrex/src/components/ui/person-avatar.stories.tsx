@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
-import { PersonAvatar } from './person-avatar';
+import { AvatarStack, PersonAvatar, PersonChip } from './person-avatar';
 import { personTones } from './person-tone';
 
 const meta: Meta<typeof PersonAvatar> = {
@@ -34,4 +34,14 @@ export const AView: Story = {
       </div>
     );
   },
+};
+
+/** A person in a sentence or a list, with a note. */
+export const Chip: Story = {
+  render: () => <PersonChip id='u-alex' name='Alex Chen' note='partner' />,
+};
+
+/** Several people at a glance, with "+n" past the max. */
+export const Stack: Story = {
+  render: () => <AvatarStack people={[...PEOPLE, { name: 'Robin Ng' }]} max={3} size='md' />,
 };

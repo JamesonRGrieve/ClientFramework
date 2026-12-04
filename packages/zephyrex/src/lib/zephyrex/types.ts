@@ -216,6 +216,13 @@ export interface ZephyrexConfig {
   extensions?: ZephyrexClientExtension[];
   pages?: RouteDefinition[];
   navItems?: NavItemDefinition[];
+  /**
+   * The sidebar's order by url: the entries named here first, in this order, then the rest (the
+   * app's own, then each extension's) where they were.
+   */
+  navOrder?: readonly string[];
+  /** Urls of sidebar entries not to show: an extension's own entry the app lists elsewhere, or not at all. */
+  navHidden?: readonly string[];
   pageSlots?: PageSlots;
   overrides?: Record<string, ComponentType>;
 }

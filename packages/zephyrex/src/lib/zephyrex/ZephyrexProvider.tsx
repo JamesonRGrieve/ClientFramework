@@ -2,9 +2,9 @@
 'use client';
 
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { orderNav } from './navOrder';
 import type { ZephyrexConfig, NavItemDefinition, RouteDefinition, ZephyrexClientExtension } from './types';
-import type { PageSlots } from './PageSlots';
-import { PageSlotsProvider } from './PageSlots';
+import { type PageSlots, PageSlotsProvider } from './PageSlots';
 
 interface ZephyrexContextValue {
   config: ZephyrexConfig;
@@ -45,7 +45,10 @@ export function ZephyrexProvider({ config, children }: { config: ZephyrexConfig;
     return {
       config,
       routes: [...(config.pages ?? []), ...extensionRoutes],
-      navItems: [...(config.navItems ?? []), ...extensionNavItems],
+      navItems: orderNav([...(config.navItems ?? []), ...extensionNavItems], {
+        order: config.navOrder,
+        hidden: config.navHidden,
+      }),
       activeExtensions: extensions,
     };
   }, [config]);
@@ -55,7 +58,7 @@ export function ZephyrexProvider({ config, children }: { config: ZephyrexConfig;
     [config],
   );
 
-  let tree = <>{children}</>;
+  let tree: ReactNode = children;
 
   const extensionProviders = (config.extensions ?? []).flatMap((ext) => ext.providers ?? []);
   for (const Provider of extensionProviders) {
