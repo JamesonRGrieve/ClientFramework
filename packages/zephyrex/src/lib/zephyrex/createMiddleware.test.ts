@@ -82,17 +82,22 @@ describe('createMiddleware', () => {
     expect((await lan(request())).headers.get('Strict-Transport-Security')).toBeNull();
   });
 
-  it('answers security.txt from the app’s contact, and robots.txt unless the app serves its own', async () => {
+  it('answers security.txt from the app’s contact, and robots.txt only when the app asks for it', async () => {
     const app = createMiddleware(
-      { ...CONFIG, app: { securityContact: 'security@example.com' } },
+      {
+        ...CONFIG,
+        app: { securityContact: 'security@example.com', robotsTxt: true },
+        auth: { privateRoutes: ['/team'] },
+      },
       { builtinHooks: [recording([], 'guard', true)] },
     );
     const security = await app(request('/.well-known/security.txt'));
     expect(security.headers.get('content-type')).toBe('text/plain; charset=utf-8');
     expect(await security.text()).toContain('Contact: mailto:security@example.com\n');
-    expect(await (await app(request('/robots.txt'))).text()).toContain('Disallow: /api/');
+    expect(await (await app(request('/robots.txt'))).text()).toContain('Disallow: /team\n');
 
-    const own = createMiddleware({ ...CONFIG, app: { robotsTxt: false } }, { builtinHooks: [] });
+    // The app's own app/robots.ts answers unless it opts in: the middleware would hide it.
+    const own = createMiddleware(CONFIG, { builtinHooks: [] });
     expect((await own(request('/.well-known/security.txt'))).headers.get(CONTINUES)).toBe('1');
     expect((await own(request('/robots.txt'))).headers.get(CONTINUES)).toBe('1');
   });

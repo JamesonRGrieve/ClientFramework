@@ -187,10 +187,15 @@ export interface ZephyrexConfig {
     /** The app's vulnerability disclosure policy, for security.txt's Policy line. */
     securityPolicyUrl?: string;
     /**
-     * The middleware's default robots.txt (on by default): the site may be crawled, the API and
-     * account pages not. `false` for an app that serves its own (an `app/robots.ts`).
+     * `true` to have the middleware serve robots.txt (off by default): the site may be crawled, but
+     * not the API, the account pages or `auth.privateRoutes`. Off, an app's own `app/robots.ts`
+     * answers: the middleware runs before the app's routes, so a default would hide it. Behind
+     * Cloudflare with its managed robots.txt on, the edge answers /robots.txt or changes it, so
+     * check what the public URL returns (Atmosfar, 2026-12-04).
      */
     robotsTxt?: boolean;
+    /** `true` when the app serves `/sitemap.xml`, so the framework's robots.txt names it. */
+    sitemap?: boolean;
   };
   auth?: {
     /**

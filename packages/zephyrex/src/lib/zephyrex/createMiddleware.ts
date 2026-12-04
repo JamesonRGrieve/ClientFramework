@@ -108,6 +108,34 @@ function cspFeaturesFor(
   };
 }
 
+/** The app settings behind the files the middleware answers itself. */
+type WellKnownKeys = 'securityContact' | 'securityPolicyUrl' | 'robotsTxt' | 'sitemap';
+
+/**
+ * The plain-text files the middleware answers itself, by path: security.txt when the app names a
+ * contact, robots.txt when it opts in. Built once, when the server starts.
+ */
+function wellKnownFiles(
+  {
+    app,
+    auth,
+  }: { app?: Pick<ZephyrexConfig['app'], WellKnownKeys>; auth?: Pick<NonNullable<ZephyrexConfig['auth']>, 'privateRoutes'> },
+  /** Unset in a build without NEXT_PUBLIC_APP_URI (tests), whatever its type says. */
+  appUri: string | undefined,
+): Map<string, string> {
+  const origin = (appUri ?? '').replace(/\/$/, '');
+  const files = new Map<string, string>();
+  const contact = app?.securityContact ?? '';
+  if (contact !== '') {
+    files.set(SECURITY_TXT_PATH, securityTxt({ contact, policy: app?.securityPolicyUrl, origin, now: new Date() }));
+  }
+  if (app?.robotsTxt === true) {
+    const sitemap = app.sitemap === true && origin !== '' ? `${origin}/sitemap.xml` : undefined;
+    files.set(ROBOTS_TXT_PATH, robotsTxt({ privateRoutes: auth?.privateRoutes, sitemap }));
+  }
+  return files;
+}
+
 /**
  * Next.js middleware that first turns the sign-up page away when sign-up is closed, or sends it to the
  * welcome page under single sign-on (`REGISTRATION_MODE`, see signupGate), then runs the session guard, then any app hooks, then every extension's
@@ -119,7 +147,7 @@ function cspFeaturesFor(
  */
 export function createMiddleware(
   config: Pick<ZephyrexConfig, 'server' | 'auth' | 'extensions' | 'contentSecurityPolicy' | 'runtimeEnv'> & {
-    app?: Pick<ZephyrexConfig['app'], 'gravatar' | 'remoteMedia' | 'securityContact' | 'securityPolicyUrl' | 'robotsTxt'>;
+    app?: Pick<ZephyrexConfig['app'], 'gravatar' | 'remoteMedia' | WellKnownKeys>;
   },
   options?: {
     hooks?: MiddlewareHook[];
@@ -149,23 +177,7 @@ export function createMiddleware(
   const cspFeatures = cspFeaturesFor(config);
   const pageHeaders = securityHeaders(config.server.securityHeaders, { production: !development });
   // The files every site is asked for, fixed when the server starts (security.txt's Expires with it).
-  const contact = config.app?.securityContact ?? '';
-  const wellKnown = new Map<string, string>([
-    ...(contact === ''
-      ? []
-      : [
-          [
-            SECURITY_TXT_PATH,
-            securityTxt({
-              contact,
-              policy: config.app?.securityPolicyUrl,
-              origin: publicValues['APP_URI'] ?? process.env.NEXT_PUBLIC_APP_URI,
-              now: new Date(),
-            }),
-          ] as [string, string],
-        ]),
-    ...(config.app?.robotsTxt === false ? [] : [[ROBOTS_TXT_PATH, robotsTxt()] as [string, string]]),
-  ]);
+  const wellKnown = wellKnownFiles(config, publicValues['APP_URI'] ?? process.env.NEXT_PUBLIC_APP_URI);
   const cspAdditions = [
     ...(config.extensions ?? []).flatMap((ext) =>
       ext.contentSecurityPolicy === undefined ? [] : [ext.contentSecurityPolicy],

@@ -36,10 +36,29 @@ export function securityTxt({
   return `${lines.join('\n')}\n`;
 }
 
+/** What crawlers are always kept out of: the API, and a person's account pages. */
+const ROBOTS_DISALLOWED = ['/api/', '/v1/', '/user/'];
+
 /**
- * The default robots.txt: everything public may be crawled, but not the API or a person's account
- * pages. An app with its own sets `app.robotsTxt: false` and serves its own.
+ * The framework's robots.txt, for an app that opts in (`app.robotsTxt: true`): everything public
+ * may be crawled, but not the API, the account pages or the app's private routes; and where the
+ * sitemap is, when the app serves one.
  */
-export function robotsTxt(): string {
-  return ['User-agent: *', 'Allow: /', 'Disallow: /api/', 'Disallow: /v1/', 'Disallow: /user/', ''].join('\n');
+export function robotsTxt({
+  privateRoutes = [],
+  sitemap,
+}: {
+  /** `auth.privateRoutes`: path prefixes that need a signed-in user, so nothing a crawler can read. */
+  privateRoutes?: readonly string[] | undefined;
+  /** The sitemap's full URL; none when the app serves no sitemap or its origin is unknown. */
+  sitemap?: string | undefined;
+}): string {
+  const disallowed = [...new Set([...ROBOTS_DISALLOWED, ...privateRoutes])];
+  return [
+    'User-agent: *',
+    'Allow: /',
+    ...disallowed.map((path) => `Disallow: ${path}`),
+    ...(sitemap === undefined ? [] : ['', `Sitemap: ${sitemap}`]),
+    '',
+  ].join('\n');
 }

@@ -32,6 +32,21 @@ describe('securityTxt', () => {
 
 describe('robotsTxt', () => {
   it('allows the site and keeps crawlers out of the API and account pages', () => {
-    expect(robotsTxt()).toBe('User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /v1/\nDisallow: /user/\n');
+    expect(robotsTxt({})).toBe('User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /v1/\nDisallow: /user/\n');
+  });
+
+  it('keeps crawlers out of the app’s private routes too, and names the sitemap', () => {
+    const text = robotsTxt({ privateRoutes: ['/team', '/user/'], sitemap: 'https://app.example.com/sitemap.xml' });
+    expect(text.split('\n')).toEqual([
+      'User-agent: *',
+      'Allow: /',
+      'Disallow: /api/',
+      'Disallow: /v1/',
+      'Disallow: /user/',
+      'Disallow: /team',
+      '',
+      'Sitemap: https://app.example.com/sitemap.xml',
+      '',
+    ]);
   });
 });
