@@ -6,6 +6,7 @@ import { z } from 'zod';
 import {
   ApiError,
   etagOf,
+  LIST_MAX_ROWS,
   LIST_PAGE_SIZE,
   parseRetryAfter,
   RateLimitError,
@@ -31,6 +32,7 @@ const HTTP_SERVER_ERROR = 500;
 /** What a 500 with no readable body says. */
 const UNREADABLE_500 = 'The server answered 500';
 const HTTP_BAD_GATEWAY = 502;
+const HTTP_BAD_REQUEST = 400;
 const NOT_FOUND_BODY = '{"detail":"Not found"}';
 const RETRY_AFTER_SECONDS = 2;
 const MS = 1000;
@@ -195,11 +197,11 @@ describe('ZephyrexClient', () => {
     const Row = z.object({ id: z.string() });
     const ROUTE = '/v1/key';
 
-    it('walks the pages in order until the server says there are no more', async () => {
+    it('starts by cursor and walks on by offset when the server gives no next_cursor', async () => {
       const fetchMock = reply(page([{ id: 'a' }], true), page([{ id: 'b' }], false));
       await expect(client().list(ROUTE, 'keys', Row, { team_id: 't1' })).resolves.toEqual([{ id: 'a' }, { id: 'b' }]);
       expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-        `${BASE}${ROUTE}?team_id=t1&offset=0&limit=${LIST_PAGE_SIZE}`,
+        `${BASE}${ROUTE}?team_id=t1&cursor=&limit=${LIST_PAGE_SIZE}`,
         `${BASE}${ROUTE}?team_id=t1&offset=${LIST_PAGE_SIZE}&limit=${LIST_PAGE_SIZE}`,
       ]);
     });
@@ -210,6 +212,65 @@ describe('ZephyrexClient', () => {
       const fetchMock = reply(page([], true));
       await expect(client().list(ROUTE, 'keys', Row)).resolves.toEqual([]);
       expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('stops at maxRows with a dev warning, asking only for the rows it still needs', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const rows = (from: number, count: number): { id: string }[] =>
+        Array.from({ length: count }, (_, index) => ({ id: String(from + index) }));
+      const fetchMock = reply(page(rows(0, LIST_PAGE_SIZE), true), page(rows(LIST_PAGE_SIZE, 50), true));
+      const read = await client().list(ROUTE, 'keys', Row, {}, { maxRows: LIST_PAGE_SIZE + 50 });
+      expect(read).toHaveLength(LIST_PAGE_SIZE + 50);
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+        `${BASE}${ROUTE}?cursor=&limit=${LIST_PAGE_SIZE}`,
+        `${BASE}${ROUTE}?offset=${LIST_PAGE_SIZE}&limit=50`,
+      ]);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining(`list ${ROUTE} stopped at maxRows`));
+      warn.mockRestore();
+    });
+
+    it('bounds an unbounded call at LIST_MAX_ROWS', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const full = page(
+        Array.from({ length: LIST_PAGE_SIZE }, (_, index) => ({ id: String(index) })),
+        true,
+      );
+      const fetchMock = vi.fn<typeof fetch>(async () => Promise.resolve(full.clone()));
+      vi.stubGlobal('fetch', fetchMock);
+      await expect(client().list(ROUTE, 'keys', Row)).resolves.toHaveLength(LIST_MAX_ROWS);
+      expect(fetchMock).toHaveBeenCalledTimes(LIST_MAX_ROWS / LIST_PAGE_SIZE);
+      warn.mockRestore();
+    });
+
+    it('pages by the server cursor when it gives next_cursor, echoing it as given', async () => {
+      const keyed = (rows: { id: string }[], cursor: string | null): Response => {
+        const pagination = { has_more: cursor !== null, next_cursor: cursor, total: null };
+        return new Response(JSON.stringify({ keys: rows, pagination }), { status: HTTP_OK });
+      };
+      const fetchMock = reply(keyed([{ id: 'a' }], 'opaque:a/1'), keyed([{ id: 'b' }], null));
+      await expect(client().list(ROUTE, 'keys', Row)).resolves.toEqual([{ id: 'a' }, { id: 'b' }]);
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+        `${BASE}${ROUTE}?cursor=&limit=${LIST_PAGE_SIZE}`,
+        `${BASE}${ROUTE}?cursor=opaque%3Aa%2F1&limit=${LIST_PAGE_SIZE}`,
+      ]);
+    });
+
+    it('reads by offset from the first page when the query sets its own order or position', async () => {
+      const fetchMock = reply(page([{ id: 'a' }], false));
+      await client().list(ROUTE, 'keys', Row, { sort_by: 'name' });
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+        `${BASE}${ROUTE}?sort_by=name&offset=0&limit=${LIST_PAGE_SIZE}`,
+      ]);
+    });
+
+    it('falls back to offset when the server refuses the cursor', async () => {
+      const refused = new Response('{"detail":"unknown parameter"}', { status: HTTP_BAD_REQUEST });
+      const fetchMock = reply(refused, page([{ id: 'a' }], false));
+      await expect(client().list(ROUTE, 'keys', Row)).resolves.toEqual([{ id: 'a' }]);
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+        `${BASE}${ROUTE}?cursor=&limit=${LIST_PAGE_SIZE}`,
+        `${BASE}${ROUTE}?offset=0&limit=${LIST_PAGE_SIZE}`,
+      ]);
     });
 
     it('rejects rows that do not match the schema', async () => {

@@ -9,8 +9,16 @@ export { accountsEnabled, DEFAULT_AUTH_PATH, MANAGE_PAGE } from './authPath';
 export type { CspAdditions, CspDirective } from './contentSecurityPolicy';
 
 // API Client
-export { ZephyrexClient, ApiError, PaymentRequiredError, RateLimitError, StaleWriteError, etagOf } from './client';
-export type { ZephyrexClientConfig, JsonValue, JsonBody, Versioned } from './client';
+export {
+  ZephyrexClient,
+  ApiError,
+  PaymentRequiredError,
+  RateLimitError,
+  StaleWriteError,
+  etagOf,
+  LIST_MAX_ROWS,
+} from './client';
+export type { ZephyrexClientConfig, JsonValue, JsonBody, ListOptions, Versioned } from './client';
 
 // Data Hooks
 export {

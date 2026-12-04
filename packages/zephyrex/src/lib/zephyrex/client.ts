@@ -3,6 +3,7 @@
 
 import { csrfHeaders, etagOf, SESSION_CREDENTIALS, type Versioned } from '@zephyrex/auth';
 import { z } from 'zod';
+import { devWarning } from '@/lib/log';
 
 const MAX_RETRIES = 3;
 const BASE_BACKOFF_MS = 1000;
@@ -111,6 +112,9 @@ export class StaleWriteError extends ApiError {
 }
 
 const PAYMENT_REQUIRED = 402;
+const BAD_REQUEST = 400;
+/** Query keys that fix the order or position of a list, which keyset paging refuses (a 400). */
+const OFFSET_ONLY_PARAMS = ['offset', 'page', 'sort_by', 'sort_order'];
 
 const PaymentRequiredBodySchema = z.object({
   detail: z.object({
@@ -164,7 +168,21 @@ export { etagOf, type Versioned };
 /** How many rows `list` asks for per page. */
 export const LIST_PAGE_SIZE = 100;
 
-const ListPageSchema = z.looseObject({ pagination: z.object({ has_more: z.boolean() }).optional() });
+/**
+ * The most rows `list` reads unless the caller names its own `maxRows`. Offset pages cost more the
+ * deeper they go (the server rescans every earlier row), so an unbounded list of a large table can
+ * take minutes: 2,400 rows took 25 requests and about 20 s for the last page on rpg-ai dev.
+ */
+export const LIST_MAX_ROWS = 1000;
+
+/** How `list` reads: `maxRows` bounds it (`Infinity` reads every row; use that only on small tables). */
+export interface ListOptions {
+  maxRows?: number;
+}
+
+const ListPageSchema = z.looseObject({
+  pagination: z.looseObject({ has_more: z.boolean(), next_cursor: z.string().nullish() }).optional(),
+});
 
 /** Retry-After as milliseconds: delta-seconds or an HTTP date, else the base backoff. */
 export function parseRetryAfter(res: Response): number {
@@ -282,20 +300,54 @@ export class ZephyrexClient {
   }
 
   /**
-   * Every row of a paginated list route (`{ <key>: [...], pagination: { has_more } }`), walking
-   * `offset`/`limit` pages until the server says there are no more. Each page decides whether there
-   * is a next, so they are fetched one after another. `params` is the rest of each page's query.
+   * The rows of a paginated list route (`{ <key>: [...], pagination: { has_more } }`), page after
+   * page until the server says there are no more or `maxRows` (default `LIST_MAX_ROWS`) are read;
+   * hitting the bound is a dev warning, since the caller should filter instead.
+   *
+   * Pages are read by keyset (`cursor=`, then each page's `pagination.next_cursor`, echoed as given,
+   * never built or parsed), so a deep page costs what the first does; rows then come in id order.
+   * A query that sets its own order or position (`sort_by`, `sort_order`, `offset`, `page`) is read
+   * by `offset`/`limit` instead, and so is a server that refuses the cursor (400 on the first page)
+   * or gives none. `params` is the rest of each page's query.
    */
-  async list<T>(path: string, key: string, itemSchema: z.ZodType<T>, params: Record<string, string> = {}): Promise<T[]> {
-    const fromOffset = async (offset: number): Promise<T[]> => {
-      const query = { ...params, offset: String(offset), limit: String(LIST_PAGE_SIZE) };
-      const page = ListPageSchema.parse(await this.get(path, query));
-      const items = z.array(itemSchema).parse(new Map(Object.entries(page)).get(key));
+  async list<T>(
+    path: string,
+    key: string,
+    itemSchema: z.ZodType<T>,
+    params: Record<string, string> = {},
+    { maxRows = LIST_MAX_ROWS }: ListOptions = {},
+  ): Promise<T[]> {
+    // An offset page advances by what was asked for, as the server counts it, not by what came back.
+    const from = async (cursor: string | null, offset: number, read: number): Promise<T[]> => {
+      const limit = Math.min(LIST_PAGE_SIZE, maxRows - read);
+      const position: Record<string, string> = cursor === null ? { offset: String(offset) } : { cursor };
+      const page = ListPageSchema.parse(await this.get(path, { ...params, ...position, limit: String(limit) }));
+      const items = z
+        .array(itemSchema)
+        .parse(new Map(Object.entries(page)).get(key))
+        .slice(0, maxRows - read);
+      const got = read + items.length;
       if (page.pagination?.has_more !== true || items.length === 0) {
         return items;
       }
-      return [...items, ...(await fromOffset(offset + LIST_PAGE_SIZE))];
+      if (got >= maxRows) {
+        devWarning(
+          `list ${path} stopped at maxRows ${String(maxRows)} with more rows on the server: filter it, or pass a larger maxRows`,
+        );
+        return items;
+      }
+      return [...items, ...(await from(page.pagination.next_cursor ?? null, offset + limit, got))];
     };
-    return fromOffset(0);
+    if (OFFSET_ONLY_PARAMS.some((name) => Object.hasOwn(params, name))) {
+      return from(null, 0, 0);
+    }
+    try {
+      return await from('', 0, 0);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === BAD_REQUEST) {
+        return from(null, 0, 0);
+      }
+      throw error;
+    }
   }
 }
