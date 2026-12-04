@@ -4,11 +4,10 @@ import type { ZephyrexConfig } from 'zephyrex';
 
 const config: ZephyrexConfig = {
   server: {
-    // Same origin: next.config.js proxies /v1 and /graphql to API_URI.
+    // Same origin: the middleware proxies /v1 and /graphql to API_URI, read at runtime.
     baseUrl: '',
-    // An empty API_URI in .env means "use the default".
-    upstreamUrl:
-      process.env.API_URI !== undefined && process.env.API_URI !== '' ? process.env.API_URI : 'http://localhost:1996',
+    // Where a dev machine with no API_URI finds the API.
+    fallbackUpstreamUrl: 'http://127.0.0.1:1996',
   },
   app: {
     name: process.env.NEXT_PUBLIC_APP_NAME ?? 'Zephyrex',

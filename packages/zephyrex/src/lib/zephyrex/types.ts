@@ -126,8 +126,16 @@ export interface ZephyrexConfig {
      * origin: '' or '/api' with the app proxying `/v1` and `/graphql` to `upstreamUrl`.
      */
     baseUrl: string;
-    /** Where the Next server reaches the API (the proxy target), e.g. `http://server:1996`. */
+    /**
+     * Where the Next server reaches the API (the proxy target), e.g. `http://127.0.0.1:1996`. Leave it
+     * unset to read `API_URI` from the environment at runtime, so one build serves every deployment.
+     */
     upstreamUrl?: string;
+    /**
+     * The upstream when neither `upstreamUrl` nor `API_URI` is set (a dev machine). Prefer
+     * `127.0.0.1` to `localhost`, which can resolve to ::1 while the API listens on IPv4 only.
+     */
+    fallbackUpstreamUrl?: string;
     /**
      * Whether the middleware proxies `/v1` and `/graphql` under a relative `baseUrl` to `upstreamUrl`
      * (default true). False for an app whose own route handlers answer those paths (a lite edition,

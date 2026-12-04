@@ -18,9 +18,9 @@ Create `src/zephyrex.config.ts`:
 import type { ZephyrexConfig } from 'zephyrex';
 
 const config: ZephyrexConfig = {
-  // The browser calls the API on the app's own origin; the Next server proxies it to upstreamUrl.
-  // `||`, not `??`: an .env that ships `API_URI=` (empty) should still fall back.
-  server: { baseUrl: '', upstreamUrl: process.env.API_URI || 'http://localhost:1996' },
+  // The browser calls the API on the app's own origin; the middleware proxies it to API_URI, read at
+  // runtime (an empty API_URI counts as unset), else to fallbackUpstreamUrl.
+  server: { baseUrl: '', fallbackUpstreamUrl: 'http://127.0.0.1:1996' },
   app: { name: 'My App' },
   auth: {
     privateRoutes: ['/team', '/provider'],
@@ -36,16 +36,9 @@ export default config;
 ```
 
 Sessions are the server's HttpOnly cookies (`zx_session`, plus `zx_csrf` for writes), so the API must be
-same-origin. Proxy it in `next.config.js`:
-
-```js
-async rewrites() {
-  return [
-    { source: '/v1/:path*', destination: `${process.env.API_URI}/v1/:path*` },
-    { source: '/graphql', destination: `${process.env.API_URI}/graphql` },
-  ];
-},
-```
+same-origin. The middleware proxies `/v1/*` and `/graphql` to the upstream at runtime, so the app's
+middleware matcher must include those paths (`'/v1/:path*'`, `'/graphql'`). Leave `upstreamUrl` unset
+to take `API_URI` from the environment at runtime; set it only to pin one upstream in code.
 
 An app that serves the API in-process can use `baseUrl: '/api'` instead. For OAuth sign-in, allow
 `<app>/user/close/<provider>` in the server's redirect allowlist.
@@ -142,7 +135,7 @@ import { useUser, useRole, useTeams, useClient, useProviders } from 'zephyrex';
 The template app reads these in `zephyrex.config.ts` and `next.config.js`:
 
 ```
-API_URI=http://localhost:1996      # where the Next server reaches the API (proxy target)
+API_URI=http://127.0.0.1:1996      # where the Next server reaches the API, read at runtime (proxy target)
 APP_URI=http://localhost:1109      # the app's public address (cookie domain, metadata)
 PRIVATE_ROUTES=/team,/provider
 ```

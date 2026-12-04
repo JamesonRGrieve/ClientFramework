@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { NextRequest, NextResponse } from 'next/server.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apiBaseFor, apiProxyFor, createMiddleware } from './createMiddleware';
+import { apiBaseFor, apiProxyFor, createMiddleware, upstreamFor } from './createMiddleware';
 import { PUBLIC_ENV_COOKIE } from './publicEnv';
 import type { MiddlewareHook } from './types';
 
@@ -271,6 +271,7 @@ describe('apiProxyFor', () => {
   });
 
   it('proxies nothing for an absolute base, with no upstream, or when the app opts out', () => {
+    vi.stubEnv('API_URI', '');
     expect(apiProxyFor({ server: { baseUrl: API_ORIGIN, upstreamUrl: UPSTREAM } })).toBeUndefined();
     expect(apiProxyFor({ server: { baseUrl: '' } })).toBeUndefined();
     // A lite edition answers /api/v1 itself, with its own origin as the upstream: no proxy loop.
@@ -280,18 +281,46 @@ describe('apiProxyFor', () => {
   });
 });
 
+describe('upstreamFor', () => {
+  const FALLBACK = 'http://127.0.0.1:1996';
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('takes the configured upstream first, then API_URI at runtime, then the fallback', () => {
+    vi.stubEnv('API_URI', 'http://api.internal:2001/');
+    expect(upstreamFor({ server: { baseUrl: '', upstreamUrl: UPSTREAM, fallbackUpstreamUrl: FALLBACK } })).toBe(UPSTREAM);
+    expect(upstreamFor({ server: { baseUrl: '', fallbackUpstreamUrl: FALLBACK } })).toBe('http://api.internal:2001');
+    vi.stubEnv('API_URI', '');
+    expect(upstreamFor({ server: { baseUrl: '', fallbackUpstreamUrl: FALLBACK } })).toBe(FALLBACK);
+    expect(upstreamFor({ server: { baseUrl: '' } })).toBe('');
+  });
+
+  it('lets the runtime API_URI serve the proxy and the session check with no upstream in code', () => {
+    vi.stubEnv('API_URI', UPSTREAM);
+    expect(apiBaseFor({ server: { baseUrl: '' } })).toBe(UPSTREAM);
+    expect(apiProxyFor({ server: { baseUrl: '' } })?.(new URL(`${ORIGIN}/v1/user`))?.href).toBe(`${UPSTREAM}/v1/user`);
+  });
+});
+
 describe('apiBaseFor', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('is the upstream, else an absolute base', () => {
     expect(apiBaseFor({ server: { baseUrl: '/api', upstreamUrl: 'http://server:1996/' } })).toBe('http://server:1996');
     expect(apiBaseFor({ server: { baseUrl: 'https://api.example.com/' } })).toBe(API_ORIGIN);
   });
 
   it('takes an empty upstream as none', () => {
+    vi.stubEnv('API_URI', '');
     expect(apiBaseFor({ server: { baseUrl: API_ORIGIN, upstreamUrl: '' } })).toBe(API_ORIGIN);
     expect(() => apiBaseFor({ server: { baseUrl: '/api', upstreamUrl: ' ' } })).toThrow(UPSTREAM_REQUIRED);
   });
 
   it('refuses a same-origin base with no upstream rather than trust the request’s host', () => {
+    vi.stubEnv('API_URI', '');
     expect(() => apiBaseFor({ server: { baseUrl: '/api' } })).toThrow(UPSTREAM_REQUIRED);
     expect(() => apiBaseFor({ server: { baseUrl: '' } })).toThrow(UPSTREAM_REQUIRED);
     expect(() => createMiddleware({ server: { baseUrl: '' } })).toThrow(UPSTREAM_REQUIRED);

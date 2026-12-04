@@ -14,17 +14,26 @@ export { type RegistrationMode, type SignupGate, signupGateFromEnv } from './sig
 const ABSOLUTE_URL = /^https?:\/\//;
 
 /**
- * Where the Next server reaches the API: the configured upstream, else an absolute `baseUrl`. It is
- * never taken from the request (its Host header is the client's to choose, and session checks send
- * the user's cookie there), so a same-origin `baseUrl` needs `upstreamUrl`.
+ * Where the Next server reaches the API: `server.upstreamUrl`, else `API_URI` from the runtime
+ * environment, else `server.fallbackUpstreamUrl`, with no trailing slash. An empty value (an `.env`
+ * that ships `API_URI=`) counts as unset. `''` when none is set.
+ */
+export function upstreamFor({ server }: Pick<ZephyrexConfig, 'server'>): string {
+  const candidates = [server.upstreamUrl, process.env.API_URI, server.fallbackUpstreamUrl];
+  return (candidates.map((value) => value?.trim() ?? '').find((value) => value !== '') ?? '').replace(/\/$/, '');
+}
+
+/**
+ * Where the Next server reaches the API: the upstream (`upstreamFor`), else an absolute `baseUrl`. It
+ * is never taken from the request (its Host header is the client's to choose, and session checks
+ * send the user's cookie there), so a same-origin `baseUrl` needs an upstream.
  */
 export function apiBaseFor({ server }: Pick<ZephyrexConfig, 'server'>): string {
-  // An empty upstream (an `.env` that ships `API_URI=`) is no upstream.
-  const upstream = server.upstreamUrl?.trim() ?? '';
-  const base = (upstream === '' ? server.baseUrl : upstream).replace(/\/$/, '');
+  const upstream = upstreamFor({ server });
+  const base = upstream === '' ? server.baseUrl.replace(/\/$/, '') : upstream;
   if (!ABSOLUTE_URL.test(base)) {
     throw new Error(
-      `ZephyrexConfig.server.upstreamUrl is required when baseUrl is same-origin ('${server.baseUrl}'): it is where the Next server reaches the API.`,
+      `ZephyrexConfig.server.upstreamUrl is required when baseUrl is same-origin ('${server.baseUrl}'): it is where the Next server reaches the API. Set it, API_URI at runtime, or server.fallbackUpstreamUrl.`,
     );
   }
   return base;
@@ -47,8 +56,8 @@ const API_PATHS = ['/v1/', '/graphql'];
 
 /**
  * The proxy to the API for a same-origin app: `/v1/*` and `/graphql` (under a relative `baseUrl`) go
- * to the upstream from runtime env. A next.config rewrite would be fixed at build, so one build could
- * not reach a dev and a prod API. None for an absolute `baseUrl`, with no upstream, or with `proxyApi`
+ * to the upstream (`upstreamFor`, read at runtime). A next.config rewrite would be fixed at build,
+ * so one build could not reach a dev and a prod API. None for an absolute `baseUrl`, with no upstream, or with `proxyApi`
  * false (an app that answers those paths itself).
  *
  * The middleware only proxies what its matcher sends it. An app whose `proxy.ts` (or `middleware.ts`)
@@ -59,7 +68,7 @@ const API_PATHS = ['/v1/', '/graphql'];
  */
 export function apiProxyFor({ server }: Pick<ZephyrexConfig, 'server'>): ((url: URL) => URL | undefined) | undefined {
   const prefix = server.baseUrl.replace(/\/$/, '');
-  const upstream = server.upstreamUrl?.trim().replace(/\/$/, '') ?? '';
+  const upstream = upstreamFor({ server });
   if (server.proxyApi === false || ABSOLUTE_URL.test(prefix) || !ABSOLUTE_URL.test(upstream)) {
     return undefined;
   }
