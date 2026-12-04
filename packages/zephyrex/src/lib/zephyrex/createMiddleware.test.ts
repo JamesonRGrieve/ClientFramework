@@ -82,6 +82,21 @@ describe('createMiddleware', () => {
     expect((await lan(request())).headers.get('Strict-Transport-Security')).toBeNull();
   });
 
+  it('answers security.txt from the app’s contact, and robots.txt unless the app serves its own', async () => {
+    const app = createMiddleware(
+      { ...CONFIG, app: { securityContact: 'security@example.com' } },
+      { builtinHooks: [recording([], 'guard', true)] },
+    );
+    const security = await app(request('/.well-known/security.txt'));
+    expect(security.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+    expect(await security.text()).toContain('Contact: mailto:security@example.com\n');
+    expect(await (await app(request('/robots.txt'))).text()).toContain('Disallow: /api/');
+
+    const own = createMiddleware({ ...CONFIG, app: { robotsTxt: false } }, { builtinHooks: [] });
+    expect((await own(request('/.well-known/security.txt'))).headers.get(CONTINUES)).toBe('1');
+    expect((await own(request('/robots.txt'))).headers.get(CONTINUES)).toBe('1');
+  });
+
   it('lets a throwing hook fail the request instead of silently skipping auth', async () => {
     const failing: MiddlewareHook = async () => Promise.reject(new Error('boom'));
     const middleware = createMiddleware(CONFIG, { builtinHooks: [failing] });

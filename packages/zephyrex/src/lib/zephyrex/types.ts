@@ -179,6 +179,18 @@ export interface ZephyrexConfig {
      * user markdown with them.
      */
     remoteMedia?: boolean;
+    /**
+     * Where to report a vulnerability (`mailto:` or `https:`; a bare address is taken as email). The
+     * middleware serves `/.well-known/security.txt` (RFC 9116) from it; none without one.
+     */
+    securityContact?: string;
+    /** The app's vulnerability disclosure policy, for security.txt's Policy line. */
+    securityPolicyUrl?: string;
+    /**
+     * The middleware's default robots.txt (on by default): the site may be crawled, the API and
+     * account pages not. `false` for an app that serves its own (an `app/robots.ts`).
+     */
+    robotsTxt?: boolean;
   };
   auth?: {
     /**

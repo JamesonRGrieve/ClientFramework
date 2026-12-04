@@ -8,6 +8,7 @@ import { sessionOnlyAuthPaths } from './pages/user/authPagesConfig';
 import { securityHeaders } from './securityHeaders';
 import { type SignupGate, signupDecision, signupGateFromEnv } from './signupGate';
 import type { MiddlewareHook, ZephyrexClientExtension, ZephyrexConfig } from './types';
+import { ROBOTS_TXT_PATH, robotsTxt, SECURITY_TXT_PATH, securityTxt } from './wellKnown';
 
 /** An app that builds its own gate (to log it, say) reads the environment the way this does. */
 export { type RegistrationMode, type SignupGate, signupGateFromEnv } from './signupGate';
@@ -118,7 +119,7 @@ function cspFeaturesFor(
  */
 export function createMiddleware(
   config: Pick<ZephyrexConfig, 'server' | 'auth' | 'extensions' | 'contentSecurityPolicy' | 'runtimeEnv'> & {
-    app?: Pick<ZephyrexConfig['app'], 'gravatar' | 'remoteMedia'>;
+    app?: Pick<ZephyrexConfig['app'], 'gravatar' | 'remoteMedia' | 'securityContact' | 'securityPolicyUrl' | 'robotsTxt'>;
   },
   options?: {
     hooks?: MiddlewareHook[];
@@ -147,6 +148,24 @@ export function createMiddleware(
   const proxyTo = apiProxyFor(config);
   const cspFeatures = cspFeaturesFor(config);
   const pageHeaders = securityHeaders(config.server.securityHeaders, { production: !development });
+  // The files every site is asked for, fixed when the server starts (security.txt's Expires with it).
+  const contact = config.app?.securityContact ?? '';
+  const wellKnown = new Map<string, string>([
+    ...(contact === ''
+      ? []
+      : [
+          [
+            SECURITY_TXT_PATH,
+            securityTxt({
+              contact,
+              policy: config.app?.securityPolicyUrl,
+              origin: publicValues['APP_URI'] ?? process.env.NEXT_PUBLIC_APP_URI,
+              now: new Date(),
+            }),
+          ] as [string, string],
+        ]),
+    ...(config.app?.robotsTxt === false ? [] : [[ROBOTS_TXT_PATH, robotsTxt()] as [string, string]]),
+  ]);
   const cspAdditions = [
     ...(config.extensions ?? []).flatMap((ext) =>
       ext.contentSecurityPolicy === undefined ? [] : [ext.contentSecurityPolicy],
@@ -200,6 +219,10 @@ export function createMiddleware(
     const upstream = proxyTo?.(req.nextUrl);
     if (upstream !== undefined) {
       return NextResponse.rewrite(upstream);
+    }
+    const file = wellKnown.get(req.nextUrl.pathname);
+    if (file !== undefined) {
+      return finish(new NextResponse(file, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }));
     }
     const signup = gate === undefined ? undefined : signupDecision(new URL(req.url), authPath, gate);
     if (signup?.kind === 'redirect') {
