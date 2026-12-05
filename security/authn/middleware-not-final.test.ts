@@ -11,29 +11,29 @@
 import { describe, expect, it } from 'vitest';
 import { applicationSources, sourceText } from '../sourceFiles';
 
+const MUTATION_METHODS = ['axios.post', 'axios.put', 'axios.patch', 'axios.delete'];
+/** How many lines from the call its headers are looked for in. */
+const HEADERS_WINDOW = 20;
+
+/** The mutation calls in `file` with no Authorization header in the lines that follow them. */
+function unauthorizedMutations(file: string): string[] {
+  const lines = sourceText(file).split('\n');
+  return [...lines.entries()].flatMap(([i, line]) => {
+    const methods = MUTATION_METHODS.filter((method) => line.includes(method));
+    if (methods.length === 0) {
+      return [];
+    }
+    const context = lines.slice(i, i + HEADERS_WINDOW).join('\n');
+    const authorized = context.includes('Authorization') || context.includes('authorization');
+    return authorized ? [] : methods.map((method) => `${file}:${i + 1} — ${method} without Authorization header`);
+  });
+}
+
 describe('API calls include authorization', () => {
   const files = applicationSources();
 
   it('axios mutation calls must include Authorization header', () => {
-    const violations: string[] = [];
-    const mutationMethods = ['axios.post', 'axios.put', 'axios.patch', 'axios.delete'];
-
-    for (const file of files) {
-      const source = sourceText(file);
-      const lines = source.split('\n');
-
-      for (const [i, line] of lines.entries()) {
-        for (const method of mutationMethods) {
-          if (line.includes(method)) {
-            // Check next ~20 lines for Authorization header
-            const context = lines.slice(i, Math.min(i + 20, lines.length)).join('\n');
-            if (!context.includes('Authorization') && !context.includes('authorization')) {
-              violations.push(`${file}:${i + 1} — ${method} without Authorization header`);
-            }
-          }
-        }
-      }
-    }
+    const violations = files.flatMap(unauthorizedMutations);
 
     expect(
       violations,

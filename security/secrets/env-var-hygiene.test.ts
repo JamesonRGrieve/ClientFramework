@@ -6,7 +6,7 @@
  * variables, client bundles, RSC payloads, or static HTML. The NEXT_PUBLIC_
  * prefix makes variables available to client JavaScript.
  */
-import { existsSync, readFileSync } from 'fs';
+import { readdirSync } from 'fs';
 import { describe, expect, it } from 'vitest';
 import { clientComponents, sourceText } from '../sourceFiles';
 
@@ -30,7 +30,8 @@ const SECRET_PATTERNS = [
 
 function findEnvFiles(): string[] {
   const candidates = ['.env', '.env.local', '.env.development', '.env.production', '.env.test'];
-  return candidates.filter((f) => existsSync(f));
+  const present = new Set(readdirSync('.'));
+  return candidates.filter((name) => present.has(name));
 }
 
 describe('Environment variable hygiene', () => {
@@ -38,7 +39,7 @@ describe('Environment variable hygiene', () => {
     const violations: string[] = [];
 
     for (const envFile of findEnvFiles()) {
-      const lines = readFileSync(envFile, 'utf8').split('\n');
+      const lines = sourceText(envFile).split('\n');
       for (const [i, raw] of lines.entries()) {
         const line = raw.trim();
         if (!line.startsWith('NEXT_PUBLIC_')) {

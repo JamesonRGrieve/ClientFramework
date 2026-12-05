@@ -13,16 +13,9 @@
 import { describe, expect, it } from 'vitest';
 import { applicationSources, isClientComponent, sourceText } from '../../sourceFiles';
 
-const DANGEROUS_PROP_PATTERNS = [
-  /apikey/i,
-  /secret/i,
-  /password/i,
-  /token(?!s?\s*[=:])/i,
-  /privatekey/i,
-  /credential/i,
-  /databaseurl/i,
-  /connectionstring/i,
-];
+/** A secret-like name used as a prop or a key: `apiKey=`, `password:`, `token=` (not `tokens:`). */
+const DANGEROUS_PROP =
+  /\b(?:apikey|secret|password|token(?!s?\s*[=:])|privatekey|credential|databaseurl|connectionstring)\s*[=:]/gi;
 
 /** Server Components are the default: no 'use client' directive, and something exported to render. */
 const isServerComponent = (path: string): boolean => {
@@ -37,34 +30,14 @@ describe('"use client" boundary — no secrets in serialized props', () => {
     expect(serverComponents.length).toBeGreaterThan(0);
   });
 
+  // A user-facing field named apiKey belongs in a client component, which this scan skips; in a
+  // server component any secret-like key is either a leak into the RSC payload or a type that
+  // belongs beside the client code that uses it.
   it('server components must not pass secret-like props to client components', () => {
-    const violations: string[] = [];
-
-    for (const file of serverComponents) {
-      const source = sourceText(file);
-
-      for (const pattern of DANGEROUS_PROP_PATTERNS) {
-        const matches = source.match(new RegExp(`\\b${pattern.source}\\s*[=:]`, 'gi'));
-        if (matches) {
-          // Filter out type annotations and imports
-          for (const match of matches) {
-            if (!source.includes(`type.*${match}`) && !source.includes(`interface.*${match}`)) {
-              violations.push(`${file} — passes "${match.trim()}" as prop/value`);
-            }
-          }
-        }
-      }
-    }
-
-    // Some matches are expected (e.g., api_key in form fields for user input)
-    // but they should be reviewed
-    if (violations.length > 0) {
-      console.warn('REVIEW: Server components passing secret-like values:', violations);
-    }
-
-    // This is a warning-level check, not a hard failure, since some
-    // matches are false positives (user-facing form fields named "apiKey")
-    expect(true).toBe(true);
+    const violations = serverComponents.flatMap((file) =>
+      [...sourceText(file).matchAll(DANGEROUS_PROP)].map((match) => `${file} — passes "${match[0].trim()}"`),
+    );
+    expect(violations, ['Server components passing secret-like values:', ...violations].join('\n')).toEqual([]);
   });
 });
 
