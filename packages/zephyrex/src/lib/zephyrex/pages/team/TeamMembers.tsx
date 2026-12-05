@@ -181,11 +181,7 @@ function MemberRow({
           />
         </div>
       )}
-      {problem !== null && (
-        <p role='alert' className='w-full text-sm text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText className='w-full'>{problem}</ProblemText>
     </li>
   );
 }
