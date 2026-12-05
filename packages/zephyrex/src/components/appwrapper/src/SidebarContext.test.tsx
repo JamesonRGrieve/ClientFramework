@@ -15,7 +15,7 @@ function renderShell(page: React.ReactNode, visibleOn?: readonly string[]) {
     <SidebarContentProvider>
       <SidebarProvider>
         {page}
-        <SidebarContext visibleOn={visibleOn} />
+        <SidebarContext {...(visibleOn === undefined ? {} : { visibleOn })} />
       </SidebarProvider>
     </SidebarContentProvider>,
   );

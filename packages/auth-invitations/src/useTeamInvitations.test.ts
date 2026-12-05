@@ -50,7 +50,7 @@ describe('team invitations', () => {
       [],
     ]);
     expect(calls.filter(({ url }) => url.includes('/invitation')).map(({ url }) => url)).toEqual([
-      `${SERVER}/v1/team/${TEAM}/invitation?include=invitees&offset=0&limit=100`,
+      `${SERVER}/v1/team/${TEAM}/invitation?include=invitees&cursor=&limit=100`,
     ]);
   });
 

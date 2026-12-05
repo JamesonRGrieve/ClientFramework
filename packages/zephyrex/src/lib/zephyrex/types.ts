@@ -3,6 +3,7 @@ import type { SignInAlternative } from '@zephyrex/auth';
 import type { ComponentType, LazyExoticComponent, ReactNode } from 'react';
 import type { NextRequest, NextResponse } from 'next/server.js';
 import type { CspAdditions } from './contentSecurityPolicy';
+import type { SecurityConfig } from './securityConfig';
 import type { SecurityHeadersConfig } from './securityHeaders';
 import type { PageSlots } from './PageSlots';
 import type { Role } from './pages/team/teamModel';
@@ -36,6 +37,12 @@ export interface NavItemDefinition {
    * "Safety"). Entries without one sit under the previous heading, or none.
    */
   group?: string;
+  /**
+   * Shown only to someone holding this role in the active team, as `RequireRole` decides: `'admin'`
+   * takes an admin or a superadmin, `'superadmin'` only a superadmin. The entry's children hide with
+   * it. Not a security boundary: the page still guards itself.
+   */
+  role?: 'admin' | 'superadmin';
 }
 
 export type MiddlewareHook = (req: NextRequest) => Promise<{ activated: boolean; response: NextResponse }>;
@@ -137,10 +144,7 @@ export interface ZephyrexConfig {
      * `127.0.0.1` to `localhost`, which can resolve to ::1 while the API listens on IPv4 only.
      */
     fallbackUpstreamUrl?: string;
-    /**
-     * The security headers every page carries beside the CSP (see securityHeaders): HSTS off for an
-     * edition served over plain HTTP, Permissions-Policy entries over the defaults.
-     */
+    /** @deprecated Set `security.headers`; read through `securityConfig`. */
     securityHeaders?: SecurityHeadersConfig;
     /**
      * Whether the middleware proxies `/v1` and `/graphql` under a relative `baseUrl` to `upstreamUrl`
@@ -158,10 +162,7 @@ export interface ZephyrexConfig {
     defaultTheme?: 'dark' | 'light';
     logo?: ComponentType;
     landingPage?: ComponentType;
-    /**
-     * Ask Gravatar for the signed-in user's picture (on by default). `false` keeps the user's email
-     * hash from reaching a third party, for an app whose users shouldn't be known to be using it.
-     */
+    /** @deprecated Set `security.thirdParty.gravatar`; read through `securityConfig`. */
     gravatar?: boolean;
     /**
      * The app's own page of plans, where an upgrade prompt sends the user. The payment extension's
@@ -173,28 +174,15 @@ export interface ZephyrexConfig {
      * and `/waitlist` (which every app gets): e.g. `['/pricing', '/about']`.
      */
     visitorPaths?: readonly string[];
-    /**
-     * Whether markdown shows remote media (on by default): images from any https host and YouTube
-     * embeds. `false` keeps both out of the Content-Security-Policy, for an app that never renders
-     * user markdown with them.
-     */
+    /** @deprecated Set `security.thirdParty.remoteMedia`; read through `securityConfig`. */
     remoteMedia?: boolean;
-    /**
-     * Where to report a vulnerability (`mailto:` or `https:`; a bare address is taken as email). The
-     * middleware serves `/.well-known/security.txt` (RFC 9116) from it; none without one.
-     */
+    /** @deprecated Set `security.securityTxt.contact`; read through `securityConfig`. */
     securityContact?: string;
-    /** The app's vulnerability disclosure policy, for security.txt's Policy line. */
+    /** @deprecated Set `security.securityTxt.policy`; read through `securityConfig`. */
     securityPolicyUrl?: string;
-    /**
-     * `true` to have the middleware serve robots.txt (off by default): the site may be crawled, but
-     * not the API, the account pages or `auth.privateRoutes`. Off, an app's own `app/robots.ts`
-     * answers: the middleware runs before the app's routes, so a default would hide it. Behind
-     * Cloudflare with its managed robots.txt on, the edge answers /robots.txt or changes it, so
-     * check what the public URL returns (Atmosfar, 2026-12-04).
-     */
+    /** @deprecated Set `security.robotsTxt`; read through `securityConfig`. */
     robotsTxt?: boolean;
-    /** `true` when the app serves `/sitemap.xml`, so the framework's robots.txt names it. */
+    /** @deprecated Set `security.robotsTxt: { sitemap: true }`; read through `securityConfig`. */
     sitemap?: boolean;
   };
   auth?: {
@@ -224,13 +212,10 @@ export interface ZephyrexConfig {
     /** Serve only the landing page (pre-launch). */
     landingOnly?: boolean;
   };
-  /**
-   * Sources the app adds to the framework's Content-Security-Policy, e.g. an analytics host. The
-   * framework's own third-party hosts come in only with the feature that needs them: reCAPTCHA with
-   * `auth.recaptchaSiteKey`, Gravatar with `app.gravatar`, remote images and YouTube with
-   * `app.remoteMedia`, and a provider's hosts from the extension that loads it.
-   */
+  /** @deprecated Set `security.csp`; read through `securityConfig`. */
   contentSecurityPolicy?: CspAdditions;
+  /** The app's security settings, in one place, with their defaults (see `SecurityConfig`). */
+  security?: SecurityConfig;
   /**
    * Public values beyond APP_URI, COOKIE_DOMAIN and ENV that this app reads from runtime env with
    * `publicEnv`, so one build serves every instance. Served to the browser: never a secret.

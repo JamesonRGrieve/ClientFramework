@@ -35,7 +35,7 @@ function noteStore(): NoteStore {
     plural: 'notes',
     modelName: 'NoteModel',
     createSchema: z.object({ title: z.string().min(1) }),
-    updateSchema: z.object({ title: z.string().min(1).optional() }),
+    updateSchema: z.object({ title: z.string().min(1).exactOptional() }),
     list: async (ownerId, query) =>
       Promise.resolve(
         [...rows.values()].filter(
@@ -90,11 +90,8 @@ const refuseAll: OwnerResolver = () => {
 const JSON_HEADERS = { 'content-type': 'application/json' };
 
 function call(method: string, url: string, body?: object, headers: Record<string, string> = {}): NextRequest {
-  return new NextRequest(url, {
-    method,
-    headers: { ...JSON_HEADERS, ...headers },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  const init = { method, headers: { ...JSON_HEADERS, ...headers } };
+  return new NextRequest(url, body === undefined ? init : { ...init, body: JSON.stringify(body) });
 }
 
 const params = (id: string): { params: Promise<{ id: string }> } => ({ params: Promise.resolve({ id }) });
@@ -120,7 +117,7 @@ describe('collectionRoutes and recordRoutes', () => {
     const response = await collection.POST(call('POST', BASE, { note: { title: 'First' } }), params(''));
     expect(response.status).toBe(201);
     const body = (await response.json()) as { note: Record<string, unknown> };
-    const row = store.rows.get(String(body.note.id));
+    const row = store.rows.get(String(body.note['id']));
     expect(row).toBeDefined();
     expect(body.note).toMatchObject({ title: 'First', created_by_user_id: OWNER, updated_by_user_id: null });
     expect(response.headers.get('etag')).toBe(`"${frameworkTimestamp(row?.updatedAt ?? new Date())}"`);

@@ -166,9 +166,9 @@ describe('createWaitlistRoute', () => {
     const interests = { full_report: 'Full report', group_seats: 'Group seats' };
     const { POST } = createWaitlistRoute({ webForm: FORM, app: '16 Worldviews', interests, fetch: erp });
     expect((await POST(entry({ email: ADA, interest: 'group_seats' }))).status).toBe(202);
-    expect(leadSent(erp).enquiry).toBe('16 Worldviews waitlist: Group seats (group_seats)');
+    expect(leadSent(erp)['enquiry']).toBe('16 Worldviews waitlist: Group seats (group_seats)');
     expect((await POST(entry({ email: ADA }))).status).toBe(202);
-    expect(leadSent(erp, 1).enquiry).toBe('16 Worldviews waitlist: joined from the website');
+    expect(leadSent(erp, 1)['enquiry']).toBe('16 Worldviews waitlist: joined from the website');
     const refused = await Promise.all(
       ['research_api', 'toString', 7].map(async (interest) => POST(entry({ email: ADA, interest }))),
     );
@@ -195,7 +195,7 @@ describe('createWaitlistRoute', () => {
       'https://erp.bodenresearch.com/api/method/frappe.website.doctype.web_form.web_form.accept',
     );
     const lead = leadSent(erp);
-    expect(lead.wp_form_message).toBe('Cule waitlist: accounts');
+    expect(lead['wp_form_message']).toBe('Cule waitlist: accounts');
     expect(lead).not.toHaveProperty('enquiry');
     expect(lead).not.toHaveProperty('crm_business');
     expect(lead).toMatchObject({ source: WEBSITE, status: NEW, web_form_name: 'waitlist-cule' });
@@ -205,7 +205,7 @@ describe('createWaitlistRoute', () => {
     const erp = erpThatAccepts();
     const { POST } = createWaitlistRoute({ webForm: FORM, app: 'App', enquiry: 'Accounts', fetch: erp });
     expect((await POST(entry({ email: ADA, interest: 'anything' }))).status).toBe(202);
-    expect(leadSent(erp).enquiry).toBe(ACCOUNTS_LINE);
+    expect(leadSent(erp)['enquiry']).toBe(ACCOUNTS_LINE);
   });
 
   it('reaches the ERP through the fetch in force at each request, so a later stub still catches it', async () => {

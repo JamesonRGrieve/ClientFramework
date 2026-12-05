@@ -58,10 +58,11 @@ are imported by file name (`next/navigation.js`) because `next` has no exports m
 
 ### Consumer Pattern
 
-A consumer app is ~6 files:
+A consumer app is ~7 files:
 
 - `zephyrex.config.ts` — `ZephyrexConfig` with server URL, app name, extensions, pages, nav
-- `layout.tsx` — wraps children with `<ZephyrexApp config={config}>`
+- `Providers.tsx` — `'use client'`; imports the config and wraps children with `<ZephyrexApp config={config}>`. The config carries components (nav icons, a logo, extension pages), which a server layout cannot pass to a client component; passed from `layout.tsx`, every production page answers 500
+- `layout.tsx` — renders `<Providers>{children}</Providers>`; may read the config's plain values (name, theme) for metadata
 - `middleware.ts` — `export default createMiddleware()`
 - `[...slug]/page.tsx` — `<ZephyrexRouter>` for extension routes
 - `user/layout.tsx`, `user/[[...slug]]/page.tsx` — `export { UserLayout as default } from 'zephyrex/pages/user'` (and `UserPage`)

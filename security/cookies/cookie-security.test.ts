@@ -25,8 +25,7 @@ describe('Cookie security attributes', () => {
       const source = sourceText(file);
       const lines = source.split('\n');
 
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
+      for (const [i, line] of lines.entries()) {
         if (line.includes('setCookie(') || line.includes('cookies.set(')) {
           for (const name of AUTH_COOKIE_NAMES) {
             if (line.includes(`'${name}'`) || line.includes(`"${name}"`)) {
@@ -58,8 +57,7 @@ describe('Cookie security attributes', () => {
       const source = sourceText(file);
       const lines = source.split('\n');
 
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
+      for (const [i, line] of lines.entries()) {
         if (line.includes('setCookie(') || line.includes('cookies.set(')) {
           for (const name of AUTH_COOKIE_NAMES) {
             if (line.includes(`'${name}'`) || line.includes(`"${name}"`)) {
@@ -90,8 +88,7 @@ describe('Cookie security attributes', () => {
       const source = sourceText(file);
       const lines = source.split('\n');
 
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
+      for (const [i, line] of lines.entries()) {
         if (line.includes('setCookie(') || line.includes('cookies.set(')) {
           for (const name of AUTH_COOKIE_NAMES) {
             if (line.includes(`'${name}'`) || line.includes(`"${name}"`)) {

@@ -39,7 +39,7 @@ describe('mfaApi', () => {
   it('lists methods from the multifactor_methods pages', async () => {
     const fetchMock = answer({ multifactor_methods: [method], pagination: { has_more: false } });
     await expect(mfaApi.list(client)).resolves.toEqual([method]);
-    expect(sent(fetchMock)[0]).toBe(`${SERVER}/v1/user/mfa?offset=0&limit=100`);
+    expect(sent(fetchMock)[0]).toBe(`${SERVER}/v1/user/mfa?cursor=&limit=100`);
   });
 
   it('creates a TOTP method wrapped as multifactor_method', async () => {

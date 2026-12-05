@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { chipGroup } from 'zephyrex/hooks/chipKeys';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { SkeletonRows } from 'zephyrex/ui/skeleton';
@@ -260,11 +261,7 @@ export function AddRelative({
           </div>
         )}
       </div>
-      {problem !== null && (
-        <p role='alert' className='text-sm text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText>{problem}</ProblemText>
       <div>
         <Button type='submit'>{lineage ? 'Add relative' : 'Add connection'}</Button>
       </div>
@@ -363,11 +360,7 @@ function RelativeRow({
           onDiscard={remove.discard}
         />
       )}
-      {problem !== null && (
-        <p role='alert' className='text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText>{problem}</ProblemText>
     </li>
   );
 }

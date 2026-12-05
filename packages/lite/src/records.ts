@@ -217,11 +217,11 @@ export function recordRoutes<Row extends RecordRow, Create, Update>(
 ): { GET: Handler; PUT: Handler; DELETE: Handler } {
   const owned = async (
     request: NextRequest,
-    context: { params: Promise<Record<string, string>> },
+    context: { params: Promise<Partial<Record<string, string>>> },
   ): Promise<{ user: Owner; row: Row }> => {
     const user = await owner(request);
     const { id } = await context.params;
-    const row = await spec.find(id, user.id);
+    const row = id === undefined ? null : await spec.find(id, user.id);
     if (row === null) {
       throw notFound(spec.modelName);
     }

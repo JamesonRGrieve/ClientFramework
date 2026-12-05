@@ -21,9 +21,9 @@ export function useDensity(initial?: string): { density: Density; setDensity: (d
   useEffect(() => {
     const root = document.documentElement;
     if (density === 'comfortable') {
-      delete root.dataset.density;
+      root.removeAttribute('data-density');
     } else {
-      root.dataset.density = density;
+      root.setAttribute('data-density', density);
     }
     setCookie(DENSITY_COOKIE, density, {
       expires: new Date(Date.now() + COOKIE_MAX_AGE_MS),

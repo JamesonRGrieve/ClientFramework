@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { FileText, X } from 'lucide-react';
-import NextImage from 'next/image';
+import NextImage from 'next/image.js';
 import { type ReactElement, useState } from 'react';
-import { useClient } from 'zephyrex';
+import { useClient, writeProblem } from 'zephyrex';
 import { Button } from 'zephyrex/ui/button';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { SkeletonRows } from 'zephyrex/ui/skeleton';
@@ -123,11 +124,7 @@ function RemoveButton({ target, attachment, overlay = false }: RemoveButtonProps
   const name = attachment.asset?.name ?? 'this file';
   const remove = async (): Promise<void> => {
     setProblem(null);
-    try {
-      await actions.remove(attachment);
-    } catch (err) {
-      setProblem(err instanceof Error ? err.message : 'It could not be removed');
-    }
+    setProblem(await writeProblem(actions.remove(attachment), 'It could not be removed'));
   };
   return (
     <>
@@ -141,11 +138,7 @@ function RemoveButton({ target, attachment, overlay = false }: RemoveButtonProps
       >
         <X aria-hidden='true' className='size-4' />
       </Button>
-      {problem !== null && (
-        <p role='alert' className='text-xs text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText className='text-xs'>{problem}</ProblemText>
     </>
   );
 }

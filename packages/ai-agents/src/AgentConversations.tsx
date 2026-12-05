@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { type Conversation, useConversations } from '@zephyrex/conversations';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Label } from '@jgrieve/forms/components/ui/label';
@@ -83,11 +84,7 @@ function SeatRow({ seat, conversation }: { seat: ConversationSeat; conversation:
           onDiscard={remove.discard}
         />
       )}
-      {problem !== null && (
-        <p role='alert' className='text-sm text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText>{problem}</ProblemText>
     </li>
   );
 }
@@ -163,11 +160,7 @@ export function AgentConversations({ agentId }: { agentId: string }): ReactEleme
           <Button type='submit'>Join</Button>
         </div>
       </form>
-      {problem !== null && (
-        <p role='alert' className='text-sm text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText>{problem}</ProblemText>
     </div>
   );
 }

@@ -19,7 +19,7 @@ export const Default: Story = {};
 export const ChoosesCompact: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('radio', { name: /^Compact/ }));
-    await expect(document.documentElement.dataset.density).toBe('compact');
+    await expect(document.documentElement.getAttribute('data-density')).toBe('compact');
     await userEvent.click(within(canvasElement).getByRole('radio', { name: /^Comfortable/ }));
   },
 };

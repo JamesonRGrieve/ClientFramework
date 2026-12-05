@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type { Role } from './hooks';
 import type { NavItemDefinition } from './types';
 
 /**
@@ -18,4 +19,21 @@ export function orderNav(
   );
   const named = order.flatMap((url) => shown.filter((item) => item.url === url));
   return [...named, ...shown.filter((item) => !order.includes(item.url))];
+}
+
+/**
+ * The entries `role` may see: an entry with a `role` shows only to someone holding it, as
+ * `RequireRole` decides (`'admin'` takes an admin or a superadmin, `'superadmin'` only a superadmin),
+ * and hides its children with it. Not a security boundary: the pages guard themselves.
+ */
+export function navForRole(
+  items: readonly NavItemDefinition[],
+  role: Pick<Role, 'isAdmin' | 'isSuperAdmin'>,
+): NavItemDefinition[] {
+  return items.flatMap((item) => {
+    if ((item.role === 'admin' && !role.isAdmin) || (item.role === 'superadmin' && !role.isSuperAdmin)) {
+      return [];
+    }
+    return item.children === undefined ? [item] : [{ ...item, children: navForRole(item.children, role) }];
+  });
 }

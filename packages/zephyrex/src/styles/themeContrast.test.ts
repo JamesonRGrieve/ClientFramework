@@ -21,10 +21,15 @@ const PERSON_COLOURS = 8;
 /** A theme's tokens: the last block for that selector that sets --background (the colour tokens). */
 function tokensOf(selector: string): Map<string, string> {
   const blocks = [...css.matchAll(/^\s*([:.][\w-]+)\s*{([^}]*)}/gm)].filter(
-    (block) => block[1] === selector && block[2].includes('--background:'),
+    ([, name, declarations = '']) => name === selector && declarations.includes('--background:'),
   );
   const body = blocks.at(-1)?.[2] ?? '';
-  return new Map([...body.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+  const tokens = new Map<string, string>();
+  // Both groups always take part in a match; the defaults only satisfy noUncheckedIndexedAccess.
+  for (const [, name = '', value = ''] of body.matchAll(/--([\w-]+):\s*([^;]+);/g)) {
+    tokens.set(name, value.trim());
+  }
+  return tokens;
 }
 
 /** Relative luminance of an `h s% l%` token (WCAG 2.1). */
@@ -40,8 +45,9 @@ function luminance(token: string): number {
 }
 
 function contrast(one: string, other: string): number {
-  const [hi, lo] = [luminance(one), luminance(other)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
+  const a = luminance(one);
+  const b = luminance(other);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
 describe('theme contrast for controls', () => {

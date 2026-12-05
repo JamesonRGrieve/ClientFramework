@@ -13,6 +13,9 @@ import { STATUS } from './status';
 export type ErrorDetail =
   string | { message: string; code?: string; errors?: unknown[] } | Record<string, unknown> | Record<string, unknown>[];
 
+/** Whatever a `throw` carried: anything at all, until a route narrows it (`instanceof ApiError`). */
+export type Thrown = unknown;
+
 /** An error whose status and `detail` are safe to show the client. */
 export class ApiError extends Error {
   constructor(
@@ -45,19 +48,24 @@ export function validationError(message: string, field?: string): ApiError {
  * whenever LOG_VERBOSITY_SERVER is 1 or more (the framework's packages write to the console only
  * through it).
  */
-export function logUnexpected(error: unknown): void {
+export function logUnexpected(error: Thrown): void {
   log([error], ERRORS_ONLY, 'unexpected error in a lite route');
 }
 
 /** Told of every unexpected error a route answers with the opaque 500 (see setErrorReporter). */
-let reporter: ((error: unknown) => void) | undefined = logUnexpected;
+let reporter: ((error: Thrown) => void) | undefined = logUnexpected;
 
 /**
  * Names who is told of an unexpected error in place of zephyrex's log (logUnexpected, the
  * default): the app's own logger or error tracker. Pass `undefined` to stop reporting.
  */
-export function setErrorReporter(report: ((error: unknown) => void) | undefined): void {
+export function setErrorReporter(report: ((error: Thrown) => void) | undefined): void {
   reporter = report;
+}
+
+/** Tells the app's reporter (see setErrorReporter) of an unexpected error a route can't answer with. */
+export function reportUnexpected(error: Thrown): void {
+  reporter?.(error);
 }
 
 const INTERNAL_ERROR_BODY = { detail: { message: 'Internal Server Error', code: 'internal_error' } };
@@ -67,7 +75,7 @@ const INTERNAL_ERROR_BODY = { detail: { message: 'Internal Server Error', code: 
  * precondition contract (428), malformed JSON on its Pydantic body routes (400) and an unsupported
  * media type (415).
  */
-export const BARE_DETAILS: ReadonlySet<string> = new Set([
+const BARE_DETAILS: ReadonlySet<string> = new Set([
   'No authentication provided.',
   'If-Match required',
   'Invalid JSON syntax in request body',
@@ -78,7 +86,7 @@ export const BARE_DETAILS: ReadonlySet<string> = new Set([
  * The `detail` server-framework answers: its envelope `{ message, ... }`, so no app can drift into
  * bare strings, except the framework's own bare strings (BARE_DETAILS).
  */
-export function frameworkDetail(detail: ErrorDetail): ErrorDetail {
+function frameworkDetail(detail: ErrorDetail): ErrorDetail {
   return typeof detail === 'string' && !BARE_DETAILS.has(detail) ? { message: detail } : detail;
 }
 
@@ -87,10 +95,10 @@ export function frameworkDetail(detail: ErrorDetail): ErrorDetail {
  * and detail (in the framework's envelope); anything else is logged server-side and returned as
  * the opaque server-framework 500 body so internal details never leak.
  */
-export function apiErrorResponse(error: unknown): NextResponse {
+export function apiErrorResponse(error: Thrown): NextResponse {
   if (error instanceof ApiError) {
     return NextResponse.json({ detail: frameworkDetail(error.detail), ...error.extra }, { status: error.status });
   }
-  reporter?.(error);
+  reportUnexpected(error);
   return NextResponse.json(INTERNAL_ERROR_BODY, { status: STATUS.INTERNAL_SERVER_ERROR });
 }

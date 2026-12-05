@@ -9,6 +9,15 @@ const ROWS = [
   { feature: 'Birthdays', values: ['Reminded a week ahead', 'If you remember'] },
 ];
 
+/** The first of `items`, which the test has already checked are there. */
+function first<T>(items: readonly T[]): T {
+  const [item] = items;
+  if (item === undefined) {
+    throw new Error('expected at least one item');
+  }
+  return item;
+}
+
 describe('ComparisonTable', () => {
   it('is a table with a header per column from 640px up', () => {
     render(<ComparisonTable columns={COLUMNS} rows={ROWS} />);
@@ -26,9 +35,10 @@ describe('ComparisonTable', () => {
     render(<ComparisonTable columns={COLUMNS} rows={ROWS} />);
     const cards = screen.getAllByRole('listitem');
     expect(cards).toHaveLength(2);
-    expect(cards[0]?.parentElement).toHaveClass('sm:hidden');
-    const terms = within(cards[0]).getAllByRole('term');
+    const card = first(cards);
+    expect(card.parentElement).toHaveClass('sm:hidden');
+    const terms = within(card).getAllByRole('term');
     expect(terms.map((term) => term.textContent)).toEqual(COLUMNS);
-    expect(within(cards[0]).getByText('A tab per person')).toHaveClass('text-muted-foreground');
+    expect(within(card).getByText('A tab per person')).toHaveClass('text-muted-foreground');
   });
 });

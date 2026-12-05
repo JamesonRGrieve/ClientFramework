@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { ImageIcon } from 'lucide-react';
-import NextImage from 'next/image';
+import NextImage from 'next/image.js';
 import { type ReactElement, useState } from 'react';
-import { useClient } from 'zephyrex';
+import { useClient, writeProblem } from 'zephyrex';
 import { Avatar, AvatarFallback, AvatarImage } from 'zephyrex/ui/avatar';
 import { Button } from 'zephyrex/ui/button';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
@@ -102,11 +103,7 @@ function PictureControls({ target, role, current, previous }: PictureControlsPro
   const [removeProblem, setRemoveProblem] = useState<string | null>(null);
   const remove = async (attachment: Attachment): Promise<void> => {
     setRemoveProblem(null);
-    try {
-      await actions.remove(attachment);
-    } catch (err) {
-      setRemoveProblem(err instanceof Error ? err.message : 'The picture could not be removed');
-    }
+    setRemoveProblem(await writeProblem(actions.remove(attachment), 'The picture could not be removed'));
   };
   return (
     <figcaption className='grid gap-2'>
@@ -123,11 +120,7 @@ function PictureControls({ target, role, current, previous }: PictureControlsPro
           Remove picture
         </Button>
       )}
-      {removeProblem !== null && (
-        <p role='alert' className='text-sm text-destructive'>
-          {removeProblem}
-        </p>
-      )}
+      <ProblemText>{removeProblem}</ProblemText>
     </figcaption>
   );
 }

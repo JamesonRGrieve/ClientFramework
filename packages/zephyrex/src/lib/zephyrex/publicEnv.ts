@@ -7,10 +7,10 @@ import { looksSecret } from '@zephyrex/auth/publicEnv';
  * cookie the middleware sets in the browser) and falls back to the build's NEXT_PUBLIC_<name>. Only
  * functional values are runtime; what pages prerender for search and sharing keeps the build's.
  */
-export { cookieDomainOptions, PUBLIC_ENV_COOKIE, publicEnv } from '@zephyrex/auth/publicEnv';
+export { cookieDomainOptions, PUBLIC_ENV_COOKIE, PUBLIC_ENV_HOST_COOKIE, publicEnv } from '@zephyrex/auth/publicEnv';
 
 /** The values every app serves from runtime env; an app adds its own with `config.runtimeEnv`. */
-export const RUNTIME_PUBLIC_ENV: readonly string[] = ['APP_URI', 'COOKIE_DOMAIN', 'ENV'];
+const RUNTIME_PUBLIC_ENV: readonly string[] = ['APP_URI', 'COOKIE_DOMAIN', 'ENV'];
 
 const IPV4_PARTS = 4;
 const DIGITS = /^\d{1,3}$/;

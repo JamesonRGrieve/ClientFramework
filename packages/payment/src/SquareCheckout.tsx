@@ -1,6 +1,7 @@
 'use client';
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { type ReactElement, type SyntheticEvent, useEffect, useRef, useState } from 'react';
 import { ApiError, type JsonValue, useClient } from 'zephyrex';
 import { Button } from 'zephyrex/ui/button';
@@ -274,11 +275,7 @@ export function SquareCheckout({
         {/* Square mounts its card form (its own iframe) here. */}
         <div ref={containerRef} />
       </fieldset>
-      {error !== null && (
-        <p role='alert' className='text-sm text-destructive'>
-          {error}
-        </p>
-      )}
+      <ProblemText>{error}</ProblemText>
       <Button type='submit' disabled={state.phase !== 'ready'}>
         {product === null
           ? 'Loading…'

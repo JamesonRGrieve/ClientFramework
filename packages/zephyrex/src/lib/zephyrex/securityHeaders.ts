@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/** An app's choices about the security headers every page carries (`server.securityHeaders`). */
+/** An app's choices about the security headers every page carries (`security.headers`). */
 export interface SecurityHeadersConfig {
   /**
    * Strict-Transport-Security in production (default true). False for an edition served over plain

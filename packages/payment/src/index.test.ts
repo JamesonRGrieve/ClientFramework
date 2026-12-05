@@ -6,6 +6,7 @@ describe('@zephyrex/payment', () => {
   it('publishes the subscribe page, the extension that mounts it, and the Square checkout', () => {
     expect(Object.keys(published).sort()).toEqual(
       [
+        'STRIPE_CSP_ADDITIONS',
         'STRIPE_PRICING_TABLE_SCRIPT',
         'Subscribe',
         'paymentExtension',

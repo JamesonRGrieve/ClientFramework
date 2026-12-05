@@ -1,5 +1,6 @@
 'use client';
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { type ReactElement, useState } from 'react';
 import { ConflictPanel, writeProblem } from 'zephyrex';
@@ -61,11 +62,7 @@ function InvitationRow({
           Decline
         </Button>
       </div>
-      {problem !== null && (
-        <p role='alert' className='text-sm text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText>{problem}</ProblemText>
     </li>
   );
 }
@@ -104,11 +101,7 @@ export function PendingInvitations(): ReactElement {
             onDiscard={answer.discard}
           />
         )}
-        {problem !== null && (
-          <p role='alert' className='text-sm text-destructive'>
-            {problem}
-          </p>
-        )}
+        <ProblemText>{problem}</ProblemText>
         {invitations.error === undefined && items.length === 0 && (
           <p className='text-sm text-muted-foreground'>
             {invitations.isLoading ? 'Loading…' : 'You have no pending invitations.'}
