@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ListStatus } from 'zephyrex/ui/list-status';
 import Link from 'next/link.js';
 import type { ReactElement } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
@@ -45,9 +46,7 @@ export function PublicationPage({ params }: { params: Record<string, string> }):
   if (publication.data === undefined || publication.data === null) {
     return (
       <main className='mx-auto flex w-full max-w-4xl flex-col gap-4 p-4 md:p-10'>
-        <p className='text-sm text-muted-foreground'>
-          {publication.isLoading ? 'Loading…' : 'This post does not exist, or is not yours to see.'}
-        </p>
+        <ListStatus loading={publication.isLoading}>This post does not exist, or is not yours to see.</ListStatus>
         <BackLink />
       </main>
     );

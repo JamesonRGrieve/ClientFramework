@@ -41,9 +41,9 @@ export function ManagementTabProvider({
   children: ReactNode;
 }): JSX.Element {
   const { active } = useActiveExtensions(extensions);
-  const tabs = useMemo(() => collectTabs(active), [active]);
+  const value = useMemo(() => ({ tabs: collectTabs(active) }), [active]);
 
-  return <ManagementTabContext value={{ tabs }}>{children}</ManagementTabContext>;
+  return <ManagementTabContext value={value}>{children}</ManagementTabContext>;
 }
 
 /** The tabs `role` may see: a tab without `requireRole` is for every signed-in user. */

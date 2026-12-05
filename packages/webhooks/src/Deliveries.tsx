@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ListStatus } from 'zephyrex/ui/list-status';
 import type { ReactElement } from 'react';
 import { shownTime } from 'zephyrex';
 import { type Delivery, useDeliveries } from './webhooksApi';
@@ -35,7 +36,7 @@ export function Deliveries({ subscriptionId }: { subscriptionId: string }): Reac
         </p>
       )}
       {error === undefined && deliveries.length === 0 && (
-        <p className='text-sm text-muted-foreground'>{isLoading ? 'Loading…' : 'Nothing has been sent yet.'}</p>
+        <ListStatus loading={isLoading}>Nothing has been sent yet.</ListStatus>
       )}
       {deliveries.length > 0 && (
         <ul aria-label='Deliveries' className='divide-y rounded-md border'>

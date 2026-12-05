@@ -20,7 +20,7 @@ export {
   etagOf,
   LIST_MAX_ROWS,
 } from './client';
-export type { ZephyrexClientConfig, JsonValue, JsonBody, ListOptions, Versioned } from './client';
+export type { ZephyrexClientConfig, JsonValue, JsonBody, JsonRecord, ListOptions, Versioned } from './client';
 
 // Data Hooks
 export {
@@ -57,17 +57,23 @@ export { RETRY_INTERVAL_MS, useRetryCountdown } from './useRetryCountdown';
 export type { RetryCountdown } from './useRetryCountdown';
 export { ENTITLEMENT_PATH, EntitlementSchema, hasFeature, limitOf, useEntitlement, withinLimit } from './useEntitlement';
 export type { Entitlement } from './useEntitlement';
-export type { SubscriptionOptions } from './useSubscription';
+export type { SubscriptionOptions, SubscriptionState } from './useSubscription';
 export { useOnline } from './useOnline';
 export { useDraft, useEditBase, useGuardedSave, writeProblem } from './useGuardedSave';
 export { serverInstant, shownTime } from './serverTime';
 export type { Conflict, EditBase, GuardedSave } from './useGuardedSave';
+export { useWriteNotice } from './useWriteNotice';
+export type { WriteNotice } from './useWriteNotice';
 export { useRateLimit } from './useRateLimit';
 export { rootProviderStatusQuery, useRootProviderStatus } from './useRootProviderStatus';
 export { sdkDownloadPath, useSdks } from './useSdks';
 export type { Sdk } from './useSdks';
 export { rootOnlyView } from './rootOnlyView';
 export type { RootOnlyView } from './rootOnlyView';
+export { recordApi } from './recordApi';
+export type { RecordApi, RecordApiOptions, RecordRow } from './recordApi';
+export { useList } from './useList';
+export type { UseListOptions } from './useList';
 export {
   useProviderExtensionLinks,
   useProviderInstances,
@@ -113,6 +119,8 @@ export { RootProviderStatus } from './components/RootProviderStatus';
 export { SdkDownloads } from './components/SdkDownloads';
 export { ConflictPanel } from './components/ConflictPanel';
 export type { ConflictField } from './components/ConflictPanel';
+export { GuardedConflict } from './components/GuardedConflict';
+export type { GuardedConflictProps } from './components/GuardedConflict';
 
 // Page Injection
 export { PageSlotsProvider, usePageSlots, PageWithSlots } from './PageSlots';

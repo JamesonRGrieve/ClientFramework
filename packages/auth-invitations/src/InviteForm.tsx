@@ -1,5 +1,6 @@
 'use client';
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
@@ -86,11 +87,7 @@ export function InviteForm({ teamId, roles, onInvited }: InviteFormProps): React
           <Button type='submit' disabled={pending || role === ''}>
             Send invitations
           </Button>
-          {notice !== null && (
-            <p role={notice.alert ? 'alert' : 'status'} className={notice.alert ? 'text-sm text-destructive' : 'text-sm'}>
-              {notice.text}
-            </p>
-          )}
+          <ProblemText tone={notice?.alert === false ? 'status' : 'alert'}>{notice?.text}</ProblemText>
         </form>
       </CardContent>
     </Card>

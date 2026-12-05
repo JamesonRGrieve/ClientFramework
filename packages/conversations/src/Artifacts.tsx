@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
+import { ListStatus } from 'zephyrex/ui/list-status';
 import type { ReactElement } from 'react';
 import { shownTime } from 'zephyrex';
 import { type Artifact, useArtifacts } from './artifactsApi';
-import { Problem } from './Problem';
 
 const BYTES_PER_KIB = 1024;
 
@@ -32,10 +33,8 @@ export function Artifacts({ conversationId }: { conversationId: string }): React
 
   return (
     <div className='grid gap-3'>
-      {error !== undefined && <Problem text={`The files could not be loaded: ${error.message}`} />}
-      {error === undefined && artifacts.length === 0 && (
-        <p className='text-sm text-muted-foreground'>{isLoading ? 'Loading…' : 'No files yet.'}</p>
-      )}
+      {error !== undefined && <ProblemText>{`The files could not be loaded: ${error.message}`}</ProblemText>}
+      {error === undefined && artifacts.length === 0 && <ListStatus loading={isLoading}>No files yet.</ListStatus>}
       {artifacts.length > 0 && (
         <ul aria-label='Files' className='divide-y rounded-md border'>
           {artifacts.map((artifact) => (

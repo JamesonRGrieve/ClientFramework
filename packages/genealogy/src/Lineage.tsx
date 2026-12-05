@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ListStatus } from 'zephyrex/ui/list-status';
 import { chipGroup } from 'zephyrex/hooks/chipKeys';
 import Link from 'next/link.js';
 import { type ReactElement, useState } from 'react';
@@ -84,9 +85,7 @@ export function Lineage({ person, people }: { person: Person; people: Person[] }
           </p>
         )}
         {lineage.error === undefined && groups.length === 0 && (
-          <p className='text-sm text-muted-foreground'>
-            {lineage.isLoading ? 'Loading…' : `No ${direction} are recorded for ${personName(person)}.`}
-          </p>
+          <ListStatus loading={lineage.isLoading}>{`No ${direction} are recorded for ${personName(person)}.`}</ListStatus>
         )}
         {groups.map(({ generation, personIds }) => (
           <section key={generation} aria-label={generationTitle(generation, direction)} className='grid gap-2'>

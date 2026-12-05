@@ -125,7 +125,10 @@ export function securityConfig(config: { security?: SecurityConfig | undefined }
     security.securityTxt,
     'app.securityContact / app.securityPolicyUrl',
     given(app.securityContact, app.securityPolicyUrl),
-    () => ({ contact: app.securityContact ?? '', policy: app.securityPolicyUrl }),
+    () => ({
+      contact: app.securityContact ?? '',
+      ...(app.securityPolicyUrl === undefined ? {} : { policy: app.securityPolicyUrl }),
+    }),
   );
   const robotsTxt = either(
     'security.robotsTxt',

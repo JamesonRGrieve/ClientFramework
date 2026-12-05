@@ -52,6 +52,8 @@ const config: KnipConfig = {
         'scripts/**/*.{mjs,js,ts}',
         '.storybook/main.{ts,tsx,js,jsx}',
         '.storybook/preview.{ts,tsx,js,jsx}',
+        // Reached only through a webpack alias in .storybook/main.ts, which knip does not follow.
+        '.storybook/redirect-boundary.tsx',
         '.storybook/**/*.test.ts',
         'src/**/*.test.{ts,tsx}',
       ],

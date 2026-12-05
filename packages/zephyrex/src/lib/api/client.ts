@@ -13,6 +13,8 @@ const JSON_TYPE = 'application/json';
 export type AuthHeaderProvider = () => string | undefined | Promise<string | undefined>;
 export type DeprecationListener = (info: DeprecationInfo) => void;
 export type RateLimitListener = (info: RateLimitInfo) => void;
+/** A request body: anything JSON.stringify writes as JSON. */
+export type RequestBody = object | string | number | boolean | null;
 
 export interface ApiClientOptions {
   baseUrl?: string;
@@ -59,9 +61,9 @@ const buildQuery = (query?: RequestOptions['query']): string => {
  */
 export class ApiClient {
   private readonly baseUrl: string;
-  private readonly authHeader?: AuthHeaderProvider;
-  private readonly onDeprecation?: DeprecationListener;
-  private readonly onRateLimit?: RateLimitListener;
+  private readonly authHeader: AuthHeaderProvider | undefined;
+  private readonly onDeprecation: DeprecationListener | undefined;
+  private readonly onRateLimit: RateLimitListener | undefined;
   private readonly fetchImpl: typeof fetch;
 
   constructor(options: ApiClientOptions = {}) {
@@ -72,46 +74,28 @@ export class ApiClient {
     this.fetchImpl = options.fetchImpl ?? fetch.bind(globalThis);
   }
 
-  async request<T>(method: HttpMethod, path: string, body?: unknown, options: RequestOptions = {}): Promise<ApiResponse<T>> {
-    const url = `${this.baseUrl}${path}${buildQuery(options.query)}`;
-    const headers = new Headers(options.headers);
-    if (!headers.has('accept')) {
-      headers.set('accept', JSON_TYPE);
-    }
-    if (body !== undefined && !headers.has(CONTENT_TYPE)) {
-      headers.set(CONTENT_TYPE, JSON_TYPE);
-    }
-    if (!headers.has('traceparent')) {
-      headers.set('traceparent', mintTraceparent());
-    }
-    for (const [name, value] of Object.entries(csrfHeaders(method))) {
-      headers.set(name, value);
-    }
-
-    if (this.authHeader) {
-      const auth = await this.authHeader();
-      if (auth !== undefined && auth !== '' && !headers.has('authorization')) {
-        headers.set('authorization', auth);
-      }
-    }
-
-    const response = await this.fetchImpl(url, {
+  async request<T>(
+    method: HttpMethod,
+    path: string,
+    body?: RequestBody,
+    options: RequestOptions = {},
+  ): Promise<ApiResponse<T>> {
+    const response = await this.fetchImpl(`${this.baseUrl}${path}${buildQuery(options.query)}`, {
       method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: options.signal,
+      headers: await this.headersFor(method, body !== undefined, options.headers),
+      body: body === undefined ? null : JSON.stringify(body),
+      signal: options.signal ?? null,
       credentials: SESSION_CREDENTIALS,
     });
 
     const correlationId = extractCorrelationId(response.headers);
     const deprecation = parseDeprecation(response.headers, path);
-    if (deprecation && this.onDeprecation) {
-      this.onDeprecation(deprecation);
+    if (deprecation !== undefined) {
+      this.onDeprecation?.(deprecation);
     }
-
     const rateLimit = parseRateLimit(response.headers);
-    if (rateLimit && this.onRateLimit) {
-      this.onRateLimit(rateLimit);
+    if (rateLimit !== undefined) {
+      this.onRateLimit?.(rateLimit);
     }
 
     if (!response.ok) {
@@ -119,7 +103,36 @@ export class ApiClient {
     }
 
     const data = await this.decodeBody<T>(response);
-    return { data, status: response.status, headers: response.headers, correlationId, deprecation };
+    return {
+      data,
+      status: response.status,
+      headers: response.headers,
+      ...(correlationId === undefined ? {} : { correlationId }),
+      ...(deprecation === undefined ? {} : { deprecation }),
+    };
+  }
+
+  /** The caller's headers, with JSON accepted (and sent, with a body), a trace, CSRF and any auth. */
+  private async headersFor(method: HttpMethod, withBody: boolean, given?: Record<string, string>): Promise<Headers> {
+    const headers = new Headers(given);
+    const setDefault = (name: string, value: string): void => {
+      if (!headers.has(name)) {
+        headers.set(name, value);
+      }
+    };
+    setDefault('accept', JSON_TYPE);
+    if (withBody) {
+      setDefault(CONTENT_TYPE, JSON_TYPE);
+    }
+    setDefault('traceparent', mintTraceparent());
+    for (const [name, value] of Object.entries(csrfHeaders(method))) {
+      headers.set(name, value);
+    }
+    const auth = await this.authHeader?.();
+    if (auth !== undefined && auth !== '') {
+      setDefault('authorization', auth);
+    }
+    return headers;
   }
 
   private async decodeBody<T>(response: Response): Promise<T> {
@@ -131,14 +144,15 @@ export class ApiClient {
       return (await response.json()) as T;
     }
     const text = await response.text();
-    return (text || (undefined as unknown)) as T;
+    // An empty body reads as no data.
+    return (text === '' ? undefined : text) as T;
   }
 
   async get<T>(path: string, options?: RequestOptions): Promise<ApiResponse<T>> {
     return this.request<T>('GET', path, undefined, options);
   }
 
-  async post<T>(path: string, body?: unknown, options?: RequestOptions): Promise<ApiResponse<T>> {
+  async post<T>(path: string, body?: RequestBody, options?: RequestOptions): Promise<ApiResponse<T>> {
     return this.request<T>('POST', path, body, options);
   }
 
@@ -154,7 +168,7 @@ export class ApiClient {
     return this.get<T>(`/v1/${resource}/${encodeURIComponent(id)}`);
   }
 
-  async create<T>(resource: string, body: unknown): Promise<ApiResponse<T>> {
+  async create<T>(resource: string, body: RequestBody): Promise<ApiResponse<T>> {
     return this.post<T>(`/v1/${resource}`, body);
   }
 }

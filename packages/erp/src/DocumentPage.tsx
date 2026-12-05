@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import Link from 'next/link.js';
 import { useRouter } from 'next/navigation.js';
@@ -140,11 +141,7 @@ function DocumentEditor({ docType, document }: { docType: DocType; document: Erp
         onSettled={(resolving) => void settle(resolving, 'Cancelled.')}
       />
       <ActionConflict action={remove} applyLabel='Delete anyway' onSettled={(resolving) => void settleRemove(resolving)} />
-      {notice !== null && (
-        <p role={notice.alert ? 'alert' : 'status'} className={notice.alert ? 'text-sm text-destructive' : 'text-sm'}>
-          {notice.text}
-        </p>
-      )}
+      <ProblemText tone={notice?.alert === false ? 'status' : 'alert'}>{notice?.text}</ProblemText>
     </div>
   );
 }

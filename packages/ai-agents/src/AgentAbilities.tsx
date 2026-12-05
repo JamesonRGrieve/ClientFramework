@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
@@ -109,9 +110,7 @@ export function AgentAbilities({ agentId }: { agentId: string }): ReactElement {
           The abilities could not be loaded: {error.message}
         </p>
       )}
-      {error === undefined && shown.length === 0 && (
-        <p className='text-sm text-muted-foreground'>{isLoading ? 'Loading…' : 'No ability matches.'}</p>
-      )}
+      {error === undefined && shown.length === 0 && <ListStatus loading={isLoading}>No ability matches.</ListStatus>}
       {shown.length > 0 && (
         <ul aria-label='Abilities' className='max-h-96 divide-y overflow-auto rounded-md border'>
           {shown.map((ability) => (

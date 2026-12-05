@@ -28,9 +28,17 @@ const config: StorybookConfig = {
   // import relatively, and reach zephyrex through its published exports like any consumer.
   webpackFinal: async (webpackConfig) => {
     if (webpackConfig.resolve) {
+      // Ours go first: webpack takes the first alias that matches, and @storybook/nextjs adds a bare
+      // `next` alias (to Next's package dir) that would otherwise swallow both `next/...` keys below.
       webpackConfig.resolve.alias = {
-        ...webpackConfig.resolve.alias,
         '@': path.resolve(here, '../packages/zephyrex/src'),
+        // @storybook/nextjs 10.6.1 mocks only the bare 'next/navigation'; our code imports it as
+        // 'next/navigation.js' (Next has no exports map), so that spelling needs the same mock. Drop
+        // this once the framework aliases the .js spelling too.
+        'next/navigation.js$': '@storybook/nextjs/navigation.mock',
+        // Only the framework's app-router decorator imports this specifier; see redirect-boundary.tsx.
+        'next/dist/client/components/redirect-boundary.js$': path.resolve(here, 'redirect-boundary.tsx'),
+        ...webpackConfig.resolve.alias,
       };
     }
     return webpackConfig;

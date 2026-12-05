@@ -23,7 +23,11 @@ export function parseDeprecation(headers: Headers, resource: string): Deprecatio
   if (!present(deprecation) && !present(sunset)) {
     return undefined;
   }
-  return { resource, deprecation: deprecation ?? undefined, sunset: sunset ?? undefined };
+  return {
+    resource,
+    ...(deprecation === null ? {} : { deprecation }),
+    ...(sunset === null ? {} : { sunset }),
+  };
 }
 
 export function parseRateLimit(headers: Headers): RateLimitInfo | undefined {
@@ -34,11 +38,13 @@ export function parseRateLimit(headers: Headers): RateLimitInfo | undefined {
   if (![limit, remaining, reset, retryAfter].some(present)) {
     return undefined;
   }
+  // A header that is missing or not a number leaves its key out.
+  const [limitN, remainingN, resetN, retryAfterN] = [limit, remaining, reset, retryAfter].map(numberOrUndefined);
   return {
-    limit: numberOrUndefined(limit),
-    remaining: numberOrUndefined(remaining),
-    reset: numberOrUndefined(reset),
-    retryAfter: numberOrUndefined(retryAfter),
+    ...(limitN === undefined ? {} : { limit: limitN }),
+    ...(remainingN === undefined ? {} : { remaining: remainingN }),
+    ...(resetN === undefined ? {} : { reset: resetN }),
+    ...(retryAfterN === undefined ? {} : { retryAfter: retryAfterN }),
   };
 }
 

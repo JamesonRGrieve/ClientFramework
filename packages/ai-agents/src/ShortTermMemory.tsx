@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
@@ -154,7 +155,7 @@ export function ShortTermMemory({ agentId }: { agentId: string }): ReactElement 
         </p>
       )}
       {error === undefined && entries.length === 0 && (
-        <p className='text-sm text-muted-foreground'>{isLoading ? 'Loading…' : 'Nothing in working memory.'}</p>
+        <ListStatus loading={isLoading}>Nothing in working memory.</ListStatus>
       )}
       {entries.length > 0 && (
         <ul aria-label='Working memory' className='divide-y rounded-md border'>
