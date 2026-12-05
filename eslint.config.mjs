@@ -476,9 +476,12 @@ export default [
       curly: ['warn', 'all'],
       'prefer-template': 'warn',
       'no-throw-literal': 'warn',
-      // `allowUnsafeDynamicCyclicDependency` lets a deliberate `import()`-based
-      // cycle break stand (e.g. MarkdownBlock <-> CodeBlock recursive rendering).
-      'import/no-cycle': ['warn', { maxDepth: 4, ignoreExternal: true, allowUnsafeDynamicCyclicDependency: true }],
+      // Import cycles are dependency-cruiser's gate (.dependency-cruiser.cjs, no-circular): it has
+      // no depth limit and counts type-only imports, so it finds every cycle this rule found at
+      // maxDepth 4 and more. This rule walked each file's import graph again in every file, and
+      // took 78 to 85 percent of the lint ratchet's time (2026-12-05 trace: 349 of 447 s on
+      // packages/zephyrex, 252 of 297 s on packages/genealogy) without a finding.
+      'import/no-cycle': 'off',
       'import/no-self-import': 'warn',
       // `next` and `react-syntax-highlighter` ship no exports map, so Node's ESM loader (the
       // compiled dist/) needs their subpaths by file name (`next/navigation.js`); everything
