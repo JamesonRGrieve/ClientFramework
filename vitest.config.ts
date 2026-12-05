@@ -55,7 +55,7 @@ const SLOW_DISK_TIMEOUT_MS = 30_000;
 
 // `ZC_PROFILE=<dir> vitest run ...` writes a V8 CPU profile per worker into <dir>, to find where a
 // run's time goes (module loading, the environment, the tests). Projects take execArgv only from here.
-const PROFILE_DIR = process.env.ZC_PROFILE;
+const PROFILE_DIR = process.env['ZC_PROFILE'];
 
 export default defineConfig({
   test: {
