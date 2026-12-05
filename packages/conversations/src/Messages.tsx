@@ -118,11 +118,7 @@ function MessageItem({
   const mine = !fromAgent && message.user_id === viewerId;
 
   const settleRemove = async (removing: Promise<boolean>): Promise<void> => {
-    try {
-      await removing;
-    } catch (error) {
-      setProblem(error instanceof Error ? error.message : REMOVE_FAILURE);
-    }
+    setProblem(await writeProblem(removing, REMOVE_FAILURE));
   };
 
   return (

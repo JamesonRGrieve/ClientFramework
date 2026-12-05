@@ -30,11 +30,7 @@ function ArgumentRow({ argument, used }: { argument: Argument; used: boolean }):
   const [problem, setProblem] = useState<string | null>(null);
 
   const settle = async (writing: Promise<boolean>): Promise<void> => {
-    try {
-      await rebaseOnSave(writing);
-    } catch (error) {
-      setProblem(error instanceof Error ? error.message : SAVE_FAILURE);
-    }
+    setProblem(await writeProblem(rebaseOnSave(writing), SAVE_FAILURE));
   };
 
   const submit = (event: SyntheticEvent<HTMLFormElement>): void => {

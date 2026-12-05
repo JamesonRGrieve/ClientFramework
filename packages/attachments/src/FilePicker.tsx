@@ -3,7 +3,7 @@
 
 import { Upload as UploadIcon } from 'lucide-react';
 import { type ChangeEvent, type ReactElement, useId, useRef, useState } from 'react';
-import type { UploadProgress } from 'zephyrex';
+import { type UploadProgress, writeProblem } from 'zephyrex';
 import { Button } from 'zephyrex/ui/button';
 import { Progress } from 'zephyrex/ui/progress';
 import { ASSET_TYPES, uploadProblem } from './attachmentsModel';
@@ -49,11 +49,7 @@ export function FilePicker({
     if (why !== null) {
       return;
     }
-    try {
-      await onFile(file);
-    } catch (err) {
-      setRefused(err instanceof Error ? err.message : 'The file could not be saved');
-    }
+    setRefused(await writeProblem(onFile(file), 'The file could not be saved'));
   };
 
   return (
