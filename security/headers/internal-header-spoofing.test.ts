@@ -39,8 +39,7 @@ describe('Internal header spoofing protection', () => {
         if (source.includes(header)) {
           // Check if it's being READ from request (not set on response)
           const lines = source.split('\n');
-          for (let i = 0; i < lines.length; i++) {
-            const line = lines[i];
+          for (const [i, line] of lines.entries()) {
             if (line.includes(header) && (line.includes('.get(') || line.includes('.has(') || line.includes('headers['))) {
               violations.push(`${file}:${i + 1}`);
             }
