@@ -4,8 +4,8 @@ import { cookies } from 'next/headers.js';
 import type { ReactNode } from 'react';
 import { DENSITY_COOKIE, densityAttribute } from 'zephyrex/components/theme/density';
 import { cn } from 'zephyrex/utils';
-import config from '@/zephyrex.config';
 import { Providers } from './Providers';
+import config from '@/zephyrex.config';
 import './globals.css';
 
 const appUri = process.env.NEXT_PUBLIC_APP_URI ?? '';
