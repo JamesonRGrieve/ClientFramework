@@ -20,7 +20,7 @@ export {
   etagOf,
   LIST_MAX_ROWS,
 } from './client';
-export type { ZephyrexClientConfig, JsonValue, JsonBody, ListOptions, Versioned } from './client';
+export type { ZephyrexClientConfig, JsonValue, JsonBody, JsonRecord, ListOptions, Versioned } from './client';
 
 // Data Hooks
 export {
@@ -57,7 +57,7 @@ export { RETRY_INTERVAL_MS, useRetryCountdown } from './useRetryCountdown';
 export type { RetryCountdown } from './useRetryCountdown';
 export { ENTITLEMENT_PATH, EntitlementSchema, hasFeature, limitOf, useEntitlement, withinLimit } from './useEntitlement';
 export type { Entitlement } from './useEntitlement';
-export type { SubscriptionOptions } from './useSubscription';
+export type { SubscriptionOptions, SubscriptionState } from './useSubscription';
 export { useOnline } from './useOnline';
 export { useDraft, useEditBase, useGuardedSave, writeProblem } from './useGuardedSave';
 export { serverInstant, shownTime } from './serverTime';
