@@ -32,8 +32,8 @@ function isMode(value: string): value is RegistrationMode {
 
 /** The gate from the environment. An unknown mode counts as open, as an unset one does. */
 export function signupGateFromEnv(env: Readonly<Record<string, string | undefined>> = process.env): SignupGate {
-  const mode = env.REGISTRATION_MODE?.trim().toLowerCase() ?? '';
-  return { mode: isMode(mode) ? mode : 'open', disabledPath: env.SIGNUP_DISABLED_PATH };
+  const mode = env['REGISTRATION_MODE']?.trim().toLowerCase() ?? '';
+  return { mode: isMode(mode) ? mode : 'open', disabledPath: env['SIGNUP_DISABLED_PATH'] };
 }
 
 /**

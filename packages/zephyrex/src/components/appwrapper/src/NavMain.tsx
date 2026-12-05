@@ -25,7 +25,7 @@ import { useNotifications, useSelectedTeam } from '@/lib/zephyrex/hooks';
 import { NOTIFICATIONS_URL } from '@/lib/zephyrex/extensions/auth_notifications';
 import { sameChildren, toNavMenuItems } from '@/lib/zephyrex/navigation';
 import type { NavChild } from '@/lib/zephyrex/types';
-import { useZephyrexConfig } from '@/lib/zephyrex/ZephyrexProvider';
+import { useNavItems } from '@/lib/zephyrex/useNavItems';
 
 type Item = NavItem;
 type SubItem = NonNullable<Item['items']>[number];
@@ -99,7 +99,7 @@ export function NavMain(): React.JSX.Element {
   // `my_role` is a runtime-only field not present on the base team schema.
   const company: { name?: string; my_role?: number } | undefined = useSelectedTeam() ?? undefined;
   const { toggleSidebar, open } = useSidebar('left');
-  const { navItems: contributedNavItems } = useZephyrexConfig();
+  const contributedNavItems = useNavItems();
   // The sub-entries each entry's `useChildren` gave, by title; replaced only when they change.
   const [computed, setComputed] = useState<ReadonlyMap<string, readonly NavChild[]>>(new Map());
   const takeChildren = useCallback((title: string, children: readonly NavChild[]): void => {

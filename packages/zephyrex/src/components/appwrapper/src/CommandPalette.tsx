@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/command';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import type { NavItemDefinition } from '@/lib/zephyrex/types';
-import { useZephyrexConfig } from '@/lib/zephyrex/ZephyrexProvider';
+import { useNavItems } from '@/lib/zephyrex/useNavItems';
 
 /** A page the palette can open: its sidebar entry, flattened, under the sidebar's heading for it. */
 interface Destination {
@@ -71,7 +71,7 @@ function focusPageSearch(event: KeyboardEvent): void {
  */
 export function CommandPalette(): React.JSX.Element | null {
   const router = useRouter();
-  const { navItems } = useZephyrexConfig();
+  const navItems = useNavItems();
   const [open, setOpen] = useState(false);
   const mac = useSyncExternalStore(noSubscription, isApple, notApple);
 

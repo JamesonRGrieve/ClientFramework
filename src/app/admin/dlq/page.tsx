@@ -15,9 +15,10 @@ const SHORT_ID_LENGTH = 8;
 export default function DlqPage(): JSX.Element {
   const [extension, setExtension] = useState('');
   const [ability, setAbility] = useState('');
+  // An empty filter is left out of the query, not sent as undefined.
   const dlq = useDlq({
-    extension: extension === '' ? undefined : extension,
-    ability: ability === '' ? undefined : ability,
+    ...(extension === '' ? {} : { extension }),
+    ...(ability === '' ? {} : { ability }),
   });
   const { replay, discard } = useDlqActions();
   const [actionError, setActionError] = useState('');

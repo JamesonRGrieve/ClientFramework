@@ -22,8 +22,7 @@ describe('API calls include authorization', () => {
       const source = sourceText(file);
       const lines = source.split('\n');
 
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
+      for (const [i, line] of lines.entries()) {
         for (const method of mutationMethods) {
           if (line.includes(method)) {
             // Check next ~20 lines for Authorization header
