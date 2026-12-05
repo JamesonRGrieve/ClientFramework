@@ -1,28 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useMemo } from 'react';
+import type { SWRResponse } from 'swr';
 import { useApi } from './useApi';
-import { getApiClient } from '@/lib/api/client';
 import { RegistryApi, type Ability, type Extension, type Rotation, type RotationProviderInstance } from '@/lib/api/registry';
 import type { Page } from '@/lib/api/types';
 
-export const useExtensions = () => {
-  const registry = useMemo(() => new RegistryApi(getApiClient()), []);
-  return useApi<Page<Extension>>('v1/extension', async () => registry.listExtensions());
-};
+// Each call builds its RegistryApi on the client useApi passes, which is the shared client as it is
+// configured now: one kept from the first render would miss a later configureApiClient (the
+// deprecation listener useDeprecations adds after mount).
 
-export const useAbilities = () => {
-  const registry = useMemo(() => new RegistryApi(getApiClient()), []);
-  return useApi<Page<Ability>>('v1/ability', async () => registry.listAbilities());
-};
+export const useExtensions = (): SWRResponse<Page<Extension>> =>
+  useApi<Page<Extension>>('v1/extension', async (client) => new RegistryApi(client).listExtensions());
 
-export const useRotations = () => {
-  const registry = useMemo(() => new RegistryApi(getApiClient()), []);
-  return useApi<Page<Rotation>>('v1/rotation', async () => registry.listRotations());
-};
+export const useAbilities = (): SWRResponse<Page<Ability>> =>
+  useApi<Page<Ability>>('v1/ability', async (client) => new RegistryApi(client).listAbilities());
 
-export const useRotationProviderInstances = () => {
-  const registry = useMemo(() => new RegistryApi(getApiClient()), []);
-  return useApi<Page<RotationProviderInstance>>('v1/rotation_provider_instance', async () =>
-    registry.listRotationProviderInstances(),
+export const useRotations = (): SWRResponse<Page<Rotation>> =>
+  useApi<Page<Rotation>>('v1/rotation', async (client) => new RegistryApi(client).listRotations());
+
+export const useRotationProviderInstances = (): SWRResponse<Page<RotationProviderInstance>> =>
+  useApi<Page<RotationProviderInstance>>('v1/rotation_provider_instance', async (client) =>
+    new RegistryApi(client).listRotationProviderInstances(),
   );
-};

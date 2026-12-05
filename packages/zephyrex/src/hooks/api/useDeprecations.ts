@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import { useEffect, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { configureApiClient, getApiClient } from '@/lib/api/client';
 import type { DeprecationInfo } from '@/lib/api/types';
 
@@ -60,15 +60,17 @@ const ensureWired = (): void => {
   getApiClient();
 };
 
+/** Stable across renders, so a caller may list it in an effect's dependencies. */
+const dismiss = (resource: string): void => store.dismiss(resource);
+
 export function useDeprecations(): {
   notices: ReadonlyArray<DeprecationInfo>;
   dismiss: (resource: string) => void;
 } {
-  useEffect(ensureWired, []);
+  // Wired during the first render, not in an effect: SWR sends a first request from a layout
+  // effect, which runs before any passive effect, so a listener added later missed its headers.
+  ensureWired();
   const notices = useSyncExternalStore(store.subscribe, store.snapshot, store.snapshot);
 
-  return {
-    notices,
-    dismiss: (resource: string): void => store.dismiss(resource),
-  };
+  return { notices, dismiss };
 }
