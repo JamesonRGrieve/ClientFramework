@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { contentSecurityPolicy, type CspFeatures, mintNonce, upgradesInsecure } from './contentSecurityPolicy';
+import { contentSecurityPolicy, type CspFeatures, cspFor, mintNonce, upgradesInsecure } from './contentSecurityPolicy';
 
+const ANALYTICS = 'https://analytics.example.org';
 const UPGRADE = 'upgrade-insecure-requests';
 const SCRIPT_SRC = 'script-src';
 const GOOGLE = 'https://www.google.com';
@@ -74,13 +75,34 @@ describe('contentSecurityPolicy', () => {
     const policy = contentSecurityPolicy({
       nonce: 'n',
       development: false,
-      additions: [
-        { 'connect-src': ["'self'", 'https://analytics.example.org'] },
-        { 'frame-src': ['https://js.stripe.com'] },
-      ],
+      additions: [{ 'connect-src': ["'self'", ANALYTICS] }, { 'frame-src': ['https://js.stripe.com'] }],
     });
-    expect(directive(policy, 'connect-src')).toEqual(["'self'", 'https://analytics.example.org']);
+    expect(directive(policy, 'connect-src')).toEqual(["'self'", ANALYTICS]);
     expect(directive(policy, 'frame-src')).toEqual(['https://js.stripe.com']);
+  });
+});
+
+describe('cspFor', () => {
+  const ADDITIONS = [{ 'connect-src': [ANALYTICS] }];
+
+  it('builds the same policy as contentSecurityPolicy, with each response’s nonce in place', () => {
+    const policyFor = cspFor({ development: false, features: { recaptcha: true }, additions: ADDITIONS });
+    for (const nonce of ['abc', 'xyz==']) {
+      expect(policyFor(nonce)).toBe(
+        contentSecurityPolicy({ nonce, development: false, features: { recaptcha: true }, additions: ADDITIONS }),
+      );
+    }
+    expect(directive(policyFor('xyz=='), SCRIPT_SRC)).toContain("'nonce-xyz=='");
+  });
+
+  it.each([
+    ['a second directive', 'https://cdn.example.org; script-src *'],
+    ['a second source', 'https://cdn.example.org *'],
+    ['a second policy', 'https://cdn.example.org, script-src *'],
+    ['a line break', 'https://cdn.example.org\nscript-src *'],
+    ['nothing', ''],
+  ])('refuses an added source carrying %s when the policy is built', (_, source) => {
+    expect(() => cspFor({ development: false, additions: [{ 'img-src': [source] }] })).toThrow('is not a single source');
   });
 });
 
