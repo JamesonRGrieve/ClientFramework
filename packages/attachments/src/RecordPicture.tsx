@@ -2,7 +2,7 @@
 'use client';
 
 import { ImageIcon } from 'lucide-react';
-import NextImage from 'next/image';
+import NextImage from 'next/image.js';
 import { type ReactElement, useState } from 'react';
 import { useClient } from 'zephyrex';
 import { Avatar, AvatarFallback, AvatarImage } from 'zephyrex/ui/avatar';

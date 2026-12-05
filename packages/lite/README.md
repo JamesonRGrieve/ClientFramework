@@ -75,6 +75,38 @@ named `actions` (`/v1/task/of`, matched before an id) and `recordActions`
 routes first, so its `/v1/extension` still wins. `mergeRoutes` refuses a resource two tables both
 answer. A catch-all named otherwise (`[...wiki]`) passes `mountRoutes(table, { param: 'wiki' })`.
 
+## Detached streams
+
+A long answer (an AI turn) can run on the server on its own: one request starts it and returns at
+once, another reads it, and a reader that hangs up changes nothing. `detachedStreams` is the
+app's one registry (in-process, for the lite edition's single server):
+
+- `begin(key, run)` starts `run(signal)`, an async iterable of byte frames, and returns its id, or
+  `null` while another stream of that key runs. The signal is the stream's own, never a request's.
+- `follow(key, from = 0)` is a `ReadableStream` of the frames kept from `from` on, then each as it
+  comes, with `: keepalive` after every 10 s of quiet. Reconnect with the count already read.
+- `stop(key)` aborts the run (even one that ignores its signal) and returns whether one was running;
+  `now(key)` is `{ id, done, count }` or `null`.
+- A finished stream is kept 900 s. `begin`'s options add a last frame on stop (`onStop`) or failure
+  (`onError`); a failure without one goes to the error reporter.
+
+`streamRoutes` serves one kind of stream in the route shape, its key always scoped to the owner:
+
+```typescript
+const turn = streamRoutes({
+  name: 'Turn',
+  owner: localOwner,
+  key: (params) => params.id ?? '',
+  start: async (request, owner, params) => {
+    const { prompt } = await readJsonObject(request);
+    return (signal) => replyFrames(params.id, prompt, signal);
+  },
+});
+// POST begin → 202 { id } (409 while running); GET begin → { id, done, count };
+// GET follow?from=N → text/event-stream; POST stop → { stopped }.
+const table: RouteTable = { chat: { recordActions: { turn: turn.begin, follow: turn.follow, stop: turn.stop } } };
+```
+
 ## Exports
 
 - Handlers: `collectionRoutes`, `recordRoutes`, and the types `ResourceSpec`, `RecordRow`,
@@ -86,6 +118,9 @@ answer. A catch-all named otherwise (`[...wiki]`) passes `mountRoutes(table, { p
 - Preconditions: `entityTag`, `evaluateIfMatch` and `nextUpdateStamp`.
 - Catch-all: `mountRoutes`, `mergeRoutes`, `crudRoutes`, `routeFor`, and the types `RouteTable`,
   `ResourceRoutes`, `RouteMethods`, `RouteHandler`, `RouteMethod`, `CatchAllHandler` and `MountOptions`.
+- Detached streams: `detachedStreams`, `createDetachedStreams`, `streamRoutes`, `KEEP_FINISHED_MS`,
+  `KEEPALIVE_MS`, and the types `DetachedStreams`, `StreamRun`, `StreamNow`, `BeginOptions`,
+  `DetachedStreamOptions`, `StreamRouteSpec` and `StreamRoutes`.
 - Bodies: `readJsonObject`, `readBytes`, `requiredString`, `optionalString` and `MAX_BODY_BYTES`.
 
 ## License

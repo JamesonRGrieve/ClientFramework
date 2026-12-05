@@ -70,6 +70,8 @@ describe('@zephyrex/genealogy', () => {
         'PersonCardSchema',
         'personCardPath',
         'usePersonCard',
+        'usePersonColor',
+        'usePersonTone',
       ].sort(),
     );
   });

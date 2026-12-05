@@ -11,7 +11,7 @@ export const MAX_BODY_BYTES = 10_485_760; // 10 MiB
 const TOO_LARGE = 'Request body exceeds maximum allowed size';
 
 /** What `JSON.parse` can return. */
-type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
+export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 
 /** `text` parsed, or the framework's 400 for malformed JSON. */
 function parseJson(text: string): Json {
