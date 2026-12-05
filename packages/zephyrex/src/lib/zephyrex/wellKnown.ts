@@ -9,6 +9,18 @@ const SECURITY_TXT_DAYS = 364;
 const MS_PER_DAY = 86_400_000;
 
 /**
+ * A config value written into a line of one of these files: a line break would add lines of its own
+ * (a second Contact, an `Allow: /` for a private route), so it is refused when the file is built,
+ * when the server starts.
+ */
+function oneLine(setting: string, value: string): string {
+  if (/[\r\n]/.test(value)) {
+    throw new Error(`${setting} ${JSON.stringify(value)} holds a line break; it must be a single line.`);
+  }
+  return value;
+}
+
+/**
  * The site's security.txt (RFC 9116): who to tell about a vulnerability, and the policy for doing so.
  * Only an app that names a contact has one: a made-up address is worse than none.
  */
@@ -26,6 +38,9 @@ export function securityTxt({
   now: Date;
 }): string {
   const expires = new Date(now.getTime() + SECURITY_TXT_DAYS * MS_PER_DAY);
+  oneLine('The security.txt contact', contact);
+  oneLine('The security.txt policy', policy ?? '');
+  oneLine('The app origin', origin ?? '');
   const lines = [
     `Contact: ${/^(mailto|https?):/.test(contact) ? contact : `mailto:${contact}`}`,
     `Expires: ${expires.toISOString()}`,
@@ -40,7 +55,7 @@ export function securityTxt({
 const ROBOTS_DISALLOWED = ['/api/', '/v1/', '/user/'];
 
 /**
- * The framework's robots.txt, for an app that opts in (`app.robotsTxt: true`): everything public
+ * The framework's robots.txt, for an app that opts in (`security.robotsTxt`): everything public
  * may be crawled, but not the API, the account pages or the app's private routes; and where the
  * sitemap is, when the app serves one.
  */
@@ -53,7 +68,10 @@ export function robotsTxt({
   /** The sitemap's full URL; none when the app serves no sitemap or its origin is unknown. */
   sitemap?: string | undefined;
 }): string {
-  const disallowed = [...new Set([...ROBOTS_DISALLOWED, ...privateRoutes])];
+  const disallowed = [
+    ...new Set([...ROBOTS_DISALLOWED, ...privateRoutes.map((route) => oneLine('auth.privateRoutes entry', route))]),
+  ];
+  oneLine('The sitemap URL', sitemap ?? '');
   return [
     'User-agent: *',
     'Allow: /',

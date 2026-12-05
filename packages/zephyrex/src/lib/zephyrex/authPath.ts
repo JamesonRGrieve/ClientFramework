@@ -7,6 +7,9 @@ export const DEFAULT_AUTH_PATH = '/user';
 /** The account page, under the auth path. */
 export const MANAGE_PAGE = '/manage';
 
+/** Whether `pathname` is `path` or a page under it: `/user/login` is under `/user`, `/username` is not. */
+const within = (pathname: string, path: string): boolean => pathname === path || pathname.startsWith(`${path}/`);
+
 /** Whether the app has accounts: on unless `auth.enabled` is `false`. */
 export const accountsEnabled = (config: Pick<ZephyrexConfig, 'auth'>): boolean => config.auth?.enabled !== false;
 
@@ -28,8 +31,8 @@ export function sidebarShownOn(pathname: string | null, authPath: string, visito
   if (pathname === null) {
     return false;
   }
-  if ([...VISITOR_PATHS, ...visitorPaths].some((path) => pathname === path || pathname.startsWith(`${path}/`))) {
+  if ([...VISITOR_PATHS, ...visitorPaths].some((path) => within(pathname, path))) {
     return false;
   }
-  return !(pathname === '/' || (pathname.startsWith(authPath) && pathname !== `${authPath}${MANAGE_PAGE}`));
+  return !(pathname === '/' || (within(pathname, authPath) && pathname !== `${authPath}${MANAGE_PAGE}`));
 }
