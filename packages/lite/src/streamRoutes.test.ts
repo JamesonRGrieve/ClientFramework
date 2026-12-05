@@ -40,11 +40,11 @@ function routes(): { routes: ReturnType<typeof streamRoutes>; runs: Map<string, 
   const built = streamRoutes({
     name: 'Turn',
     owner,
-    key: (params) => params.id,
-    start: async (request, user, params) => {
+    key: ({ id = '' }) => id,
+    start: async (request, user, { id = '' }) => {
       const { prompt } = (await request.json()) as { prompt: string };
-      const run = held(`${user.id}:${params.id}:${prompt}`);
-      runs.set(`${user.id}/${params.id}`, run);
+      const run = held(`${user.id}:${id}:${prompt}`);
+      runs.set(`${user.id}/${id}`, run);
       return run.run;
     },
     endings: { onStop: encoder.encode('[stopped]') },
@@ -67,11 +67,13 @@ const call = async (
     throw new Error(`no ${method} handler`);
   }
   const headers: Record<string, string> = owner === null ? {} : { 'x-owner': owner };
-  const request = new NextRequest(`http://localhost/api/v1/turn/${id}${query}`, {
-    method,
-    headers: body === undefined ? headers : { ...headers, 'content-type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  const url = `http://localhost/api/v1/turn/${id}${query}`;
+  const request = new NextRequest(
+    url,
+    body === undefined
+      ? { method, headers }
+      : { method, headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) },
+  );
   return handler(request, { params: Promise.resolve({ id }) });
 };
 
