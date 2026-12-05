@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import Link from 'next/link.js';
@@ -74,9 +75,7 @@ function DocumentList({ docType }: { docType: DocType }): ReactElement {
   return (
     <div className='grid gap-3'>
       {items.length === 0 ? (
-        <p className='text-sm text-muted-foreground'>
-          {isLoading ? 'Loading…' : start === 0 ? 'There are none yet.' : 'There are no more.'}
-        </p>
+        <ListStatus loading={isLoading}>{start === 0 ? 'There are none yet.' : 'There are no more.'}</ListStatus>
       ) : (
         <ul aria-label={`${docType.name} documents`} className='divide-y rounded-md border'>
           {items.map((document) => (

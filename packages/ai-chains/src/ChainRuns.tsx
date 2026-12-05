@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { type ReactElement, useState } from 'react';
@@ -86,9 +87,7 @@ export function ChainRuns({ chainId }: { chainId: string }): ReactElement {
           The runs could not be loaded: {error.message}
         </p>
       )}
-      {error === undefined && runs.length === 0 && (
-        <p className='text-sm text-muted-foreground'>{isLoading ? 'Loading…' : 'It has not been run yet.'}</p>
-      )}
+      {error === undefined && runs.length === 0 && <ListStatus loading={isLoading}>It has not been run yet.</ListStatus>}
       {runs.length > 0 && (
         <ul aria-label='Runs' className='divide-y rounded-md border'>
           {runs.slice(0, SHOWN_RUNS).map((run) => (

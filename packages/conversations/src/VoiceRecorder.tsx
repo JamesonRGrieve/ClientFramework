@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { type ReactElement, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useClient, writeProblem } from 'zephyrex';
 import { sendVoiceMessage } from './conversationsApi';
-import { Problem } from './Problem';
 import { canRecord, toBase64, voiceFilename } from './recording';
 
 type Stage = 'idle' | 'recording' | 'sending';
@@ -118,7 +118,7 @@ export function VoiceRecorder({
           Recording…
         </p>
       )}
-      <Problem text={problem} />
+      <ProblemText>{problem}</ProblemText>
     </div>
   );
 }

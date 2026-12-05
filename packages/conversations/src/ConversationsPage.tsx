@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
+import { ListStatus } from 'zephyrex/ui/list-status';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
@@ -13,7 +15,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephy
 import { createGroupChat, openDirectMessage, useConversations, useParticipants } from './conversationsApi';
 import { conversationTitle } from './display';
 import { PersonPicker } from './PersonPicker';
-import { Problem } from './Problem';
 import { conversationPagePath } from './routes';
 
 /** Start a group chat owned by the user, then on to it to add people and talk. */
@@ -62,7 +63,7 @@ function NewGroupChatForm(): ReactElement {
         Start a group chat
       </Button>
       <div className='sm:col-span-3'>
-        <Problem text={problem} />
+        <ProblemText>{problem}</ProblemText>
       </div>
     </form>
   );
@@ -109,7 +110,7 @@ function DirectMessageForm(): ReactElement {
         Open conversation
       </Button>
       <div className='sm:col-span-3'>
-        <Problem text={problem} />
+        <ProblemText>{problem}</ProblemText>
       </div>
     </form>
   );
@@ -131,9 +132,9 @@ export function ConversationsPage(): ReactElement {
         <CardContent className='grid gap-6'>
           <DirectMessageForm />
           <NewGroupChatForm />
-          {error !== undefined && <Problem text={`The conversations could not be loaded: ${error.message}`} />}
+          {error !== undefined && <ProblemText>{`The conversations could not be loaded: ${error.message}`}</ProblemText>}
           {error === undefined && conversations.length === 0 && (
-            <p className='text-sm text-muted-foreground'>{isLoading ? 'Loading…' : 'You have no conversations yet.'}</p>
+            <ListStatus loading={isLoading}>You have no conversations yet.</ListStatus>
           )}
           {conversations.length > 0 && (
             <ul aria-label='Conversations' className='divide-y rounded-md border'>

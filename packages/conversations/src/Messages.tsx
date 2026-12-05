@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
+import { ListStatus } from 'zephyrex/ui/list-status';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
@@ -9,7 +11,6 @@ import { Textarea } from 'zephyrex/ui/textarea';
 import { type Message, sendMessage, useMessageActions, useMessages } from './conversationsApi';
 import { authorOf } from './display';
 import { MessageFeedback } from './MessageFeedback';
-import { Problem } from './Problem';
 import { VoiceRecorder } from './VoiceRecorder';
 
 const EDIT_FAILURE = 'The message could not be saved.';
@@ -92,7 +93,7 @@ function MessageEditor({ message, onClose }: { message: Message; onClose: () => 
           onDiscard={update.discard}
         />
       )}
-      <Problem text={problem} />
+      <ProblemText>{problem}</ProblemText>
     </div>
   );
 }
@@ -179,7 +180,7 @@ function MessageItem({
           onDiscard={remove.discard}
         />
       )}
-      <Problem text={problem} />
+      <ProblemText>{problem}</ProblemText>
     </li>
   );
 }
@@ -254,7 +255,7 @@ function Compose({
           }}
         />
       </div>
-      <Problem text={problem} />
+      <ProblemText>{problem}</ProblemText>
     </form>
   );
 }
@@ -278,10 +279,8 @@ export function Messages({
 
   return (
     <div className='grid gap-4'>
-      {error !== undefined && <Problem text={`The messages could not be loaded: ${error.message}`} />}
-      {error === undefined && messages.length === 0 && (
-        <p className='text-sm text-muted-foreground'>{isLoading ? 'Loading…' : 'No messages yet.'}</p>
-      )}
+      {error !== undefined && <ProblemText>{`The messages could not be loaded: ${error.message}`}</ProblemText>}
+      {error === undefined && messages.length === 0 && <ListStatus loading={isLoading}>No messages yet.</ListStatus>}
       {messages.length > 0 && (
         <ol aria-label='Messages' className='divide-y rounded-md border'>
           {messages.map((message) => (

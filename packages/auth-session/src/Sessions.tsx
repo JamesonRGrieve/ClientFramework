@@ -1,5 +1,6 @@
 'use client';
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { type ReactElement, useCallback, useState } from 'react';
@@ -126,7 +127,7 @@ export function Sessions(): ReactElement {
           </p>
         )}
         {sessions.error === undefined && active.length === 0 && (
-          <p className='text-sm text-muted-foreground'>{sessions.isLoading ? 'Loading…' : 'No active sessions.'}</p>
+          <ListStatus loading={sessions.isLoading}>No active sessions.</ListStatus>
         )}
         {active.length > 0 && (
           <ul aria-label='Active sessions' className='divide-y rounded-md border'>

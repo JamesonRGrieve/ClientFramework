@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ListStatus } from 'zephyrex/ui/list-status';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import Link from 'next/link.js';
 import { type ReactElement, useId, useState } from 'react';
@@ -62,9 +63,7 @@ export function PublicationsPage(): ReactElement {
             </p>
           )}
           {publications.error === undefined && shown.length === 0 && (
-            <p className='text-sm text-muted-foreground'>
-              {publications.isLoading ? 'Loading…' : 'Nothing has been posted yet.'}
-            </p>
+            <ListStatus loading={publications.isLoading}>Nothing has been posted yet.</ListStatus>
           )}
           {shown.length > 0 && (
             <ul aria-label='Social posts' className='divide-y rounded-md border'>

@@ -1,5 +1,6 @@
 'use client';
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
@@ -218,7 +219,7 @@ export function ApiKeys(): ReactElement {
           </p>
         )}
         {keys.error === undefined && live.length === 0 && (
-          <p className='text-sm text-muted-foreground'>{keys.isLoading ? 'Loading…' : 'You have no API keys.'}</p>
+          <ListStatus loading={keys.isLoading}>You have no API keys.</ListStatus>
         )}
         {live.length > 0 && (
           <ul aria-label='API keys' className='divide-y rounded-md border'>

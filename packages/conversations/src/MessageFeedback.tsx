@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { type ReactElement, useState } from 'react';
 import { type ConflictField, ConflictPanel, useClient, writeProblem } from 'zephyrex';
 import { type Feedback, rateMessage, useFeedbackActions, useMyFeedback } from './feedbackApi';
-import { Problem } from './Problem';
 
 const RATING_FAILURE = 'Your rating could not be saved.';
 
@@ -86,7 +86,7 @@ export function MessageFeedback({ messageId }: { messageId: string }): ReactElem
           onDiscard={remove.discard}
         />
       )}
-      <Problem text={problem} />
+      <ProblemText>{problem}</ProblemText>
     </div>
   );
 }
