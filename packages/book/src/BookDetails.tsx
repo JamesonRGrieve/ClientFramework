@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
@@ -210,11 +211,7 @@ export function BookDetails({ book }: { book: Book }): ReactElement {
           onDiscard={update.discard}
         />
       )}
-      {notice !== null && (
-        <p role={notice.alert ? 'alert' : 'status'} className={notice.alert ? 'text-sm text-destructive' : 'text-sm'}>
-          {notice.text}
-        </p>
-      )}
+      <ProblemText tone={notice?.alert === false ? 'status' : 'alert'}>{notice?.text}</ProblemText>
       <div className='flex flex-wrap items-center gap-3 border-t pt-4 text-sm'>
         <span className='text-muted-foreground'>Download:</span>
         {EXPORT_FORMATS.map((format) => (

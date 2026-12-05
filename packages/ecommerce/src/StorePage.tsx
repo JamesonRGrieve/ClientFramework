@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import Link from 'next/link.js';
@@ -60,11 +61,12 @@ function StoreRow({ store, days }: { store: ProviderInstance; days: ReportPeriod
           Sync {store.name}
         </Button>
       </div>
-      {notice !== null && (
-        <p role={notice.alert ? 'alert' : 'status'} className={notice.alert ? 'text-destructive' : 'text-muted-foreground'}>
-          {notice.text}
-        </p>
-      )}
+      <ProblemText
+        tone={notice?.alert === false ? 'status' : 'alert'}
+        className={notice?.alert === false ? 'text-muted-foreground' : ''}
+      >
+        {notice?.text}
+      </ProblemText>
     </li>
   );
 }
