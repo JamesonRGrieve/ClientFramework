@@ -1,10 +1,11 @@
 {
-  "strict": [],
+  "strict": [
+    "no-orphans"
+  ],
   "totals": {
-    "totalViolations": 4
+    "totalViolations": 2
   },
   "byRule": {
-    "no-circular": 2,
-    "no-orphans": 2
+    "no-circular": 2
   }
 }
