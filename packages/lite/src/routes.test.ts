@@ -12,7 +12,7 @@ const named =
   (route: string): RouteHandler =>
   async (_request, context) => {
     const params = await context.params;
-    return NextResponse.json({ route, id: Object.hasOwn(params, 'id') ? params.id : null });
+    return NextResponse.json({ route, id: Object.hasOwn(params, 'id') ? params['id'] : null });
   };
 
 const TABLE: RouteTable = {
