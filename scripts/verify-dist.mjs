@@ -6,9 +6,19 @@
 //   3. every module calling a browser-only React hook is marked 'use client', so a server
 //      component can render it.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { needsClientDirective } from './client-directive.mts';
+
+// A side-effect stylesheet import (`import 'leaflet/dist/leaflet.css'`) is the consumer's bundler's
+// to handle; plain Node has no loader for it. Load it as an empty module so the check judges the
+// package's JavaScript, not the stylesheets it asks the bundler for.
+const STYLESHEET = /\.(?:css|scss|sass|less)$/;
+registerHooks({
+  load: (url, context, nextLoad) =>
+    STYLESHEET.test(new URL(url).pathname) ? { format: 'module', source: '', shortCircuit: true } : nextLoad(url, context),
+});
 
 const DIST = resolve('dist');
 const RELATIVE_IMPORT = /(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g;
