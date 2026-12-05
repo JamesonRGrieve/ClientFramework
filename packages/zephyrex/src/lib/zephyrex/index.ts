@@ -68,6 +68,10 @@ export { sdkDownloadPath, useSdks } from './useSdks';
 export type { Sdk } from './useSdks';
 export { rootOnlyView } from './rootOnlyView';
 export type { RootOnlyView } from './rootOnlyView';
+export { recordApi } from './recordApi';
+export type { RecordApi, RecordApiOptions, RecordRow } from './recordApi';
+export { useList } from './useList';
+export type { UseListOptions } from './useList';
 export {
   useProviderExtensionLinks,
   useProviderInstances,
