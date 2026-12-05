@@ -7,13 +7,12 @@
  *
  * Baseline file: .important-baseline (plain number).
  */
-import { readFileSync, readdirSync, statSync, existsSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { ratchet } from './ratchet.mjs';
 import { SOURCE_ROOTS } from './source-roots.mjs';
 
-const BASELINE = resolve(process.cwd(), '.important-baseline');
 const COVERAGE = resolve(process.cwd(), '.important-coverage.json');
-const updateMode = process.argv.slice(2).includes('--update');
 
 const ROOTS = SOURCE_ROOTS;
 const STYLE_EXTS = new Set(['.css', '.scss', '.sass', '.less']);
@@ -82,36 +81,10 @@ writeFileSync(
   JSON.stringify({ generatedAt: new Date().toISOString(), perFile, totalImportant: total }, null, 2) + '\n',
 );
 
-if (updateMode) {
-  writeFileSync(BASELINE, `${total}\n`, 'utf8');
-  console.log(`[important-ratchet] baseline updated to ${total}`);
-  process.exit(0);
-}
-
-if (!existsSync(BASELINE)) {
-  writeFileSync(BASELINE, `${total}\n`, 'utf8');
-  console.log(`[important-ratchet] baseline initialised at ${total}`);
-  process.exit(0);
-}
-
-const baseline = Number(readFileSync(BASELINE, 'utf8').trim());
-if (Number.isNaN(baseline)) {
-  console.error(`[important-ratchet] cannot parse baseline at ${BASELINE}`);
-  process.exit(2);
-}
-
-if (total > baseline) {
-  console.error(`[important-ratchet] FAIL: !important count rose ${baseline} -> ${total} (+${total - baseline}).`);
-  console.error('Each !important is a cascade workaround. Prefer specificity, source order, or refactoring the rule.');
-  process.exit(1);
-}
-
-if (total < baseline) {
-  console.log(
-    `[important-ratchet] OK: !important dropped ${baseline} -> ${total}. Lower the baseline: npm run important:ratchet:update`,
-  );
-  process.exit(0);
-}
-
-console.log(`[important-ratchet] OK: !important unchanged at ${total}.`);
-process.exit(0);
+ratchet({
+  name: 'important',
+  baseline: '.important-baseline',
+  current: total,
+  what: '!important count',
+  advice: 'Each !important is a cascade workaround. Prefer specificity, source order, or refactoring the rule.',
+});

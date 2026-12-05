@@ -1,0 +1,11 @@
+{
+  // The template app and the workspace's tooling (scripts, e2e, Storybook, configs) without the
+  // packages, each of which has its own tsconfig.json: per-program tools (type-coverage) run once
+  // per package and once here, so no single program has to hold the whole workspace.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "incremental": false
+  },
+  "include": ["next-env.d.ts", "**/*.ts", "**/*.mts", "**/*.tsx"],
+  "exclude": ["node_modules", "**/dist", "**/dist.next", "**/dist.old", "packages/**"]
+}

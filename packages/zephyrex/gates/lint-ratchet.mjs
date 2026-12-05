@@ -1,122 +1,46 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * ESLint warning ratchet. Runs eslint and compares the warning count to
- * .eslint-warning-baseline. Fails when the count goes UP, succeeds when it
- * goes down or stays the same. The baseline is committed to git; once a PR
- * lowers it, update the baseline file in the same commit.
+ * ESLint warning ratchet: warnings against .eslint-warning-baseline (a plain number), which may
+ * not rise; any error fails. `--update` rewrites the baseline.
  *
- * Usage:
- *   node scripts/lint-ratchet.mjs            # check
- *   node scripts/lint-ratchet.mjs --update   # rewrite baseline to current count
+ * What is linted: `LINT_TARGET=src e2e` names it; by default everything, in one ESLint run per
+ * workspace package and one for the rest. A single run over a workspace holds a TypeScript program
+ * per tsconfig at once (the type-aware rules' projectService) and passed V8's heap limit on the
+ * framework (2026-12-05: one worker died at about 2 GB of heap after 978 s); one run per package
+ * frees each program before the next. The counts are summed, so the baseline is the same number.
+ * `LINT_CONCURRENCY` sets ESLint's workers per run (default 2: each worker holds its own program).
+ *
+ * `LINT_CACHE=<dir>` (opt-in, for repeated light checks; never set it in a gate) keeps ESLint's
+ * cache there. ESLint keys the cache on each file's own content, so a type-aware result that an
+ * edit in another file would change is served stale: a gate's count must come from a cold run.
  */
-import { execSync } from 'node:child_process';
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { resolve } from 'node:path';
+import { globSync } from 'node:fs';
+import { fail, ratchet, runJsonReport } from './ratchet.mjs';
 
-const BASELINE_PATH = resolve(process.cwd(), '.eslint-warning-baseline');
-const args = process.argv.slice(2);
-const updateMode = args.includes('--update');
+const concurrency = process.env.LINT_CONCURRENCY ?? '2';
+const cache =
+  process.env.LINT_CACHE === undefined ? '' : `--cache --cache-strategy content --cache-location "${process.env.LINT_CACHE}/"`;
+const packages = globSync('packages/*/package.json')
+  .map((manifest) => manifest.slice(0, -'/package.json'.length))
+  .sort();
+const targets =
+  process.env.LINT_TARGET !== undefined
+    ? [process.env.LINT_TARGET]
+    : [...packages, `. ${packages.length > 0 ? "--ignore-pattern 'packages/**'" : ''}`];
 
-// This repo uses the modern ESLint flat config (eslint.config.mjs). We invoke
-// the ESLint CLI directly with --format json and write to a tmp file. ESLint
-// exits non-zero on warnings/errors; only the --output-file is parsed.
-let lintOutput;
-// What to lint, from where the ratchet runs: everything by default; `LINT_TARGET=src e2e` narrows it.
-const ESLINT_TARGET = process.env.LINT_TARGET ?? '.';
-let runError;
-const lintOutputPath = resolve(tmpdir(), `zephyrex-gates-eslint-${process.pid}.json`);
-try {
-  // Four worker threads (the type-aware rules dominate the run). Not `auto`: each worker holds its
-  // own TypeScript program, and `auto` (half the cores) ran out of memory on a shared machine.
-  execSync(`./node_modules/.bin/eslint --concurrency 4 ${ESLINT_TARGET} --format json --output-file "${lintOutputPath}"`, {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-    maxBuffer: 64 * 1024 * 1024,
-    shell: '/bin/bash',
-  });
-} catch (err) {
-  runError = err;
+const results = targets.flatMap((target) =>
+  runJsonReport(
+    'lint',
+    `./node_modules/.bin/eslint --concurrency ${concurrency} ${cache} ${target} --format json --output-file {out}`,
+  ),
+);
+const sum = (field) => results.reduce((total, result) => total + result[field], 0);
+const withErrors = results.filter((result) => result.errorCount > 0);
+if (withErrors.length > 0) {
+  fail('lint', [
+    `FAIL: eslint reported ${sum('errorCount')} error(s). Errors are not allowed.`,
+    ...withErrors.slice(0, 10).map((result) => `  ${result.filePath}: ${result.errorCount} error(s)`),
+  ]);
 }
-
-// Only the --output-file is a trustworthy source of ESLint JSON. ESLint's
-// stdout/stderr may carry parser diagnostics and human-readable errors and
-// must NOT be parsed as JSON. If the file is missing, the linter crashed
-// before producing a report — bail with a descriptive error.
-if (existsSync(lintOutputPath)) {
-  lintOutput = readFileSync(lintOutputPath, 'utf8');
-  unlinkSync(lintOutputPath);
-} else {
-  console.error('[lint-ratchet] FAIL: eslint did not write the --output-file.');
-  console.error('  This means ESLint crashed before producing a report.');
-  console.error('  Run `pnpm lint` directly to see the underlying error.');
-  if (runError?.stderr) {
-    console.error('---stderr (tail)---');
-    const stderr = runError.stderr.toString();
-    console.error(stderr.slice(Math.max(0, stderr.length - 2000)));
-  }
-  process.exit(2);
-}
-
-let results;
-try {
-  results = JSON.parse(lintOutput);
-} catch (err) {
-  console.error('[lint-ratchet] failed to parse eslint JSON output');
-  console.error(err.message);
-  console.error('---raw output---');
-  console.error(lintOutput?.slice(0, 2000));
-  process.exit(2);
-}
-
-const errorCount = results.reduce((sum, r) => sum + r.errorCount, 0);
-const warningCount = results.reduce((sum, r) => sum + r.warningCount, 0);
-
-if (errorCount > 0) {
-  console.error(`[lint-ratchet] FAIL: eslint reported ${errorCount} error(s). Errors are not allowed.`);
-  const offenders = results
-    .filter((r) => r.errorCount > 0)
-    .slice(0, 10)
-    .map((r) => `  ${r.filePath}: ${r.errorCount} error(s)`)
-    .join('\n');
-  if (offenders) {
-    console.error(offenders);
-  }
-  process.exit(1);
-}
-
-if (updateMode) {
-  writeFileSync(BASELINE_PATH, `${warningCount}\n`, 'utf8');
-  console.log(`[lint-ratchet] baseline updated to ${warningCount}`);
-  process.exit(0);
-}
-
-if (!existsSync(BASELINE_PATH)) {
-  writeFileSync(BASELINE_PATH, `${warningCount}\n`, 'utf8');
-  console.log(`[lint-ratchet] baseline file missing — initialised at ${warningCount}`);
-  process.exit(0);
-}
-
-const baseline = parseInt(readFileSync(BASELINE_PATH, 'utf8').trim(), 10);
-if (Number.isNaN(baseline)) {
-  console.error(`[lint-ratchet] cannot parse baseline at ${BASELINE_PATH}`);
-  process.exit(2);
-}
-
-if (warningCount > baseline) {
-  console.error(
-    `[lint-ratchet] FAIL: eslint warnings increased ${baseline} -> ${warningCount} (+${warningCount - baseline}).`,
-  );
-  console.error('Either fix the new warnings or, if intentional, run: pnpm lint:ratchet:update');
-  process.exit(1);
-}
-
-if (warningCount < baseline) {
-  console.log(`[lint-ratchet] OK: eslint warnings decreased ${baseline} -> ${warningCount} (-${baseline - warningCount}).`);
-  console.log('Lower the baseline in the same commit: pnpm lint:ratchet:update');
-  process.exit(0);
-}
-
-console.log(`[lint-ratchet] OK: eslint warnings unchanged at ${warningCount}.`);
-process.exit(0);
+ratchet({ name: 'lint', baseline: '.eslint-warning-baseline', current: sum('warningCount'), what: 'eslint warnings' });
