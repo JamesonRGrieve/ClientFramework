@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { abilityName, useAbilities } from '@zephyrex/ai-agents';
 import { usePrompts } from '@zephyrex/ai-prompts';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -126,11 +127,7 @@ function StepRow({ step, names }: { step: ChainStep; names: ReturnType<typeof us
           onDiscard={remove.discard}
         />
       )}
-      {problem !== null && (
-        <p role='alert' className='text-sm text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText>{problem}</ProblemText>
     </li>
   );
 }
@@ -170,11 +167,7 @@ function NewStepForm({ chainId, steps }: { chainId: string; steps: readonly Chai
       <div>
         <Button type='submit'>Add step</Button>
       </div>
-      {problem !== null && (
-        <p role='alert' className='text-sm text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText>{problem}</ProblemText>
     </form>
   );
 }

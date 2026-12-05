@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { ImageIcon } from 'lucide-react';
 import NextImage from 'next/image.js';
 import { type ReactElement, useState } from 'react';
@@ -123,11 +124,7 @@ function PictureControls({ target, role, current, previous }: PictureControlsPro
           Remove picture
         </Button>
       )}
-      {removeProblem !== null && (
-        <p role='alert' className='text-sm text-destructive'>
-          {removeProblem}
-        </p>
-      )}
+      <ProblemText>{removeProblem}</ProblemText>
     </figcaption>
   );
 }

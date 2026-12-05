@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
@@ -96,11 +97,7 @@ function ArgumentRow({ argument, used }: { argument: Argument; used: boolean }):
           onDiscard={remove.discard}
         />
       )}
-      {problem !== null && (
-        <p role='alert' className='text-sm text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText>{problem}</ProblemText>
     </li>
   );
 }
@@ -160,11 +157,7 @@ export function PromptArguments({ prompt }: { prompt: Prompt }): ReactElement {
           </div>
         </fieldset>
       )}
-      {problem !== null && (
-        <p role='alert' className='text-sm text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText>{problem}</ProblemText>
     </div>
   );
 }

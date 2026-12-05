@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
@@ -201,11 +202,7 @@ export function PersonForm({
           onBlur={leave}
         />
       </div>
-      {problem !== null && (
-        <p role='alert' className='text-sm text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText>{problem}</ProblemText>
       {autosave ? (
         <p role='status' className='min-h-4 text-xs text-muted-foreground'>
           {pending ? 'Saving…' : saved ? 'Saved' : ''}

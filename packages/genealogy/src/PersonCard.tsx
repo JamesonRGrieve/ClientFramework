@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { ChoiceChip } from 'zephyrex/ui/choice-chip';
 import { CopyButton } from 'zephyrex/ui/copy-button';
 import { chipGroup } from 'zephyrex/hooks/chipKeys';
@@ -146,11 +147,7 @@ function ScaleInput({
           </fieldset>
         );
       })}
-      {problem !== null && (
-        <p role='alert' className='text-sm text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText>{problem}</ProblemText>
     </div>
   );
 }
@@ -358,11 +355,7 @@ function AddFact({
           Add
         </Button>
       </div>
-      {problem !== null && (
-        <p role='alert' className='text-sm text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText>{problem}</ProblemText>
     </form>
   );
 }
@@ -492,11 +485,7 @@ function FactRow({
           </span>
         )}
       </div>
-      {problem !== null && (
-        <p role='alert' className='text-sm text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText>{problem}</ProblemText>
     </li>
   );
 }

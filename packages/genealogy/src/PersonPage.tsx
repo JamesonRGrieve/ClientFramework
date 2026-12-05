@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { SkeletonRows } from 'zephyrex/ui/skeleton';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -185,11 +186,7 @@ export function PersonPage({ params }: { params: Record<string, string> }): Reac
                   onDiscard={remove.discard}
                 />
               )}
-              {problem !== null && (
-                <p role='alert' className='text-sm text-destructive'>
-                  {problem}
-                </p>
-              )}
+              <ProblemText>{problem}</ProblemText>
             </div>
           </CardContent>
         </Card>
