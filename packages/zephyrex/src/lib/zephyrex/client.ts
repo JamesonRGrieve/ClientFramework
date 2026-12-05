@@ -20,6 +20,8 @@ export type JsonValue = z.infer<typeof JsonSchema>;
 /** A request body: JSON, where an `undefined` field is simply left out. */
 export type JsonBody =
   string | number | boolean | null | readonly JsonBody[] | { readonly [key: string]: JsonBody | undefined };
+/** A JSON object body: each field JSON, or left out. */
+export type JsonRecord = { readonly [key: string]: JsonBody | undefined };
 
 export interface ZephyrexClientConfig {
   /** The API base: '' or '/api' when the app proxies the API on its own origin, else absolute. */

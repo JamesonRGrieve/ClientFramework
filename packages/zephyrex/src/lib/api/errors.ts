@@ -13,17 +13,17 @@ const ErrorBodySchema = z.object({
 
 export class ApiError extends Error {
   readonly status: number;
-  readonly code?: string;
+  readonly code?: string | undefined;
   readonly detail: ApiEnvelopeError['detail'];
-  readonly correlationId?: string;
-  readonly retryAfter?: number;
+  readonly correlationId?: string | undefined;
+  readonly retryAfter?: number | undefined;
 
   constructor(opts: {
     status: number;
     detail: ApiEnvelopeError['detail'];
-    code?: string;
-    correlationId?: string;
-    retryAfter?: number;
+    code?: string | undefined;
+    correlationId?: string | undefined;
+    retryAfter?: number | undefined;
   }) {
     const message = typeof opts.detail === 'string' ? opts.detail : (opts.code ?? `HTTP ${opts.status}`);
     super(message);

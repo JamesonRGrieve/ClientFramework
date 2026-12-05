@@ -2,7 +2,7 @@
 'use client';
 
 import { hasSession } from '@zephyrex/auth';
-import { createContext, useContext, useMemo, useSyncExternalStore } from 'react';
+import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from 'react';
 import useSWR, { type SWRResponse } from 'swr';
 import { z } from 'zod';
 import { HTTP_STATUS } from '../api/httpStatus';
@@ -281,10 +281,13 @@ export function toInbox(
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-/** The signed-in user's notification inbox (GET /v1/user-notifications joined to /v1/notifications). */
+/**
+ * The signed-in user's notification inbox (GET /v1/user-notifications joined to /v1/notifications).
+ * Without a session nothing is asked, so a signed-out page draws no 401s.
+ */
 export function useNotifications(): SWRResponse<Notification[], Error> {
   const client = useClient();
-  return useSWR<Notification[], Error>('/v1/user-notifications', async () => {
+  return useSWR<Notification[], Error>(useHasSession() ? '/v1/user-notifications' : null, async () => {
     const [deliveries, notifications] = await Promise.all([
       client.get('/v1/user-notifications'),
       client.get('/v1/notifications'),
@@ -304,19 +307,22 @@ export function useNotifications(): SWRResponse<Notification[], Error> {
 export function useMarkNotificationRead(): (notification: Notification) => Promise<void> {
   const client = useClient();
   const { mutate } = useNotifications();
-  return async (notification: Notification): Promise<void> => {
-    const path = `/v1/user-notifications/${encodeURIComponent(notification.id)}/read`;
-    try {
-      await client.patch(path, {}, notification.delivery);
-    } catch (failure) {
-      if (!(failure instanceof StaleWriteError) || failure.current === null) {
-        throw failure;
+  return useCallback(
+    async (notification: Notification): Promise<void> => {
+      const path = `/v1/user-notifications/${encodeURIComponent(notification.id)}/read`;
+      try {
+        await client.patch(path, {}, notification.delivery);
+      } catch (failure) {
+        if (!(failure instanceof StaleWriteError) || failure.current === null) {
+          throw failure;
+        }
+        const current = UserNotificationSchema.parse(failure.current);
+        if (!current.read) {
+          await client.patch(path, {}, current);
+        }
       }
-      const current = UserNotificationSchema.parse(failure.current);
-      if (!current.read) {
-        await client.patch(path, {}, current);
-      }
-    }
-    await mutate();
-  };
+      await mutate();
+    },
+    [client, mutate],
+  );
 }
