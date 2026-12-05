@@ -9,7 +9,10 @@
     "incremental": false,
     "rootDir": "./src",
     "outDir": "./dist",
-    "plugins": []
+    "plugins": [],
+    // As tsconfig.package.json (which the other packages' compile configs extend): the emitted
+    // package resolves `zephyrex` as consumers do.
+    "customConditions": []
   },
   "include": ["src/env.d.ts", "src/lib/**/*", "src/components/**/*", "src/hooks/**/*", "src/testing/**/*"],
   "exclude": [
