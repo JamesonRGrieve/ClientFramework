@@ -9,16 +9,17 @@
  * per tsconfig at once (the type-aware rules' projectService) and passed V8's heap limit on the
  * framework (2026-12-05: one worker died at about 2 GB of heap after 978 s); one run per package
  * frees each program before the next. The counts are summed, so the baseline is the same number.
- * `LINT_CONCURRENCY` sets ESLint's workers per run (default 2: each worker holds its own program).
+ * `LINT_CONCURRENCY` sets ESLint's workers per run: a number, `auto`, or `off` / `1` for one thread
+ * (default 2: each worker holds its own program; at 4 the framework went past 8 GB, 2026-12-05).
  *
  * `LINT_CACHE=<dir>` (opt-in, for repeated light checks; never set it in a gate) keeps ESLint's
  * cache there. ESLint keys the cache on each file's own content, so a type-aware result that an
  * edit in another file would change is served stale: a gate's count must come from a cold run.
  */
 import { globSync } from 'node:fs';
-import { fail, ratchet, runJsonReport } from './ratchet.mjs';
+import { concurrencyFromEnv, fail, ratchet, runJsonReport } from './ratchet.mjs';
 
-const concurrency = process.env.LINT_CONCURRENCY ?? '2';
+const concurrency = concurrencyFromEnv('lint', 'LINT_CONCURRENCY', '2');
 const cache =
   process.env.LINT_CACHE === undefined ? '' : `--cache --cache-strategy content --cache-location "${process.env.LINT_CACHE}/"`;
 const packages = globSync('packages/*/package.json')

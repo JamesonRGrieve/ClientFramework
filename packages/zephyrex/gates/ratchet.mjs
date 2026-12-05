@@ -27,12 +27,39 @@ export function fail(name, lines, code = 1) {
  * Runs a tool and returns what it printed, whatever its exit status (linters exit non-zero on
  * findings). `stderr: false` keeps only stdout, for tools whose stdout is the report.
  */
-export function runTool(command, { stderr = true, maxBuffer = 256 * 1024 * 1024 } = {}) {
+export function runTool(command, options) {
+  return exec(command, options).printed;
+}
+
+/** runTool, with how the tool ended: its exit status, the signal that killed it, whether it was silent. */
+function exec(command, { stderr = true, maxBuffer = 256 * 1024 * 1024 } = {}) {
   try {
-    return execSync(command, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer, shell: '/bin/bash' });
+    const printed = execSync(command, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer, shell: '/bin/bash' });
+    return { printed, status: 0, signal: null, silent: printed === '' };
   } catch (error) {
-    return `${error.stdout?.toString() ?? ''}${stderr ? (error.stderr?.toString() ?? '') : ''}`;
+    const out = error.stdout?.toString() ?? '';
+    const err = error.stderr?.toString() ?? '';
+    return { printed: `${out}${stderr ? err : ''}`, status: error.status ?? null, signal: error.signal ?? null, silent: `${out}${err}`.trim() === '' };
   }
+}
+
+/**
+ * A worker count for a tool's `--concurrency`, from the environment variable `variable`: a number,
+ * `auto`, or `off` (`1` means the same: one thread, which is how ESLint spells it). Unset or empty
+ * gives `fallback`; anything else fails the ratchet with status 2.
+ */
+export function concurrencyFromEnv(name, variable, fallback) {
+  const value = (process.env[variable] ?? '').trim();
+  if (value === '') {
+    return fallback;
+  }
+  if (value === 'off' || value === '1') {
+    return 'off';
+  }
+  if (value === 'auto' || /^[1-9]\d*$/.test(value)) {
+    return value;
+  }
+  return fail(name, [`${variable} must be a worker count, auto or off; got "${value}".`], 2);
 }
 
 /**
@@ -42,8 +69,21 @@ export function runTool(command, { stderr = true, maxBuffer = 256 * 1024 * 1024 
  */
 export function runJsonReport(name, command) {
   const out = resolve(tmpdir(), `zephyrex-gates-${name}-${process.pid}.json`);
-  const printed = runTool(command.replaceAll('{out}', `"${out}"`));
+  const { printed, status, signal, silent } = exec(command.replaceAll('{out}', `"${out}"`));
   if (!existsSync(out)) {
+    // Killed outright (SIGKILL, or a shell's 137), or gone without a word: the kernel's OOM killer
+    // is the usual cause, and it leaves the tool no chance to say so.
+    if (signal !== null || status === 137 || silent) {
+      fail(
+        name,
+        [
+          `FAIL: the tool wrote no report and ${silent ? 'printed nothing' : 'was killed'} (exit ${signal ?? status}): it was probably killed for memory (OOM).`,
+          'Give it more memory or fewer workers (lint: LINT_CONCURRENCY=off); dmesg, or memory.events in its cgroup, shows an oom_kill.',
+          ...(silent ? [] : ['End of its output:', printed.slice(-2000)]),
+        ],
+        2,
+      );
+    }
     fail(name, [`FAIL: the tool wrote no report (it crashed). End of its output:`, printed.slice(-2000)], 2);
   }
   const raw = readFileSync(out, 'utf8');
