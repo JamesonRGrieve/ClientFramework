@@ -32,11 +32,7 @@ function MemoryItem({ memory }: { memory: Memory }): ReactElement {
   const { remove } = useMemoryActions(memory.agent_id);
   const [problem, setProblem] = useState<string | null>(null);
   const settle = async (removing: Promise<boolean>): Promise<void> => {
-    try {
-      await removing;
-    } catch (error) {
-      setProblem(error instanceof Error ? error.message : REMOVE_FAILURE);
-    }
+    setProblem(await writeProblem(removing, REMOVE_FAILURE));
   };
   return (
     <li className='grid gap-1 px-4 py-3 text-sm'>

@@ -5,7 +5,7 @@ import { ProblemText } from 'zephyrex/ui/problem-text';
 import { FileText, X } from 'lucide-react';
 import NextImage from 'next/image.js';
 import { type ReactElement, useState } from 'react';
-import { useClient } from 'zephyrex';
+import { useClient, writeProblem } from 'zephyrex';
 import { Button } from 'zephyrex/ui/button';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { SkeletonRows } from 'zephyrex/ui/skeleton';
@@ -124,11 +124,7 @@ function RemoveButton({ target, attachment, overlay = false }: RemoveButtonProps
   const name = attachment.asset?.name ?? 'this file';
   const remove = async (): Promise<void> => {
     setProblem(null);
-    try {
-      await actions.remove(attachment);
-    } catch (err) {
-      setProblem(err instanceof Error ? err.message : 'It could not be removed');
-    }
+    setProblem(await writeProblem(actions.remove(attachment), 'It could not be removed'));
   };
   return (
     <>
