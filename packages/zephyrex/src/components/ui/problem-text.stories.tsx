@@ -20,6 +20,14 @@ export const Shown: Story = {
   },
 };
 
+/** An outcome, in the status tone: announced politely, without the destructive colour. */
+export const Status: Story = {
+  args: { children: 'Invitation sent.', tone: 'status' },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Invitation sent.');
+  },
+};
+
 /** No problem: nothing is rendered, so it can sit in place unconditionally. */
 export const Nothing: Story = {
   args: { children: null },
