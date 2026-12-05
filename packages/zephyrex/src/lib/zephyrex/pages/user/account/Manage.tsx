@@ -6,6 +6,7 @@ import Link from 'next/link.js';
 import { useRouter } from 'next/navigation.js';
 import type { ReactNode } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../../../components/ui/card';
+import { ProblemText } from '../../../../../components/ui/problem-text';
 import { useTeams } from '../../../hooks';
 import { DEFAULT_AUTH_PATH } from '../../../authPath';
 import { useZephyrexConfig } from '../../../ZephyrexProvider';
@@ -77,9 +78,7 @@ export function Manage({ heading, returnPath = '/', sections }: ManageProps): Re
       {isLoading ? (
         <p className='text-sm text-muted-foreground'>Loading your account…</p>
       ) : error !== undefined || profile === undefined ? (
-        <p role='alert' className='text-sm text-destructive'>
-          Your account could not be loaded{error === undefined ? '.' : `: ${error.message}`}
-        </p>
+        <ProblemText>{`Your account could not be loaded${error === undefined ? '.' : `: ${error.message}`}`}</ProblemText>
       ) : (
         <>
           <Profile profile={profile} onSave={update} conflict={conflict} onResolve={resolve} onDiscard={discard} />

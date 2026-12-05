@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation.js';
 import { type ReactElement, type ReactNode, type SyntheticEvent, useId, useState } from 'react';
 import { LuPencil, LuPlus } from 'react-icons/lu';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
+import { ProblemText } from '../../../../components/ui/problem-text';
 import {
   SidebarContent,
   SidebarGroup,
@@ -139,11 +140,7 @@ function TeamNameDialog({
             </p>
           )}
           {renderConflict?.(settle)}
-          {problem !== null && (
-            <p role='alert' className='text-sm text-destructive'>
-              {problem}
-            </p>
-          )}
+          <ProblemText>{problem}</ProblemText>
           <DialogFooter>
             <Button variant='outline' type='button' onClick={() => onOpenChange(false)}>
               Cancel
