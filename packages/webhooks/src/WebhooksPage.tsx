@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import Link from 'next/link.js';
 import { useRouter } from 'next/navigation.js';
@@ -63,11 +64,7 @@ function NewSubscriptionForm(): ReactElement {
           Subscribe
         </Button>
       </div>
-      {problem !== null && (
-        <p role='alert' className='text-sm text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText>{problem}</ProblemText>
     </form>
   );
 }

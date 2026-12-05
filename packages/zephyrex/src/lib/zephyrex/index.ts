@@ -7,6 +7,8 @@ export { ZephyrexRouter } from './ZephyrexRouter';
 export { createMiddleware, NONCE_HEADER } from './createMiddleware';
 export { accountsEnabled, DEFAULT_AUTH_PATH, MANAGE_PAGE } from './authPath';
 export type { CspAdditions, CspDirective } from './contentSecurityPolicy';
+export { securityConfig, type ResolvedSecurity, type SecurityConfig } from './securityConfig';
+export { publicEnv } from './publicEnv';
 
 // API Client
 export {
@@ -100,6 +102,7 @@ export type {
 
 // Components
 export { RequireRole } from './components/RequireRole';
+export { useNavItems } from './useNavItems';
 export { RequireFeature, UpgradePrompt } from './components/RequireFeature';
 export { ErrorBoundary } from './components/ErrorBoundary';
 export { NotificationBell } from './components/NotificationBell';

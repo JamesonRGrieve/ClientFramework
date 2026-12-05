@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
@@ -51,11 +52,7 @@ export function TakeTurn({ agentId }: { agentId: string }): ReactElement {
           {turnSummary(ended)}
         </p>
       )}
-      {problem !== null && (
-        <p role='alert' className='text-sm text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText>{problem}</ProblemText>
     </div>
   );
 }

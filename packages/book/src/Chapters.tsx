@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
@@ -192,11 +193,7 @@ function NewChapterForm({ bookId, after }: { bookId: string; after: number }): R
         />
       </div>
       <Button type='submit'>Add chapter</Button>
-      {problem !== null && (
-        <p role='alert' className='w-full text-sm text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText className='w-full'>{problem}</ProblemText>
     </form>
   );
 }

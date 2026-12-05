@@ -21,8 +21,7 @@ describe('SSRF — server-side outbound fetch validation', () => {
       const source = sourceText(file);
       const lines = source.split('\n');
 
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
+      for (const [i, line] of lines.entries()) {
         // Look for fetch() calls where the URL comes from request params
         if (
           (line.includes('fetch(') || line.includes('axios.get(')) &&

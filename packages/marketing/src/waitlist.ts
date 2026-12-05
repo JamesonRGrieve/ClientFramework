@@ -121,15 +121,15 @@ function readEntry(
   if (!parsed.success) {
     return { problem: MESSAGES.body };
   }
-  const email = Email.safeParse(parsed.data.email);
+  const email = Email.safeParse(parsed.data['email']);
   if (!email.success) {
     return { problem: MESSAGES.email };
   }
-  const name = Name.safeParse(parsed.data.name);
+  const name = Name.safeParse(parsed.data['name']);
   if (!name.success) {
     return { problem: MESSAGES.name };
   }
-  if (!Consent.safeParse(parsed.data.consent).success) {
+  if (!Consent.safeParse(parsed.data['consent']).success) {
     return { problem: MESSAGES.consent };
   }
   const entry: WaitlistEntry =
@@ -140,7 +140,7 @@ function readEntry(
   if (interests === undefined) {
     return entry;
   }
-  const interest = Interest.safeParse(parsed.data.interest);
+  const interest = Interest.safeParse(parsed.data['interest']);
   if (!interest.success) {
     return { problem: MESSAGES.interest };
   }
@@ -177,10 +177,10 @@ function leadDocument(
   };
   const business = options.business === undefined ? 'Zephyrex' : options.business;
   if (business !== null) {
-    document.crm_business = business;
+    document['crm_business'] = business;
   }
   if (rest.length > 0) {
-    document.last_name = rest.join(' ');
+    document['last_name'] = rest.join(' ');
   }
   return document;
 }

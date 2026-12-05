@@ -9,11 +9,12 @@
  */
 @import 'tailwindcss';
 
+/* Math in markdown code blocks (react-latex-next) renders with KaTeX's fonts and layout. Every
+   @import comes before any other rule, or the browser drops it. */
+@import 'katex/dist/katex.min.css';
+
 /* This package's own components, wherever the app installed it. */
 @source '../';
-
-/* Math in markdown code blocks (react-latex-next) renders with KaTeX's fonts and layout. */
-@import 'katex/dist/katex.min.css';
 
 @plugin 'tailwindcss-animate';
 
@@ -34,7 +35,6 @@
 
   --color-destructive: hsl(var(--destructive));
   --color-destructive-foreground: hsl(var(--destructive-foreground));
-
   --color-person-1: hsl(var(--person-1));
   --color-person-2: hsl(var(--person-2));
   --color-person-3: hsl(var(--person-3));
@@ -117,63 +117,60 @@
 
 /* Density, one switch for every app: `data-density="compact"` on <html> (the `density` cookie, set
    from Appearance) tightens controls, table cells, cards and skeleton rows, and `data-density="sparse"`
-   gives them more room; comfortable, the default, is the sizes the framework always had. Components read these, never a fixed height or padding, so
-   an app never passes a prop: `h-(--control-h)`, `py-(--control-py)`, `p-(--cell-p)`, `p-(--card-p)`. */
-:root {
-  --control-h: 2.5rem;
-  --control-h-sm: 2.25rem;
-  --control-py: 0.5rem;
-  --cell-p: 0.5rem;
-  --card-p: 1rem;
-  --row-py: 0.75rem;
-}
+   gives them more room; comfortable, the default, is the sizes the framework always had. Components
+   read these, never a fixed height or padding, so an app never passes a prop: `h-(--control-h)`,
+   `py-(--control-py)`, `p-(--cell-p)`, `p-(--card-p)`. Each is a step on Tailwind's spacing scale
+   (`--spacing`, 0.25rem), so `* 10` is 2.5rem, and cards get more room from the `sm` breakpoint.
 
-@media (min-width: 40rem) {
-  :root {
-    --card-p: 1.5rem;
-  }
-}
-
-:root[data-density='compact'] {
-  --control-h: 2rem;
-  --control-h-sm: 1.75rem;
-  --control-py: 0.25rem;
-  --cell-p: 0.25rem;
-  --card-p: 0.75rem;
-  --row-py: 0.375rem;
-}
-
-@media (min-width: 40rem) {
-  :root[data-density='compact'] {
-    --card-p: 1rem;
-  }
-}
-
-:root[data-density='sparse'] {
-  --control-h: 3rem;
-  --control-h-sm: 2.5rem;
-  --control-py: 0.75rem;
-  --cell-p: 0.75rem;
-  --card-p: 1.25rem;
-  --row-py: 1rem;
-}
-
-@media (min-width: 40rem) {
-  :root[data-density='sparse'] {
-    --card-p: 2rem;
-  }
-}
-
-/* Motion durations, one scale for every app: `duration-(--duration-base)`. Fast is feedback on a
+   Motion durations, one scale for every app: `duration-(--duration-base)`. Fast is feedback on a
    control (a press, a hover), base is most entrances and exits, slow is a panel or sheet, slower
    a large surface, and tick is a value gliding between one-second updates (a timer). Under
    reduced motion every duration is zero, so anything built on them stops moving at once. */
 :root {
+  --control-h: calc(var(--spacing) * 10);
+  --control-h-sm: calc(var(--spacing) * 9);
+  --control-py: calc(var(--spacing) * 2);
+  --cell-p: calc(var(--spacing) * 2);
+  --card-p: calc(var(--spacing) * 4);
+  --row-py: calc(var(--spacing) * 3);
   --duration-fast: 150ms;
   --duration-base: 200ms;
   --duration-slow: 300ms;
   --duration-slower: 500ms;
   --duration-tick: 1000ms;
+}
+
+:root[data-density='compact'] {
+  --control-h: calc(var(--spacing) * 8);
+  --control-h-sm: calc(var(--spacing) * 7);
+  --control-py: calc(var(--spacing) * 1);
+  --cell-p: calc(var(--spacing) * 1);
+  --card-p: calc(var(--spacing) * 3);
+  --row-py: calc(var(--spacing) * 1.5);
+}
+
+:root[data-density='sparse'] {
+  --control-h: calc(var(--spacing) * 12);
+  --control-h-sm: calc(var(--spacing) * 10);
+  --control-py: calc(var(--spacing) * 3);
+  --cell-p: calc(var(--spacing) * 3);
+  --card-p: calc(var(--spacing) * 5);
+  --row-py: calc(var(--spacing) * 4);
+}
+
+/* Cards get more room from the sm breakpoint, in every density. */
+@variant sm {
+  :root {
+    --card-p: calc(var(--spacing) * 6);
+  }
+
+  :root[data-density='compact'] {
+    --card-p: calc(var(--spacing) * 4);
+  }
+
+  :root[data-density='sparse'] {
+    --card-p: calc(var(--spacing) * 8);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -328,9 +325,9 @@
     --primary-foreground: 0 0% 100%;
     --secondary: 262.1 28% 70%;
     --secondary-foreground: 0 0% 0%;
-    --muted: 224.10000000000002 28% 85%;
+    --muted: 224.1 28% 85%;
     --muted-foreground: 262.1 5% 35%;
-    --accent: 224.10000000000002 28% 80%;
+    --accent: 224.1 28% 80%;
     --accent-foreground: 262.1 5% 10%;
     --destructive: 0 50% 30%;
     --destructive-foreground: 262.1 5% 90%;
@@ -380,9 +377,9 @@
     --primary-foreground: 0 0% 100%;
     --secondary: 262.1 28% 10%;
     --secondary-foreground: 0 0% 100%;
-    --muted: 224.10000000000002 28% 15%;
+    --muted: 224.1 28% 15%;
     --muted-foreground: 262.1 5% 60%;
-    --accent: 224.10000000000002 28% 15%;
+    --accent: 224.1 28% 15%;
     --accent-foreground: 262.1 5% 90%;
 
     /* Light enough to read as text on the dark background (6.7:1); its fill takes dark text. */

@@ -1,5 +1,6 @@
 'use client';
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import Link from 'next/link.js';
 import { type ReactNode, type SyntheticEvent, useId, useState } from 'react';
 import { writeProblem } from 'zephyrex';
@@ -166,11 +167,7 @@ export function WaitlistForm({
               )}
             </span>
           </label>
-          {problem !== null && (
-            <p role='alert' className='text-sm text-destructive wrap-anywhere'>
-              {problem}
-            </p>
-          )}
+          <ProblemText className='wrap-anywhere'>{problem}</ProblemText>
           <Button type='submit' disabled={busy} className='justify-self-start'>
             {busy ? 'Adding you…' : submitLabel}
           </Button>

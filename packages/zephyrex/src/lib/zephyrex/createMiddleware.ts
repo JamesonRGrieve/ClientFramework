@@ -2,9 +2,10 @@
 import { createAuthMiddleware } from '@zephyrex/auth/auth.middleware';
 import { NextResponse, type NextRequest } from 'next/server.js';
 import { accountsEnabled, DEFAULT_AUTH_PATH } from './authPath';
-import { contentSecurityPolicy, type CspFeatures, mintNonce, upgradesInsecure } from './contentSecurityPolicy';
-import { PUBLIC_ENV_COOKIE, publicEnvCookieValue, runtimePublicEnv } from './publicEnv';
+import { checkCspSources, type CspFeatures, cspFor, mintNonce, upgradesInsecure } from './contentSecurityPolicy';
+import { PUBLIC_ENV_COOKIE, PUBLIC_ENV_HOST_COOKIE, publicEnvCookieValue, runtimePublicEnv } from './publicEnv';
 import { sessionOnlyAuthPaths } from './pages/user/authPagesConfig';
+import { type LegacySecurityKeys, type ResolvedSecurity, securityConfig } from './securityConfig';
 import { securityHeaders } from './securityHeaders';
 import { type SignupGate, signupDecision, signupGateFromEnv } from './signupGate';
 import type { MiddlewareHook, ZephyrexClientExtension, ZephyrexConfig } from './types';
@@ -49,9 +50,24 @@ export const authHookFor = (config: Pick<ZephyrexConfig, 'server' | 'auth' | 'ex
   createAuthMiddleware({
     authPath: config.auth?.authPath ?? DEFAULT_AUTH_PATH,
     apiBase: apiBaseFor(config),
-    privateRoutes: [...(config.auth?.privateRoutes ?? []), ...sessionOnlyAuthPaths(config)],
+    privateRoutes: [...privateRoutesOf(config), ...sessionOnlyAuthPaths(config)],
     landingOnly: config.auth?.landingOnly ?? false,
   });
+
+/**
+ * The app's private routes, refused at start unless each is a path: a request's pathname always
+ * starts with '/', so an entry like 'team' would guard nothing.
+ */
+function privateRoutesOf(config: Pick<ZephyrexConfig, 'auth'>): readonly string[] {
+  const routes = config.auth?.privateRoutes ?? [];
+  const bad = routes.find((route) => !route.startsWith('/'));
+  if (bad !== undefined) {
+    throw new Error(
+      `auth.privateRoutes entry ${JSON.stringify(bad)} must be a path starting with '/'; it would guard nothing.`,
+    );
+  }
+  return routes;
+}
 
 /** The API paths a same-origin app serves, under its relative `baseUrl` ('' or '/api'). */
 const API_PATHS = ['/v1/', '/graphql'];
@@ -93,47 +109,130 @@ export const PATHNAME_HEADER = 'x-next-pathname';
 const NOT_FOUND_ROUTE = '/_not-found';
 
 /**
- * The third-party features the policy lets in, from the config: reCAPTCHA once a site key is set,
- * Gravatar unless the app turns it off, and markdown's remote media unless the app turns it off.
- * An app without accounts shows neither sign-in pages nor a user's picture.
+ * The request headers only the middleware may set: the app reads its nonce and path from them, and
+ * Next reads the nonce from the request's CSP. Whatever a client sends under these names is dropped
+ * before anything runs, and every request that goes on to the app carries the middleware's own.
  */
-function cspFeaturesFor(
-  config: Pick<ZephyrexConfig, 'auth'> & { app?: Pick<ZephyrexConfig['app'], 'gravatar' | 'remoteMedia'> },
-): CspFeatures {
+const OWN_REQUEST_HEADERS = [NONCE_HEADER, CSP_HEADER.toLowerCase(), PATHNAME_HEADER];
+
+/** Next's middleware protocol: the request headers a continuing response gives the app (all of them). */
+const OVERRIDE_HEADERS = 'x-middleware-override-headers';
+const REQUEST_HEADER_PREFIX = 'x-middleware-request-';
+
+/**
+ * Makes a response that goes on to a page (continues, or rewrites) carry `request`'s values for the
+ * middleware's own headers, whoever built it: a hook's bare `NextResponse.next()` would otherwise pass
+ * the client's request on as it came. A hook's own request overrides are kept, but not for these.
+ */
+function carryOwnHeaders(response: NextResponse, requestHeaders: () => Headers): void {
+  if (!response.headers.has('x-middleware-next') && !response.headers.has('x-middleware-rewrite')) {
+    return;
+  }
+  const request = requestHeaders();
+  const listed = response.headers.get(OVERRIDE_HEADERS);
+  const carried = listed === null ? [...request.keys()] : OWN_REQUEST_HEADERS;
+  for (const name of carried) {
+    response.headers.set(`${REQUEST_HEADER_PREFIX}${name}`, request.get(name) ?? '');
+  }
+  const names = new Set([...(listed === null ? [] : listed.split(',').map((name) => name.trim())), ...carried]);
+  response.headers.set(OVERRIDE_HEADERS, [...names].join(','));
+}
+
+/**
+ * The third-party features the policy lets in: reCAPTCHA once a site key is set, and Gravatar and
+ * markdown's remote media unless the app turns them off. An app without accounts shows neither
+ * sign-in pages nor a user's picture.
+ */
+function cspFeaturesFor(config: Pick<ZephyrexConfig, 'auth'>, security: ResolvedSecurity): CspFeatures {
   const accounts = accountsEnabled(config);
   return {
     recaptcha: accounts && (config.auth?.recaptchaSiteKey ?? '') !== '',
-    gravatar: accounts && config.app?.gravatar !== false,
-    remoteMedia: config.app?.remoteMedia !== false,
+    gravatar: accounts && security.gravatar,
+    remoteMedia: security.remoteMedia,
   };
 }
-
-/** The app settings behind the files the middleware answers itself. */
-type WellKnownKeys = 'securityContact' | 'securityPolicyUrl' | 'robotsTxt' | 'sitemap';
 
 /**
  * The plain-text files the middleware answers itself, by path: security.txt when the app names a
  * contact, robots.txt when it opts in. Built once, when the server starts.
  */
 function wellKnownFiles(
-  {
-    app,
-    auth,
-  }: { app?: Pick<ZephyrexConfig['app'], WellKnownKeys>; auth?: Pick<NonNullable<ZephyrexConfig['auth']>, 'privateRoutes'> },
+  { securityTxt: txt, robotsTxt: robots }: ResolvedSecurity,
+  privateRoutes: readonly string[] | undefined,
   /** Unset in a build without NEXT_PUBLIC_APP_URI (tests), whatever its type says. */
   appUri: string | undefined,
 ): Map<string, string> {
   const origin = (appUri ?? '').replace(/\/$/, '');
   const files = new Map<string, string>();
-  const contact = app?.securityContact ?? '';
-  if (contact !== '') {
-    files.set(SECURITY_TXT_PATH, securityTxt({ contact, policy: app?.securityPolicyUrl, origin, now: new Date() }));
+  if (txt !== undefined) {
+    files.set(SECURITY_TXT_PATH, securityTxt({ ...txt, origin, now: new Date() }));
   }
-  if (app?.robotsTxt === true) {
-    const sitemap = app.sitemap === true && origin !== '' ? `${origin}/sitemap.xml` : undefined;
-    files.set(ROBOTS_TXT_PATH, robotsTxt({ privateRoutes: auth?.privateRoutes, sitemap }));
+  if (robots !== undefined) {
+    const sitemap = robots.sitemap && origin !== '' ? `${origin}/sitemap.xml` : undefined;
+    files.set(ROBOTS_TXT_PATH, robotsTxt({ privateRoutes, sitemap }));
   }
   return files;
+}
+
+type MiddlewareConfig = Pick<ZephyrexConfig, 'server' | 'auth' | 'extensions' | 'runtimeEnv' | 'security'> &
+  LegacySecurityKeys;
+
+/**
+ * The Content-Security-Policy for a nonce, worked out once but for the nonce. Every source the app or
+ * an extension adds is checked here, naming its owner, so a bad one stops the server at start.
+ */
+function policyBuilder(
+  config: MiddlewareConfig,
+  security: ResolvedSecurity,
+  development: boolean,
+  upgradeInsecure: boolean,
+): (nonce: string) => string {
+  const owned = [
+    ...(config.extensions ?? []).map((ext) => ({ from: `extension '${ext.name}'`, layer: ext.contentSecurityPolicy })),
+    { from: "the app's config", layer: security.csp },
+  ];
+  const additions = owned.flatMap(({ from, layer }) => {
+    if (layer === undefined) {
+      return [];
+    }
+    checkCspSources(layer, from);
+    return [layer];
+  });
+  return cspFor({ development, upgradeInsecure, features: cspFeaturesFor(config, security), additions });
+}
+
+/**
+ * The browser's copy of the instance's public values, refreshed when they change. Over https it is a
+ * __Host- cookie, which a sibling subdomain cannot set (it would otherwise feed the browser its own
+ * origin and cookie domain); plain http, a dev machine or an e2e run, keeps the plain name. Over https
+ * the plain copy this middleware set before is cleared; one a subdomain set can't be cleared from here.
+ */
+function refreshEnvCookie(req: NextRequest, response: NextResponse, publicCookie: string): void {
+  const https = req.nextUrl.protocol === 'https:';
+  const envCookie = https ? PUBLIC_ENV_HOST_COOKIE : PUBLIC_ENV_COOKIE;
+  if (req.cookies.get(envCookie)?.value !== publicCookie) {
+    response.cookies.set(envCookie, publicCookie, { path: '/', sameSite: 'lax', secure: https });
+  }
+  if (https && req.cookies.has(PUBLIC_ENV_COOKIE)) {
+    response.cookies.delete(PUBLIC_ENV_COOKIE);
+  }
+}
+
+/**
+ * The headers a request carries on to a page, so Next stamps the nonce and the app reads its path:
+ * built on first use, and only for a response that goes on to a page.
+ */
+function pageRequestHeaders(req: NextRequest, nonce: string, policy: string): () => Headers {
+  let headers: Headers | undefined;
+  return () => {
+    if (headers === undefined) {
+      headers = new Headers(req.headers);
+      headers.set(NONCE_HEADER, nonce);
+      headers.set(CSP_HEADER, policy);
+      headers.set(PATHNAME_HEADER, req.nextUrl.pathname);
+    }
+    return headers;
+  };
 }
 
 /**
@@ -146,9 +245,7 @@ function wellKnownFiles(
  * path reaches the app as the request's `x-next-pathname`, never in the response.
  */
 export function createMiddleware(
-  config: Pick<ZephyrexConfig, 'server' | 'auth' | 'extensions' | 'contentSecurityPolicy' | 'runtimeEnv'> & {
-    app?: Pick<ZephyrexConfig['app'], 'gravatar' | 'remoteMedia' | WellKnownKeys>;
-  },
+  config: MiddlewareConfig,
   options?: {
     hooks?: MiddlewareHook[];
     builtinHooks?: readonly MiddlewareHook[];
@@ -162,81 +259,58 @@ export function createMiddleware(
     ...(options?.hooks ?? []),
     ...(config.extensions ?? []).flatMap((ext: ZephyrexClientExtension) => ext.middleware ?? []),
   ];
-
   // An app without accounts has no sign-up page to guard.
   const gate = accountsEnabled(config) ? (options?.signupGate ?? signupGateFromEnv()) : undefined;
   const authPath = config.auth?.authPath ?? DEFAULT_AUTH_PATH;
-
+  const security = securityConfig(config);
   const development = process.env.NODE_ENV !== 'production';
   // The instance's public values, from runtime env when the server starts (see publicEnv), so one
   // build serves prod and dev; the build's own APP_URI is the fallback.
   const publicValues = runtimePublicEnv(config.runtimeEnv);
   const publicCookie = publicEnvCookieValue(publicValues);
-  const upgradeInsecure = upgradesInsecure(development, publicValues['APP_URI'] ?? process.env.NEXT_PUBLIC_APP_URI);
+  const appUri = publicValues['APP_URI'] ?? process.env.NEXT_PUBLIC_APP_URI;
   const proxyTo = apiProxyFor(config);
-  const cspFeatures = cspFeaturesFor(config);
-  const pageHeaders = securityHeaders(config.server.securityHeaders, { production: !development });
+  const pageHeaders = securityHeaders(security.headers, { production: !development });
   // The files every site is asked for, fixed when the server starts (security.txt's Expires with it).
-  const wellKnown = wellKnownFiles(config, publicValues['APP_URI'] ?? process.env.NEXT_PUBLIC_APP_URI);
-  const cspAdditions = [
-    ...(config.extensions ?? []).flatMap((ext) =>
-      ext.contentSecurityPolicy === undefined ? [] : [ext.contentSecurityPolicy],
-    ),
-    ...(config.contentSecurityPolicy === undefined ? [] : [config.contentSecurityPolicy]),
-  ];
+  const wellKnown = wellKnownFiles(security, config.auth?.privateRoutes, appUri);
+  const policyFor = policyBuilder(config, security, development, upgradesInsecure(development, appUri));
 
   return async function middleware(req: NextRequest): Promise<NextResponse> {
+    // Never the client's: dropped before any hook reads the request, and before it is passed on.
+    for (const name of OWN_REQUEST_HEADERS) {
+      req.headers.delete(name);
+    }
+    // The API answers for itself: proxied before the page's nonce, headers, gates and hooks.
+    const upstream = proxyTo?.(req.nextUrl);
+    if (upstream !== undefined) {
+      return NextResponse.rewrite(upstream, { request: { headers: new Headers(req.headers) } });
+    }
     const nonce = mintNonce();
-    const policy = contentSecurityPolicy({
-      nonce,
-      development,
-      upgradeInsecure,
-      features: cspFeatures,
-      additions: cspAdditions,
-    });
+    const policy = policyFor(nonce);
+    const requestHeaders = pageRequestHeaders(req, nonce, policy);
     const finish = (response: NextResponse): NextResponse => {
+      carryOwnHeaders(response, requestHeaders);
       response.headers.set(CSP_HEADER, policy);
       for (const [name, value] of pageHeaders) {
         response.headers.set(name, value);
       }
-      // The browser's copy of the instance's public values, refreshed when they change.
-      if (req.cookies.get(PUBLIC_ENV_COOKIE)?.value !== publicCookie) {
-        response.cookies.set(PUBLIC_ENV_COOKIE, publicCookie, {
-          path: '/',
-          sameSite: 'lax',
-          secure: req.nextUrl.protocol === 'https:',
-        });
-      }
+      refreshEnvCookie(req, response, publicCookie);
       return response;
     };
-    // The request headers a continuing (or rewritten) request carries, so Next stamps the nonce.
-    const requestHeaders = (): Headers => {
-      const headers = new Headers(req.headers);
-      headers.set(NONCE_HEADER, nonce);
-      headers.set(CSP_HEADER, policy);
-      headers.set(PATHNAME_HEADER, req.nextUrl.pathname);
-      return headers;
-    };
-    const continueRequest = (): NextResponse => NextResponse.next({ request: { headers: requestHeaders() } });
     // Hooks are order-dependent: each may short-circuit the ones after it.
     const runFrom = async (index: number): Promise<NextResponse> => {
       const hook = hooks.at(index);
       if (hook === undefined) {
-        return finish(continueRequest());
+        return finish(NextResponse.next({ request: { headers: requestHeaders() } }));
       }
       const result = await hook(req);
       return result.activated ? finish(result.response) : runFrom(index + 1);
     };
-    // The API answers for itself: proxied before the page's headers, gates and hooks.
-    const upstream = proxyTo?.(req.nextUrl);
-    if (upstream !== undefined) {
-      return NextResponse.rewrite(upstream);
-    }
     const file = wellKnown.get(req.nextUrl.pathname);
     if (file !== undefined) {
       return finish(new NextResponse(file, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }));
     }
-    const signup = gate === undefined ? undefined : signupDecision(new URL(req.url), authPath, gate);
+    const signup = gate === undefined ? undefined : signupDecision(req.nextUrl, authPath, gate);
     if (signup?.kind === 'redirect') {
       return finish(NextResponse.redirect(signup.url));
     }

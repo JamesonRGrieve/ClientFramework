@@ -11,7 +11,7 @@ const OPTIONS: readonly Segment<Answer>[] = [
   { value: 'no', label: 'No', tone: 'negative' },
 ];
 
-function Controlled({ size }: { size?: 'sm' | 'md' }) {
+function Controlled({ size = 'md' }: { size?: 'sm' | 'md' }) {
   const [value, setValue] = useState<Answer | null>(null);
   return <SegmentedControl label='Interest' options={OPTIONS} value={value} onChange={setValue} size={size} />;
 }

@@ -1,5 +1,6 @@
 'use client';
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { AuthCard, useAuthentication } from '@zephyrex/auth';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -80,11 +81,7 @@ export function PairApprove(): ReactNode {
             Deny
           </Button>
         </div>
-        {problem !== null && (
-          <p role='alert' className='text-sm text-destructive'>
-            {problem}
-          </p>
-        )}
+        <ProblemText>{problem}</ProblemText>
       </div>
     </AuthCard>
   );

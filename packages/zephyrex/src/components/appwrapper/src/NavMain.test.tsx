@@ -7,6 +7,7 @@ import { SidebarProvider } from '@/components/ui/sidebar';
 import { TestWrapper } from '@/testing/TestWrapper';
 import type { NavItemDefinition } from '@/lib/zephyrex/types';
 import { fetchFrom } from '@/testing/msw';
+import { withSession } from '@/testing/session';
 
 const HTTP_UNAUTHORIZED = 401;
 
@@ -20,7 +21,10 @@ const renderNav = (navItems: NavItemDefinition[]): ReturnType<typeof render> =>
   );
 
 describe('NavMain', () => {
+  let signOut: () => void = () => undefined;
   afterEach(() => {
+    signOut();
+    signOut = () => undefined;
     vi.unstubAllGlobals();
   });
 
@@ -72,6 +76,8 @@ describe('NavMain', () => {
   });
 
   it('counts unread notifications beside the inbox link, and shows nothing when all are read', async () => {
+    // The inbox is only asked for while signed in.
+    signOut = withSession();
     const now = '2026-11-17T00:00:00Z';
     const notes = ['n1', 'n2', 'n3'].map((id) => ({ id, title: id, content: '', reference_type: null, reference_id: null, created_at: now }));
     const serve = (read: boolean[]): void => {

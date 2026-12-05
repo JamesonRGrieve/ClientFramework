@@ -1,5 +1,6 @@
 'use client';
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { type ReactElement, useCallback, useState } from 'react';
 import useSWR from 'swr';
@@ -70,11 +71,7 @@ function SessionRow({
           Sign out
         </Button>
       </div>
-      {problem !== null && (
-        <p role='alert' className='text-sm text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText>{problem}</ProblemText>
     </li>
   );
 }
@@ -122,11 +119,7 @@ export function Sessions(): ReactElement {
             onDiscard={revoke.discard}
           />
         )}
-        {problem !== null && (
-          <p role='alert' className='text-sm text-destructive'>
-            {problem}
-          </p>
-        )}
+        <ProblemText>{problem}</ProblemText>
         {sessions.error !== undefined && (
           <p role='alert' className='text-sm text-destructive'>
             Your sessions could not be loaded: {sessions.error.message}

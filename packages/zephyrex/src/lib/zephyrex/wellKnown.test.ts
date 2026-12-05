@@ -2,12 +2,13 @@
 import { describe, expect, it } from 'vitest';
 import { robotsTxt, securityTxt } from './wellKnown';
 
+const CONTACT = 'security@example.com';
 const NOW = new Date('2026-12-04T00:00:00.000Z');
 
 describe('securityTxt', () => {
   it('names the contact, an expiry under a year away, the policy and the canonical address', () => {
     const text = securityTxt({
-      contact: 'security@example.com',
+      contact: CONTACT,
       policy: 'https://example.com/security',
       origin: 'https://app.example.com/',
       now: NOW,
@@ -27,6 +28,14 @@ describe('securityTxt', () => {
     expect(text).toContain('Contact: https://example.com/report\n');
     expect(text).not.toContain('Policy:');
     expect(text).not.toContain('Canonical:');
+  });
+
+  it.each([
+    ['contact', { contact: `${CONTACT}\nContact: mailto:attacker@example.org` }],
+    ['policy', { contact: CONTACT, policy: 'https://example.com/p\r\nPolicy: https://evil.example' }],
+    ['origin', { contact: CONTACT, origin: 'https://app.example.com\nCanonical: https://evil.example' }],
+  ])('refuses a %s that would add lines of its own', (_, fields) => {
+    expect(() => securityTxt({ ...fields, now: NOW })).toThrow('holds a line break');
   });
 });
 
@@ -48,5 +57,12 @@ describe('robotsTxt', () => {
       'Sitemap: https://app.example.com/sitemap.xml',
       '',
     ]);
+  });
+
+  it('refuses a private route or sitemap that would add lines of its own', () => {
+    expect(() => robotsTxt({ privateRoutes: ['/team\nAllow: /team'] })).toThrow(
+      'auth.privateRoutes entry "/team\\nAllow: /team" holds a line break',
+    );
+    expect(() => robotsTxt({ sitemap: 'https://app.example.com/s.xml\nAllow: /' })).toThrow('holds a line break');
   });
 });

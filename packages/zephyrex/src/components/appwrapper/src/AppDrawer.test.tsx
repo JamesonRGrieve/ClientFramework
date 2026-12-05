@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { type ReactNode, useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppDrawerContent, AppDrawerProvider, useAppDrawer } from './AppDrawer';
 
 const TITLE = 'Canon notes';
@@ -21,7 +21,29 @@ function Opener(): ReactNode {
   );
 }
 
+const onDrawerEntry = (): boolean => JSON.stringify(window.history.state).includes('__zephyrexAppDrawer');
+
+const nextPop = async (): Promise<void> =>
+  new Promise<void>((resolve) => {
+    window.addEventListener('popstate', () => resolve(), { once: true });
+  });
+
+/** Resolves once the drawer's entry is off the top of history: at once, or on the pop that takes it off. */
+const drawerEntryGone = async (): Promise<void> => {
+  if (!onDrawerEntry()) {
+    return;
+  }
+  await nextPop();
+  await drawerEntryGone();
+};
+
 describe('AppDrawer', () => {
+  // A close pops the drawer's history entry with history.back(), which lands asynchronously. Wait for
+  // that pop before the next test, or under load it lands there and pops that test's entry instead.
+  afterEach(async () => {
+    await drawerEntryGone();
+  });
+
   it('pulls up with the content under its title, and goes back down', async () => {
     render(
       <AppDrawerProvider>
@@ -107,10 +129,8 @@ describe('AppDrawer', () => {
     const backs = back.mock.calls.length;
     push.mockRestore();
     back.mockRestore();
-    // The back the close asked for lands asynchronously; let it, so the next test starts on the page.
-    await waitFor(() => {
-      expect(JSON.stringify(window.history.state)).not.toContain('__zephyrexAppDrawer');
-    });
+    // The back the close asked for lands asynchronously; wait for its pop.
+    await drawerEntryGone();
     expect(pushes).toBe(1);
     expect(marked).toBe('{"__zephyrexAppDrawer":true}');
     expect(backs).toBe(1);
@@ -125,12 +145,12 @@ describe('AppDrawer', () => {
     const page = window.location.href;
     fireEvent.click(screen.getByRole('button', { name: 'Details' }));
     await screen.findByRole('dialog', { name: TITLE });
-    act(() => {
+    await act(async () => {
+      const popped = nextPop();
       window.history.back();
+      await popped;
     });
-    await waitFor(() => {
-      expect(screen.getByText('shut', { ignore: '[role=dialog] *' })).toBeInTheDocument();
-    });
+    expect(screen.getByText('shut', { ignore: '[role=dialog] *' })).toBeInTheDocument();
     expect(window.location.href).toBe(page);
     expect(window.history.state).not.toMatchObject({ __zephyrexAppDrawer: true });
   });

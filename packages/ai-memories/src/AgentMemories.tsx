@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
@@ -31,11 +32,7 @@ function MemoryItem({ memory }: { memory: Memory }): ReactElement {
   const { remove } = useMemoryActions(memory.agent_id);
   const [problem, setProblem] = useState<string | null>(null);
   const settle = async (removing: Promise<boolean>): Promise<void> => {
-    try {
-      await removing;
-    } catch (error) {
-      setProblem(error instanceof Error ? error.message : REMOVE_FAILURE);
-    }
+    setProblem(await writeProblem(removing, REMOVE_FAILURE));
   };
   return (
     <li className='grid gap-1 px-4 py-3 text-sm'>
@@ -66,11 +63,7 @@ function MemoryItem({ memory }: { memory: Memory }): ReactElement {
           onDiscard={remove.discard}
         />
       )}
-      {problem !== null && (
-        <p role='alert' className='text-sm text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText>{problem}</ProblemText>
     </li>
   );
 }
@@ -121,11 +114,7 @@ function RememberForm({ agentId }: { agentId: string }): ReactElement {
       <div>
         <Button type='submit'>Keep it</Button>
       </div>
-      {problem !== null && (
-        <p role='alert' className='text-sm text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText>{problem}</ProblemText>
     </form>
   );
 }
@@ -173,11 +162,7 @@ function RecallForm({ agentId }: { agentId: string }): ReactElement {
           ))}
         </ul>
       )}
-      {problem !== null && (
-        <p role='alert' className='text-sm text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText>{problem}</ProblemText>
     </div>
   );
 }

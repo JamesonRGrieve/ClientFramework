@@ -5,6 +5,7 @@ import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ComponentType, type ReactElement, useId, useState } from 'react';
 import { Badge } from '../../../../components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../../components/ui/card';
+import { ProblemText } from '../../../../components/ui/problem-text';
 import { type ConflictField, ConflictPanel } from '../../components/ConflictPanel';
 import { useActiveExtensions } from '../../ExtensionRegistry';
 import { useSelectedTeam, useUser } from '../../hooks';
@@ -180,11 +181,7 @@ function MemberRow({
           />
         </div>
       )}
-      {problem !== null && (
-        <p role='alert' className='w-full text-sm text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText className='w-full'>{problem}</ProblemText>
     </li>
   );
 }
@@ -231,11 +228,9 @@ export function TeamMembers({ teamId }: TeamMembersProps): ReactElement {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {members.error !== undefined && (
-            <p role='alert' className='text-sm text-destructive'>
-              The members could not be loaded: {members.error.message}
-            </p>
-          )}
+          <ProblemText>
+            {members.error === undefined ? null : `The members could not be loaded: ${members.error.message}`}
+          </ProblemText>
           {members.error === undefined && (members.data ?? []).length === 0 && (
             <p className='text-sm text-muted-foreground'>{members.isLoading ? 'Loading…' : 'This team has no members.'}</p>
           )}

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
@@ -30,11 +31,7 @@ function EntryRow({ entry }: { entry: Entry }): ReactElement {
   const [problem, setProblem] = useState<string | null>(null);
 
   const settle = async (writing: Promise<boolean>): Promise<void> => {
-    try {
-      await rebaseOnSave(writing);
-    } catch (error) {
-      setProblem(error instanceof Error ? error.message : SAVE_FAILURE);
-    }
+    setProblem(await writeProblem(rebaseOnSave(writing), SAVE_FAILURE));
   };
   const submit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -90,11 +87,7 @@ function EntryRow({ entry }: { entry: Entry }): ReactElement {
           onDiscard={remove.discard}
         />
       )}
-      {problem !== null && (
-        <p role='alert' className='text-sm text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText>{problem}</ProblemText>
     </li>
   );
 }
@@ -145,11 +138,7 @@ function NewEntryForm({ agentId }: { agentId: string }): ReactElement {
       <div>
         <Button type='submit'>Add</Button>
       </div>
-      {problem !== null && (
-        <p role='alert' className='text-sm text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText>{problem}</ProblemText>
     </form>
   );
 }

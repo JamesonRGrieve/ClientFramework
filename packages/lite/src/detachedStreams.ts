@@ -180,9 +180,10 @@ export function createDetachedStreams({
     // Everything kept past `index`, then the end if it has come: true when there was something to send.
     const serve = (controller: ReadableStreamDefaultController<Uint8Array>): boolean => {
       const sent = index < entry.frames.length;
-      for (; index < entry.frames.length; index += 1) {
-        controller.enqueue(entry.frames[index]);
+      for (const frame of entry.frames.slice(index)) {
+        controller.enqueue(frame);
       }
+      index = Math.max(index, entry.frames.length);
       if (entry.done) {
         controller.close();
         return true;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { type ReactElement, useState } from 'react';
 import { useClient, writeProblem } from 'zephyrex';
@@ -70,11 +71,7 @@ function RunItem({ run }: { run: ChainRun }): ReactElement {
         <code className='text-xs text-muted-foreground'>{JSON.stringify(run.inputs)}</code>
       )}
       {open && <StepResults runId={run.id} />}
-      {problem !== null && (
-        <p role='alert' className='text-sm text-destructive'>
-          {problem}
-        </p>
-      )}
+      <ProblemText>{problem}</ProblemText>
     </li>
   );
 }

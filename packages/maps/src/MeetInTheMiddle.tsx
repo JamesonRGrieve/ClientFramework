@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { type ReactElement, type ReactNode, type SyntheticEvent, useId, useState } from 'react';
 import { useClient, writeProblem } from 'zephyrex';
 import { ChoiceChip } from 'zephyrex/ui/choice-chip';
@@ -378,11 +379,7 @@ export function MeetInTheMiddle({ known = [] }: MeetInTheMiddleProps): ReactNode
               {finding ? 'Finding…' : 'Find the middle'}
             </Button>
           </div>
-          {problem !== null && (
-            <p role='alert' className='text-sm text-destructive'>
-              {problem}
-            </p>
-          )}
+          <ProblemText>{problem}</ProblemText>
         </form>
         {found !== null && (
           <Result midpoint={found.midpoint} labels={found.labels} mode={found.mode} category={found.category} />

@@ -25,7 +25,9 @@ export interface ThemeSettingsProps {
  * The settings page's body: its heading, the theme picker under a "Theme" heading, the density
  * picker under a "Density" heading, then the app's own settings.
  */
-export function ThemeSettings({ theme, customThemes, density, children }: ThemeSettingsProps): ReactNode {
+export function ThemeSettings({ theme, density, children, ...picker }: ThemeSettingsProps): ReactNode {
+  // The picker's initialTheme is left out, not set to undefined, when the server read no theme.
+  const initial = theme === undefined ? picker : { ...picker, initialTheme: theme };
   const heading = useId();
   const densityHeading = useId();
   return (
@@ -35,7 +37,7 @@ export function ThemeSettings({ theme, customThemes, density, children }: ThemeS
         <h2 id={heading} className='text-lg font-semibold'>
           Theme
         </h2>
-        <ThemePicker initialTheme={theme} customThemes={customThemes} label='Theme' />
+        <ThemePicker {...initial} label='Theme' />
       </section>
       <section aria-labelledby={densityHeading} className='grid gap-3'>
         <h2 id={densityHeading} className='text-lg font-semibold'>
