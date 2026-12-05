@@ -16,6 +16,7 @@
         "scripts/**/*.{mjs,js,ts}",
         ".storybook/main.{ts,tsx,js,jsx}",
         ".storybook/preview.{ts,tsx,js,jsx}",
+        ".storybook/redirect-boundary.tsx",
         ".storybook/**/*.test.ts",
         "src/**/*.test.{ts,tsx}"
       ],
