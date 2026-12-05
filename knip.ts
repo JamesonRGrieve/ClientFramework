@@ -58,6 +58,9 @@ const config: KnipConfig = {
         'src/**/*.test.{ts,tsx}',
       ],
       project: ['src/**/*.{ts,tsx,js,jsx}', '!src/**/*.d.ts'],
+      // knip's Playwright plugin finds only playwright.config.*; the standalone config (specs against
+      // the built server, `pnpm test:e2e:standalone`) is named here so its specs count as entries too.
+      playwright: { config: ['playwright.config.ts', 'playwright.standalone.config.ts'] },
     },
     ...packages,
   },

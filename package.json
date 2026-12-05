@@ -36,6 +36,7 @@
     "test:security": "vitest run --config security/vitest.config.ts",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "test:e2e:standalone": "playwright test -c playwright.standalone.config.ts",
     "typecheck": "tsc --noEmit",
     "lint:ratchet": "node scripts/lint-ratchet.mjs",
     "lint:ratchet:update": "node scripts/lint-ratchet.mjs --update",
