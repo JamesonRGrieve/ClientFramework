@@ -230,9 +230,8 @@ describe('toInbox', () => {
 });
 
 describe('useNotifications', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
+  beforeEach(signIn);
+  afterEach(signOut);
 
   const inboxRoutes: Routes = {
     '/v1/user-notifications': {
@@ -310,5 +309,21 @@ describe('useNotifications', () => {
       await result.current(unread);
     });
     expect(marks(fetchMock)).toEqual([`"${DELIVERED}"`]);
+  });
+});
+
+describe('useNotifications signed out', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('asks nothing without a session, so a signed-out page draws no 401s', async () => {
+    const fetchMock = serve({});
+    const { result } = renderHook(() => useNotifications(), { wrapper: TestWrapper });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.data).toBeUndefined();
+    expect(fetchMock.mock.calls.map(([url]) => url).filter((url) => url.includes('notifications'))).toEqual([]);
   });
 });
