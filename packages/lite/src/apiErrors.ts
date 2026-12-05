@@ -75,7 +75,7 @@ const INTERNAL_ERROR_BODY = { detail: { message: 'Internal Server Error', code: 
  * precondition contract (428), malformed JSON on its Pydantic body routes (400) and an unsupported
  * media type (415).
  */
-export const BARE_DETAILS: ReadonlySet<string> = new Set([
+const BARE_DETAILS: ReadonlySet<string> = new Set([
   'No authentication provided.',
   'If-Match required',
   'Invalid JSON syntax in request body',
@@ -86,7 +86,7 @@ export const BARE_DETAILS: ReadonlySet<string> = new Set([
  * The `detail` server-framework answers: its envelope `{ message, ... }`, so no app can drift into
  * bare strings, except the framework's own bare strings (BARE_DETAILS).
  */
-export function frameworkDetail(detail: ErrorDetail): ErrorDetail {
+function frameworkDetail(detail: ErrorDetail): ErrorDetail {
   return typeof detail === 'string' && !BARE_DETAILS.has(detail) ? { message: detail } : detail;
 }
 
