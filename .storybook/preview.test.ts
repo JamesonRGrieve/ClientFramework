@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 
 // `storybook build` succeeds even when preview.tsx throws as it loads, and then every story renders

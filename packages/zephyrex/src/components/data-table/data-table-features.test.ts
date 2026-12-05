@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// @vitest-environment jsdom
 import { type RenderHookResult, act, renderHook } from '@testing-library/react';
 import { useTable } from '@tanstack/react-table';
 import { describe, expect, it } from 'vitest';
