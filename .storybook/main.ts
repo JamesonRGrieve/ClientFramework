@@ -6,17 +6,15 @@ import type { StorybookConfig } from '@storybook/nextjs';
 // Storybook 10 loads this file as ESM, which has no __dirname.
 const here = path.dirname(fileURLToPath(import.meta.url));
 
+// The coverage addon instruments every story's sources with istanbul, which only a
+// `test-storybook --coverage` run reads; ask for it with STORYBOOK_COVERAGE=1.
+const coverage = process.env.STORYBOOK_COVERAGE === '1' ? ['@storybook/addon-coverage'] : [];
+
 const config: StorybookConfig = {
   // The workspace's Storybook: every package's stories in one catalogue.
   stories: ['../packages/*/src/**/*.stories.@(js|jsx|mjs|ts|tsx|mdx)'],
   // Storybook 9+ ships actions, controls, viewport and interactions in core.
-  addons: [
-    '@storybook/addon-links',
-    '@storybook/addon-docs',
-    '@storybook/addon-a11y',
-    '@storybook/addon-coverage',
-    'msw-storybook-addon',
-  ],
+  addons: ['@storybook/addon-links', '@storybook/addon-docs', '@storybook/addon-a11y', ...coverage, 'msw-storybook-addon'],
   framework: {
     name: '@storybook/nextjs',
     options: {},

@@ -9,6 +9,7 @@ describe('zephyrex/testing', () => {
         'STORY_CONFIG',
         'TestWrapper',
         'ZephyrexStoryRoot',
+        'fakeXhr',
         'loaded',
         'nth',
         'testConfig',
