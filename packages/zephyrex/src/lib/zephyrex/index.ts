@@ -117,6 +117,8 @@ export { RootProviderStatus } from './components/RootProviderStatus';
 export { SdkDownloads } from './components/SdkDownloads';
 export { ConflictPanel } from './components/ConflictPanel';
 export type { ConflictField } from './components/ConflictPanel';
+export { GuardedConflict } from './components/GuardedConflict';
+export type { GuardedConflictProps } from './components/GuardedConflict';
 
 // Page Injection
 export { PageSlotsProvider, usePageSlots, PageWithSlots } from './PageSlots';
