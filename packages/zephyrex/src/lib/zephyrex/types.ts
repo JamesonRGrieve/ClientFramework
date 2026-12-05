@@ -37,6 +37,12 @@ export interface NavItemDefinition {
    * "Safety"). Entries without one sit under the previous heading, or none.
    */
   group?: string;
+  /**
+   * Shown only to someone holding this role in the active team, as `RequireRole` decides: `'admin'`
+   * takes an admin or a superadmin, `'superadmin'` only a superadmin. The entry's children hide with
+   * it. Not a security boundary: the page still guards itself.
+   */
+  role?: 'admin' | 'superadmin';
 }
 
 export type MiddlewareHook = (req: NextRequest) => Promise<{ activated: boolean; response: NextResponse }>;

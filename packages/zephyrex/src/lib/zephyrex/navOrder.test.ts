@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { orderNav } from './navOrder';
+import { navForRole, orderNav } from './navOrder';
 import type { NavItemDefinition } from './types';
 
 const item = (url: string): NavItemDefinition => ({ title: url.slice(1), url });
@@ -34,5 +34,35 @@ describe('orderNav', () => {
     const extension = { title: 'Family tree', url: '/genealogy' };
     const nav = orderNav([item('/home'), own, extension, item('/home')], {});
     expect(nav).toEqual([item('/home'), own]);
+  });
+});
+
+describe('navForRole', () => {
+  const NONE = { isAdmin: false, isSuperAdmin: false };
+  const ADMIN = { isAdmin: true, isSuperAdmin: false };
+  const SUPERADMIN = { isAdmin: true, isSuperAdmin: true };
+  const NAV: NavItemDefinition[] = [
+    item('/home'),
+    { ...item('/members'), role: 'admin' },
+    { ...item('/root'), role: 'superadmin' },
+    { ...item('/settings'), children: [item('/settings/profile'), { ...item('/settings/billing'), role: 'admin' }] },
+  ];
+
+  it('shows an entry gated on a role only to someone holding it, as RequireRole decides', () => {
+    expect(urls(navForRole(NAV, NONE))).toEqual(['/home', '/settings']);
+    expect(urls(navForRole(NAV, ADMIN))).toEqual(['/home', '/members', '/settings']);
+    expect(urls(navForRole(NAV, SUPERADMIN))).toEqual(['/home', '/members', '/root', '/settings']);
+  });
+
+  it('gates children on their own role, and hides them with a gated parent', () => {
+    expect(urls(navForRole(NAV, NONE)[1]?.children ?? [])).toEqual(['/settings/profile']);
+    expect(urls(navForRole(NAV, ADMIN)[2]?.children ?? [])).toEqual(['/settings/profile', '/settings/billing']);
+    const gatedParent: NavItemDefinition = { ...item('/admin'), role: 'admin', children: [item('/admin/health')] };
+    expect(navForRole([gatedParent], NONE)).toEqual([]);
+  });
+
+  it('leaves the definitions it was given as they were', () => {
+    navForRole(NAV, NONE);
+    expect(NAV[3]?.children).toHaveLength(2);
   });
 });
