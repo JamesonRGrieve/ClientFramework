@@ -41,22 +41,24 @@ describe('navForRole', () => {
   const NONE = { isAdmin: false, isSuperAdmin: false };
   const ADMIN = { isAdmin: true, isSuperAdmin: false };
   const SUPERADMIN = { isAdmin: true, isSuperAdmin: true };
+  const SETTINGS = '/settings';
+  const PROFILE = '/settings/profile';
   const NAV: NavItemDefinition[] = [
     item('/home'),
     { ...item('/members'), role: 'admin' },
     { ...item('/root'), role: 'superadmin' },
-    { ...item('/settings'), children: [item('/settings/profile'), { ...item('/settings/billing'), role: 'admin' }] },
+    { ...item(SETTINGS), children: [item(PROFILE), { ...item('/settings/billing'), role: 'admin' }] },
   ];
 
   it('shows an entry gated on a role only to someone holding it, as RequireRole decides', () => {
-    expect(urls(navForRole(NAV, NONE))).toEqual(['/home', '/settings']);
-    expect(urls(navForRole(NAV, ADMIN))).toEqual(['/home', '/members', '/settings']);
-    expect(urls(navForRole(NAV, SUPERADMIN))).toEqual(['/home', '/members', '/root', '/settings']);
+    expect(urls(navForRole(NAV, NONE))).toEqual(['/home', SETTINGS]);
+    expect(urls(navForRole(NAV, ADMIN))).toEqual(['/home', '/members', SETTINGS]);
+    expect(urls(navForRole(NAV, SUPERADMIN))).toEqual(['/home', '/members', '/root', SETTINGS]);
   });
 
   it('gates children on their own role, and hides them with a gated parent', () => {
-    expect(urls(navForRole(NAV, NONE)[1]?.children ?? [])).toEqual(['/settings/profile']);
-    expect(urls(navForRole(NAV, ADMIN)[2]?.children ?? [])).toEqual(['/settings/profile', '/settings/billing']);
+    expect(urls(navForRole(NAV, NONE)[1]?.children ?? [])).toEqual([PROFILE]);
+    expect(urls(navForRole(NAV, ADMIN)[2]?.children ?? [])).toEqual([PROFILE, '/settings/billing']);
     const gatedParent: NavItemDefinition = { ...item('/admin'), role: 'admin', children: [item('/admin/health')] };
     expect(navForRole([gatedParent], NONE)).toEqual([]);
   });

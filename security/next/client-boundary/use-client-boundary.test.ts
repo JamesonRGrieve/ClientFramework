@@ -67,3 +67,25 @@ describe('"use client" boundary — no secrets in serialized props', () => {
     expect(true).toBe(true);
   });
 });
+
+// The config carries components (nav icons, a logo, extensions' pages and slots), which cannot cross
+// from a server module to a client one as a prop: passed from the root layout, every page of a
+// production build answers 500. The template hands it over in Providers, a client module.
+describe('"use client" boundary — the config reaches the shell on the client', () => {
+  const PROVIDERS = 'src/app/Providers.tsx';
+
+  it('no server module renders ZephyrexApp or passes it the config', () => {
+    const servers = applicationSources(['src/app']).filter((path) => !isClientComponent(path));
+    const offenders = servers.filter((path) => {
+      const source = sourceText(path);
+      return source.includes('<ZephyrexApp') || source.includes('config={');
+    });
+    expect(offenders).toEqual([]);
+  });
+
+  it('Providers is a client module that renders the shell, and the root layout renders Providers', () => {
+    expect(isClientComponent(PROVIDERS)).toBe(true);
+    expect(sourceText(PROVIDERS)).toContain('<ZephyrexApp config={config}>');
+    expect(sourceText('src/app/layout.tsx')).toContain('<Providers>{children}</Providers>');
+  });
+});

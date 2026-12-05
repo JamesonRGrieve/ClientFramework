@@ -37,22 +37,20 @@ describe('useNavItems', () => {
   });
 
   it('hides an entry gated on a role until the person’s role in the active team is known to hold it', async () => {
-    let answer: (response: Response) => void = () => undefined;
-    const members = new Promise<Response>((resolve) => {
-      answer = resolve;
-    });
+    // The team membership answers only when the test says, so the loading state can be seen.
+    const members = Promise.withResolvers<Response>();
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) =>
         url.replace(BASE, '') === '/v1/team/t1/user'
-          ? members
+          ? members.promise
           : Promise.resolve(new Response(JSON.stringify({ user: ME }), { status: HTTP_OK })),
       ),
     );
     const { result } = renderHook(() => useNavItems(), { wrapper });
     // While the role loads, the gated entry stays hidden rather than flashing up.
     expect(urls(result.current)).toEqual(['/home']);
-    answer(
+    members.resolve(
       new Response(JSON.stringify({ user_teams: [{ user_id: ME.id, team_id: 't1', role_id: ADMIN_ROLE_ID }] }), {
         status: HTTP_OK,
       }),
