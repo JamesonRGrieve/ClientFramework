@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { useRouter } from 'next/navigation.js';
 import { type ReactElement, type SyntheticEvent, useState } from 'react';
@@ -15,7 +16,6 @@ import {
 } from './conversationsApi';
 import { seatName } from './display';
 import { PersonPicker } from './PersonPicker';
-import { Problem } from './Problem';
 import { CONVERSATIONS_PATH } from './routes';
 
 const REMOVE_FAILURE = 'They could not be removed.';
@@ -62,7 +62,7 @@ function AddParticipantForm({
       />
       <Button type='submit'>Add</Button>
       <div className='w-full'>
-        <Problem text={problem} />
+        <ProblemText>{problem}</ProblemText>
       </div>
     </form>
   );
@@ -107,7 +107,7 @@ export function Participants({
 
   return (
     <div className='grid gap-4'>
-      {error !== undefined && <Problem text={`Who is here could not be loaded: ${error.message}`} />}
+      {error !== undefined && <ProblemText>{`Who is here could not be loaded: ${error.message}`}</ProblemText>}
       {error === undefined && seats.length === 0 && isLoading && <p className='text-sm text-muted-foreground'>Loading…</p>}
       {seats.length > 0 && (
         <ul aria-label='Participants' className='divide-y rounded-md border'>
@@ -142,7 +142,7 @@ export function Participants({
           onDiscard={remove.discard}
         />
       )}
-      <Problem text={problem} />
+      <ProblemText>{problem}</ProblemText>
       {conversation.is_group_chat && (
         <AddParticipantForm conversationId={conversation.id} seated={new Set(seats.map(({ user_id: id }) => id))} />
       )}
