@@ -62,6 +62,8 @@ export { useOnline } from './useOnline';
 export { useDraft, useEditBase, useGuardedSave, writeProblem } from './useGuardedSave';
 export { serverInstant, shownTime } from './serverTime';
 export type { Conflict, EditBase, GuardedSave } from './useGuardedSave';
+export { useWriteNotice } from './useWriteNotice';
+export type { WriteNotice } from './useWriteNotice';
 export { useRateLimit } from './useRateLimit';
 export { rootProviderStatusQuery, useRootProviderStatus } from './useRootProviderStatus';
 export { sdkDownloadPath, useSdks } from './useSdks';
