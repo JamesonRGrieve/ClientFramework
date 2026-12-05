@@ -2,7 +2,7 @@
 'use client';
 
 import { FileText, X } from 'lucide-react';
-import NextImage from 'next/image';
+import NextImage from 'next/image.js';
 import { type ReactElement, useState } from 'react';
 import { useClient } from 'zephyrex';
 import { Button } from 'zephyrex/ui/button';

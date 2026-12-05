@@ -14,7 +14,7 @@ import type { NextRequest } from 'next/server.js';
 import { ApiError, apiErrorResponse, validationError } from './apiErrors';
 import { refuseCrossSiteWrite } from './localOwner';
 import type { Owner, OwnerResolver } from './records';
-import { readJsonObject, requiredString } from './requestBody';
+import { type Json, readJsonObject, requiredString } from './requestBody';
 import { STATUS } from './status';
 
 export interface LocalAccount {
@@ -34,12 +34,12 @@ export interface AccountStore {
 
 export const SESSION_COOKIE = 'zx_lite_session';
 /** How long a sign-in lasts: 30 days, in seconds. */
-export const SESSION_SECONDS = 2_592_000;
-export const PASSWORD_MIN = 8;
-export const PASSWORD_MAX = 200;
-export const NAME_MAX = 80;
+const SESSION_SECONDS = 2_592_000;
+const PASSWORD_MIN = 8;
+const PASSWORD_MAX = 200;
+const NAME_MAX = 80;
 /** The shortest secret accepted: an install's secret is random, never a word. */
-export const SECRET_MIN = 32;
+const SECRET_MIN = 32;
 
 const SCRYPT = { N: 16_384, r: 8, p: 1, keyLength: 64, saltLength: 16, maxmem: 67_108_864 } as const;
 const MS_PER_SECOND = 1000;
@@ -55,7 +55,7 @@ const SIGN_IN_FIRST = 'Sign in first';
  */
 export const secureCompare = { equal: timingSafeEqual };
 
-const derive = (password: string, salt: Buffer, N: number, r: number, p: number): Promise<Buffer> =>
+const derive = async (password: string, salt: Buffer, N: number, r: number, p: number): Promise<Buffer> =>
   new Promise<Buffer>((resolve, reject) => {
     scrypt(password, salt, SCRYPT.keyLength, { N, r, p, maxmem: SCRYPT.maxmem }, (error, key) => {
       if (error === null) {
@@ -163,7 +163,7 @@ function signedInResponse(request: NextRequest, account: LocalAccount, secret: s
 
 /** The object a request names under its key, or an empty one (credentials() then names what's missing). */
 function named(body: object, key: string): object {
-  const value: unknown = Reflect.get(body, key);
+  const value = Reflect.get(body, key) as Json | undefined;
   return typeof value === 'object' && value !== null ? value : {};
 }
 

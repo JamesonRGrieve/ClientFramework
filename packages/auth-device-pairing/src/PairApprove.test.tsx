@@ -31,6 +31,7 @@ describe('PairApprove', () => {
     const user = userEvent.setup();
     const view = renderAt('?token=pair-1');
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(window.location.search).toBe('');
     await user.click(view.getByRole('button', { name: APPROVE }));
     expect(await view.findByRole('status')).toHaveTextContent('being signed in');
     expect(fetchMock).toHaveBeenCalledWith(
@@ -54,6 +55,23 @@ describe('PairApprove', () => {
     const view = renderAt('?token=old');
     await user.click(view.getByRole('button', { name: APPROVE }));
     expect(await view.findByRole('alert')).toHaveTextContent('Invalid or expired pairing token');
+  });
+
+  it('takes the token out of the address at once, keeping the rest, and still answers with it', async () => {
+    const fetchMock = serve(HTTP_OK, { pairing_id: 'p1', state: 'denied' });
+    const user = userEvent.setup();
+    const view = renderAt('?from=qr&token=pair-2#top');
+    await vi.waitFor(() => {
+      expect(window.location.search).toBe('?from=qr');
+    });
+    expect(window.location.pathname).toBe('/user/pair/approve');
+    expect(window.location.hash).toBe('#top');
+    await user.click(view.getByRole('button', { name: 'Deny' }));
+    expect(await view.findByRole('status')).toHaveTextContent('stays signed out');
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${SERVER}/v1/auth/pairing/deny`,
+      expect.objectContaining({ body: '{"token":"pair-2"}' }),
+    );
   });
 
   it('refuses a link without a token', () => {

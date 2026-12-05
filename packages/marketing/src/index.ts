@@ -17,5 +17,11 @@ export { PricingCard, type PricingCardProps } from './PricingCard';
 export { Section, type SectionProps } from './Section';
 export { SiteFooter } from './SiteFooter';
 export { SiteHeader, type SiteHeaderProps } from './SiteHeader';
-export { createWaitlistRoute, WAITLIST_PATH, type WaitlistEntry, type WaitlistRouteOptions } from './waitlist';
+export {
+  createWaitlistRoute,
+  WAITLIST_PATH,
+  type WaitlistEntry,
+  type WaitlistPace,
+  type WaitlistRouteOptions,
+} from './waitlist';
 export { WaitlistForm, type WaitlistFormProps } from './WaitlistForm';

@@ -2,10 +2,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { AuthCard, useAuthentication } from '@zephyrex/auth';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { answerPairing, type PairingAnswer, type PairingDecision } from './pairingApi';
 
-const pairingToken = (): string => new URLSearchParams(window.location.search).get('token') ?? '';
+const TOKEN = 'token';
+
+const pairingToken = (): string => new URLSearchParams(window.location.search).get(TOKEN) ?? '';
+
+/** `href` as a same-origin path without its one-time token, its other query parameters and hash kept. */
+function withoutToken(href: string): string {
+  const url = new URL(href);
+  url.searchParams.delete(TOKEN);
+  return `${url.pathname}${url.search}${url.hash}`;
+}
 
 /**
  * Where a pairing QR code lands on a signed-in device (`<authPath>/pair/approve?token=…`; the
@@ -15,6 +24,13 @@ const pairingToken = (): string => new URLSearchParams(window.location.search).g
 export function PairApprove(): ReactNode {
   const authConfig = useAuthentication();
   const [token] = useState(pairingToken);
+  // Once read, the token leaves the address bar (and so history, screenshots and onlookers), the
+  // entry and the router's own state kept as they are.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has(TOKEN)) {
+      window.history.replaceState(window.history.state, '', withoutToken(window.location.href));
+    }
+  }, []);
   const [pending, setPending] = useState(false);
   const [answer, setAnswer] = useState<PairingAnswer | null>(null);
   const [problem, setProblem] = useState<string | null>(null);

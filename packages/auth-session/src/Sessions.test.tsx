@@ -113,7 +113,7 @@ describe('Sessions', () => {
     const signOut = await view.findByRole('button', { name: `Sign out ${SAFARI}` });
     rows = rows.map((row) => (row.id === 's2' ? { ...row, updated_at: '2026-09-29T12:30:00.000002' } : row));
     await user.click(signOut);
-    expect(await view.findByRole('heading', { name: 'Someone changed this after you opened it' })).toBeInTheDocument();
+    expect(await view.findByText('Someone changed this after you opened it')).toBeInTheDocument();
     expect(view.getByText(SAFARI)).toBeInTheDocument();
     await user.click(view.getByRole('button', { name: 'Sign out anyway' }));
     await vi.waitFor(() => {

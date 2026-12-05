@@ -28,6 +28,17 @@ export {
 } from './apiErrors';
 export { type Column, type Columns, columnsOf, type FieldValue, fieldsOf, jsonList, jsonObject, plain } from './columns';
 export { entityTag, evaluateIfMatch, type IfMatchResult, nextUpdateStamp } from './conditionalRequest';
+export {
+  type BeginOptions,
+  createDetachedStreams,
+  type DetachedStreamOptions,
+  type DetachedStreams,
+  detachedStreams,
+  KEEP_FINISHED_MS,
+  KEEPALIVE_MS,
+  type StreamNow,
+  type StreamRun,
+} from './detachedStreams';
 export { LOCAL_OWNER_ID, localOwner, refuseCrossSiteWrite } from './localOwner';
 export {
   collectionRoutes,
@@ -56,3 +67,4 @@ export {
 } from './routes';
 export { MAX_BODY_BYTES, optionalString, readBytes, readJsonObject, requiredString } from './requestBody';
 export { STATUS } from './status';
+export { type StreamRouteSpec, type StreamRoutes, streamRoutes } from './streamRoutes';
