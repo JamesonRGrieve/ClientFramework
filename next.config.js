@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The security headers come from zephyrex's middleware (server.securityHeaders in the config);
+// The security headers come from zephyrex's middleware (security.headers in the config);
 // zephyrexNextConfig adds what only next.config can: no X-Powered-By, nosniff on static files.
 const { zephyrexNextConfig } = require('zephyrex/next-config');
 const withSerwist = require('@serwist/next').default({

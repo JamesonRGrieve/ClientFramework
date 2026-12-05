@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// @vitest-environment jsdom
+// @vitest-environment-options {"url": "https://app.example.com/"}
 import { deleteCookie, getCookie } from 'cookies-next/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ACTIVE_TEAM_COOKIE, activeTeamId, cookieDomainOptions, setActiveTeam, teamToActivate } from './cookies';
@@ -32,6 +34,11 @@ describe('cookieDomainOptions', () => {
     instance({ COOKIE_DOMAIN: '.example.com' });
     expect(cookieDomainOptions()).toEqual({ domain: '.example.com' });
     instance({});
+    expect(cookieDomainOptions()).toEqual({});
+  });
+
+  it('ignores a cookie domain the page is not under, as a subdomain’s planted cookie would carry', () => {
+    instance({ COOKIE_DOMAIN: 'evil.example' });
     expect(cookieDomainOptions()).toEqual({});
   });
 });
