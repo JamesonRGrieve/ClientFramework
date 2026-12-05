@@ -1,5 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { BookOpen, HelpCircle, Rocket, Server, Users, VenetianMask } from 'lucide-react';
+import {
+  Activity,
+  AlertOctagon,
+  BookOpen,
+  Boxes,
+  Gauge,
+  HelpCircle,
+  KeyRound,
+  ListChecks,
+  Rocket,
+  Server,
+  Users,
+  Vault,
+  VenetianMask,
+  Workflow,
+} from 'lucide-react';
 import type { ZephyrexConfig } from 'zephyrex';
 
 const config: ZephyrexConfig = {
@@ -35,6 +50,16 @@ const config: ZephyrexConfig = {
         { title: 'Privacy Policy', url: '/docs/privacy', icon: VenetianMask },
       ],
     },
+    // The root user's operations pages. The server answers them for root only; the entries show to
+    // everyone until the client can tell root apart (GET /v1/user's is_root).
+    { title: 'Health', url: '/admin/health', icon: Activity, group: 'Admin' },
+    { title: 'DLQ', url: '/admin/dlq', icon: AlertOctagon },
+    { title: 'Services', url: '/admin/services', icon: ListChecks },
+    { title: 'Rotations', url: '/admin/rotations', icon: Workflow },
+    { title: 'Extensions', url: '/admin/extensions', icon: Boxes },
+    { title: 'Root Providers', url: '/admin/providers', icon: KeyRound },
+    { title: 'Secret Vault', url: '/admin/secret-vault', icon: Vault },
+    { title: 'Observability', url: '/admin/observability', icon: Gauge },
   ],
 };
 

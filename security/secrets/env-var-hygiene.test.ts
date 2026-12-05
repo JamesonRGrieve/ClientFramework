@@ -39,8 +39,8 @@ describe('Environment variable hygiene', () => {
 
     for (const envFile of findEnvFiles()) {
       const lines = readFileSync(envFile, 'utf8').split('\n');
-      for (let i = 0; i < lines.length; i++) {
-        const line = lines[i].trim();
+      for (const [i, raw] of lines.entries()) {
+        const line = raw.trim();
         if (!line.startsWith('NEXT_PUBLIC_')) {
           continue;
         }

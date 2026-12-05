@@ -43,17 +43,31 @@ to take `API_URI` from the environment at runtime; set it only to pin one upstre
 An app that serves the API in-process can use `baseUrl: '/api'` instead. For OAuth sign-in, allow
 `<app>/user/close/<provider>` in the server's redirect allowlist.
 
-Create `src/app/layout.tsx`:
+Create `src/app/Providers.tsx`, a client module that imports the config itself. The config carries
+components (nav icons, a logo, extensions' pages and slots), which a server layout cannot pass to a
+client component as a prop: passed from `layout.tsx`, every page of a production build answers 500.
 
 ```tsx
+'use client';
 import { ZephyrexApp } from 'zephyrex';
 import config from '@/zephyrex.config';
+
+export function Providers({ children }) {
+  return <ZephyrexApp config={config}>{children}</ZephyrexApp>;
+}
+```
+
+Then `src/app/layout.tsx` renders it (the layout may still read the config's plain values, such as
+the app name for metadata):
+
+```tsx
+import { Providers } from './Providers';
 
 export default function Layout({ children }) {
   return (
     <html lang='en'>
       <body>
-        <ZephyrexApp config={config}>{children}</ZephyrexApp>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );
@@ -149,13 +163,18 @@ export const myExtension: ZephyrexClientExtension = {
   name: 'analytics',
   serverExtension: 'analytics',
   pages: [{ path: 'analytics', component: AnalyticsPage }],
-  navItems: [{ title: 'Analytics', url: '/analytics' }],
+  navItems: [{ title: 'Analytics', url: '/analytics', role: 'admin' }],
   settingsPanel: AnalyticsSettings,
   pageSlots: {
     team: [{ position: 'after', component: TeamAnalyticsWidget }],
   },
 };
 ```
+
+A nav entry's `role` (`'admin'` or `'superadmin'`) shows it only to someone holding that role in the
+active team, as `RequireRole` decides, and hides its children with it. It is not a security
+boundary: the page still guards itself. A custom sidebar reads the filtered entries with
+`useNavItems()`.
 
 ## Hooks
 

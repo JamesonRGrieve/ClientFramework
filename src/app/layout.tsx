@@ -2,11 +2,9 @@
 import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers.js';
 import type { ReactNode } from 'react';
-import { ZephyrexApp } from 'zephyrex';
-import { SidebarContext } from 'zephyrex/components/appwrapper/src/SidebarContext';
-import { SidebarMain } from 'zephyrex/components/appwrapper/src/SidebarMain';
 import { DENSITY_COOKIE, densityAttribute } from 'zephyrex/components/theme/density';
 import { cn } from 'zephyrex/utils';
+import { Providers } from './Providers';
 import config from '@/zephyrex.config';
 import './globals.css';
 
@@ -48,11 +46,7 @@ export default async function RootLayout({ children }: { children: ReactNode }):
   return (
     <html lang='en' className={htmlThemeClass} {...density} suppressHydrationWarning>
       <body className={cn(theme, appearance)}>
-        <ZephyrexApp config={config}>
-          <SidebarMain side='left' />
-          {children}
-          <SidebarContext side='right' />
-        </ZephyrexApp>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

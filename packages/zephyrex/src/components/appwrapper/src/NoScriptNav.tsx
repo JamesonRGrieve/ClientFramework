@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation.js';
 import type { ReactNode } from 'react';
 import { DEFAULT_AUTH_PATH, sidebarShownOn } from '@/lib/zephyrex/authPath';
 import type { NavItemDefinition } from '@/lib/zephyrex/types';
+import { useNavItems } from '@/lib/zephyrex/useNavItems';
 import { useZephyrexConfig } from '@/lib/zephyrex/ZephyrexProvider';
 
 /** Hides the phone's sidebar button when scripts are off: it opens a panel that needs them. */
@@ -23,7 +24,8 @@ const linksOf = (definition: NavItemDefinition): { title: string; url: string }[
  * beside the sidebar's phone button inside `<noscript>`, so with scripts on it's never rendered.
  */
 export function NoScriptNav(): ReactNode {
-  const { navItems, config } = useZephyrexConfig();
+  const { config } = useZephyrexConfig();
+  const navItems = useNavItems();
   const pathname = usePathname();
   const links = navItems.flatMap(linksOf);
   if (links.length === 0 || !sidebarShownOn(pathname, config.auth?.authPath ?? DEFAULT_AUTH_PATH, config.app.visitorPaths)) {
