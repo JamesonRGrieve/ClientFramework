@@ -42,14 +42,18 @@ export function signupGateFromEnv(env: Readonly<Record<string, string | undefine
  * every other page passes. A target that leads back to the page itself counts as unset, so it can
  * never loop.
  */
-export function signupDecision(url: URL, authPath: string, gate: SignupGate): SignupDecision {
+export function signupDecision(
+  url: Pick<URL, 'href' | 'origin' | 'pathname'>,
+  authPath: string,
+  gate: SignupGate,
+): SignupDecision {
   const register = `${authPath}/register`;
   const signup = url.pathname === register || url.pathname.startsWith(`${register}/`);
   if (!signup) {
     return PASS;
   }
   if (gate.mode === SSO) {
-    return { kind: 'redirect', url: new URL(authPath === '' ? '/' : authPath, url) };
+    return { kind: 'redirect', url: new URL(authPath === '' ? '/' : authPath, url.href) };
   }
   if (gate.mode !== CLOSED) {
     return PASS;
@@ -58,7 +62,7 @@ export function signupDecision(url: URL, authPath: string, gate: SignupGate): Si
   if (target === '') {
     return { kind: 'notFound' };
   }
-  const destination = new URL(target, url);
+  const destination = new URL(target, url.href);
   return destination.origin === url.origin && destination.pathname === url.pathname
     ? { kind: 'notFound' }
     : { kind: 'redirect', url: destination };

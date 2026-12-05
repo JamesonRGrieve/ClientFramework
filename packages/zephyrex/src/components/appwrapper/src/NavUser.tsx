@@ -22,6 +22,7 @@ import { Appearances } from '@/components/appwrapper/src/UserMenu';
 import { DEFAULT_AUTH_PATH, MANAGE_PAGE } from '@/lib/zephyrex/authPath';
 import { type User, useUser } from '@/lib/zephyrex/hooks';
 import { useZephyrexConfig } from '@/lib/zephyrex/ZephyrexProvider';
+import { securityConfig } from '@/lib/zephyrex/securityConfig';
 
 type SignedInUser = Pick<User, 'email' | 'first_name' | 'last_name'>;
 
@@ -31,7 +32,7 @@ export function UserAvatar({ user }: { user: SignedInUser | undefined }) {
   const firstName = user?.first_name ?? '';
   return (
     <Avatar className='w-8 h-8 rounded-lg'>
-      {config.app.gravatar !== false && (
+      {securityConfig(config).gravatar && (
         <AvatarImage src={getGravatarUrl(user?.email ?? '')} {...(firstName === '' ? {} : { alt: firstName })} />
       )}
       <AvatarFallback className='rounded-lg'>{user === undefined ? null : (userInitials(user) ?? emailInitials(user.email))}</AvatarFallback>

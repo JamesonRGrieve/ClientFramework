@@ -2,7 +2,7 @@
 import { NextRequest, NextResponse } from 'next/server.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiBaseFor, apiProxyFor, createMiddleware, upstreamFor } from './createMiddleware';
-import { PUBLIC_ENV_COOKIE } from './publicEnv';
+import { PUBLIC_ENV_COOKIE, PUBLIC_ENV_HOST_COOKIE } from './publicEnv';
 import type { MiddlewareHook } from './types';
 
 const ORIGIN = 'https://app.example.com';
@@ -15,6 +15,10 @@ const UPSTREAM = 'http://server:1996';
 /** The header Next sets on a continuing request to carry this response's nonce. */
 const SENT_NONCE = 'x-middleware-request-x-nonce';
 const CSP = 'content-security-policy';
+const PATHNAME = 'x-next-pathname';
+const REWRITE = 'x-middleware-rewrite';
+const ANALYTICS = 'https://analytics.example.org';
+const ROBOTS = '/robots.txt';
 const REGISTER = '/user/register';
 const PROD_ORIGIN = 'https://rpg.example.com';
 
@@ -52,7 +56,7 @@ describe('createMiddleware', () => {
     expect(response.headers.get(CONTINUES)).toBe('1');
     // The page's path goes to the app on the request, never to the browser.
     expect(response.headers.get('x-middleware-request-x-next-pathname')).toBe('/team/1');
-    expect(response.headers.get('x-next-pathname')).toBeNull();
+    expect(response.headers.get(PATHNAME)).toBeNull();
   });
 
   it('answers with the first activating hook and skips the rest', async () => {
@@ -64,7 +68,7 @@ describe('createMiddleware', () => {
     const response = await middleware(request());
     expect(log).toEqual(['first']);
     expect(response.headers.get('location')).toBe(`${ORIGIN}/elsewhere`);
-    expect(response.headers.get('x-next-pathname')).toBeNull();
+    expect(response.headers.get(PATHNAME)).toBeNull();
   });
 
   it('sends the security headers on every page, with the app’s permissions and HSTS choice', async () => {
@@ -94,12 +98,12 @@ describe('createMiddleware', () => {
     const security = await app(request('/.well-known/security.txt'));
     expect(security.headers.get('content-type')).toBe('text/plain; charset=utf-8');
     expect(await security.text()).toContain('Contact: mailto:security@example.com\n');
-    expect(await (await app(request('/robots.txt'))).text()).toContain('Disallow: /team\n');
+    expect(await (await app(request(ROBOTS))).text()).toContain('Disallow: /team\n');
 
     // The app's own app/robots.ts answers unless it opts in: the middleware would hide it.
     const own = createMiddleware(CONFIG, { builtinHooks: [] });
     expect((await own(request('/.well-known/security.txt'))).headers.get(CONTINUES)).toBe('1');
-    expect((await own(request('/robots.txt'))).headers.get(CONTINUES)).toBe('1');
+    expect((await own(request(ROBOTS))).headers.get(CONTINUES)).toBe('1');
   });
 
   it('lets a throwing hook fail the request instead of silently skipping auth', async () => {
@@ -123,12 +127,12 @@ describe('createMiddleware', () => {
 
   it('puts the CSP on a hook’s own answer too, and adds the app’s sources', async () => {
     const middleware = createMiddleware(
-      { ...CONFIG, contentSecurityPolicy: { 'connect-src': ['https://analytics.example.org'] } },
+      { ...CONFIG, contentSecurityPolicy: { 'connect-src': [ANALYTICS] } },
       { builtinHooks: [recording([], 'redirect', true)] },
     );
     const response = await middleware(request());
     expect(response.headers.get('location')).toBe(`${ORIGIN}/elsewhere`);
-    expect(response.headers.get(CSP)).toContain('https://analytics.example.org');
+    expect(response.headers.get(CSP)).toContain(ANALYTICS);
   });
 
   it('lets in only the third parties the config turns on, and the extensions’ own sources', async () => {
@@ -157,6 +161,49 @@ describe('createMiddleware', () => {
       extensions: [{ name: 'payment', contentSecurityPolicy: { 'frame-src': ['https://js.stripe.com'] } }],
     });
     expect(paid).toContain('frame-src https://www.youtube.com https://js.stripe.com');
+  });
+
+  it('refuses at start an extension’s source that would add a directive, rather than serve it', () => {
+    const injecting = {
+      name: 'bad',
+      contentSecurityPolicy: { 'img-src': ["https://cdn.example.org; script-src 'unsafe-inline'"] },
+    };
+    expect(() => createMiddleware({ ...CONFIG, extensions: [injecting] }, { builtinHooks: [] })).toThrow(
+      `img-src source "https://cdn.example.org; script-src 'unsafe-inline'" from extension 'bad' is not a single source`,
+    );
+    expect(() =>
+      createMiddleware({ ...CONFIG, contentSecurityPolicy: { 'connect-src': ['a b'] } }, { builtinHooks: [] }),
+    ).toThrow(`from the app's config`);
+  });
+
+  it('takes its security settings from config.security, and refuses one set twice', async () => {
+    const middleware = createMiddleware(
+      {
+        ...CONFIG,
+        security: {
+          csp: { 'connect-src': [ANALYTICS] },
+          headers: { permissions: { microphone: '(self)' } },
+          robotsTxt: true,
+        },
+      },
+      { builtinHooks: [] },
+    );
+    const page = await middleware(request());
+    expect(page.headers.get(CSP)).toContain(ANALYTICS);
+    expect(page.headers.get('permissions-policy')).toContain('microphone=(self)');
+    expect((await middleware(request(ROBOTS))).headers.get('content-type')).toContain('text/plain');
+    expect(() =>
+      createMiddleware({ ...CONFIG, app: { robotsTxt: true }, security: { robotsTxt: true } }, { builtinHooks: [] }),
+    ).toThrow('sets both');
+  });
+
+  it('builds the policy once, and only the nonce differs between responses', async () => {
+    const middleware = createMiddleware(CONFIG, { builtinHooks: [] });
+    const [first, second] = await Promise.all([middleware(request()), middleware(request())]);
+    const nonceOf = (policy: string | null): string => /'nonce-([^']+)'/.exec(policy ?? '')?.[1] ?? '';
+    const firstPolicy = first.headers.get(CSP) ?? '';
+    expect(nonceOf(firstPolicy)).not.toBe(nonceOf(second.headers.get(CSP)));
+    expect(second.headers.get(CSP)).toBe(firstPolicy.replace(nonceOf(firstPolicy), nonceOf(second.headers.get(CSP))));
   });
 
   it('guards nothing, and needs no API, for an app without accounts', async () => {
@@ -206,7 +253,7 @@ describe('createMiddleware', () => {
         signupGate: { mode: 'closed', disabledPath },
       });
     const notFound = await closedWith()(request(REGISTER));
-    expect(notFound.headers.get('x-middleware-rewrite')).toBe(`${ORIGIN}/_not-found`);
+    expect(notFound.headers.get(REWRITE)).toBe(`${ORIGIN}/_not-found`);
     // The not-found page still gets this response's nonce for its scripts.
     expect(notFound.headers.get(SENT_NONCE)).not.toBeNull();
     expect(notFound.headers.get(CSP)).not.toBeNull();
@@ -250,7 +297,7 @@ describe('createMiddleware, one build for every instance', () => {
   const served = async (appUri: string): Promise<Record<string, string>> => {
     vi.stubEnv('APP_URI', appUri);
     const response = await createMiddleware(CONFIG, NO_HOOKS)(request());
-    return JSON.parse(response.cookies.get(PUBLIC_ENV_COOKIE)?.value ?? '{}') as Record<string, string>;
+    return JSON.parse(response.cookies.get(PUBLIC_ENV_HOST_COOKIE)?.value ?? '{}') as Record<string, string>;
   };
 
   it('serves each instance its own origin and cookie domain from runtime env alone', async () => {
@@ -275,10 +322,38 @@ describe('createMiddleware, one build for every instance', () => {
     vi.stubEnv('APP_URI', ORIGIN);
     const middleware = createMiddleware(CONFIG, NO_HOOKS);
     const first = await middleware(request());
-    const value = first.cookies.get(PUBLIC_ENV_COOKIE)?.value ?? '';
+    const value = first.cookies.get(PUBLIC_ENV_HOST_COOKIE)?.value ?? '';
     const again = request();
-    again.cookies.set(PUBLIC_ENV_COOKIE, value);
-    expect((await middleware(again)).cookies.get(PUBLIC_ENV_COOKIE)).toBeUndefined();
+    again.cookies.set(PUBLIC_ENV_HOST_COOKIE, value);
+    expect((await middleware(again)).cookies.get(PUBLIC_ENV_HOST_COOKIE)).toBeUndefined();
+  });
+
+  it('keeps the browser’s copy in a __Host- cookie over https, which no subdomain can set', async () => {
+    const response = await createMiddleware(CONFIG, NO_HOOKS)(request());
+    expect(response.cookies.get(PUBLIC_ENV_HOST_COOKIE)).toMatchObject({ path: '/', secure: true, sameSite: 'lax' });
+    expect(response.cookies.get(PUBLIC_ENV_HOST_COOKIE)?.domain).toBeUndefined();
+    expect(response.cookies.get(PUBLIC_ENV_COOKIE)).toBeUndefined();
+  });
+
+  it('keeps the plain name over http, where a __Host- cookie can’t be set', async () => {
+    const response = await createMiddleware(CONFIG, NO_HOOKS)(new NextRequest('http://127.0.0.1:1109/team/1'));
+    expect(response.cookies.get(PUBLIC_ENV_COOKIE)).toMatchObject({ path: '/', secure: false });
+    expect(response.cookies.get(PUBLIC_ENV_HOST_COOKIE)).toBeUndefined();
+  });
+
+  it('clears the plain copy an earlier version set over https', async () => {
+    const stale = request();
+    stale.cookies.set(PUBLIC_ENV_COOKIE, '{"APP_URI":"https://evil.example"}');
+    const response = await createMiddleware(CONFIG, NO_HOOKS)(stale);
+    expect(response.cookies.get(PUBLIC_ENV_COOKIE)).toMatchObject({ value: '', path: '/', expires: new Date(0) });
+  });
+
+  it('refuses at start a private route that is not a path, which would guard nothing', () => {
+    const server = { baseUrl: '', upstreamUrl: UPSTREAM };
+    expect(() => createMiddleware({ server, auth: { privateRoutes: ['/notes', 'team'] } })).toThrow(
+      `auth.privateRoutes entry "team" must be a path starting with '/'`,
+    );
+    expect(() => createMiddleware({ server, auth: { privateRoutes: ['/notes', '/team/'] } })).not.toThrow();
   });
 
   it('refuses an app’s runtime name that reads as a secret', () => {
@@ -288,8 +363,88 @@ describe('createMiddleware, one build for every instance', () => {
   it('proxies the API to the upstream it was started with', async () => {
     const middleware = createMiddleware({ server: { baseUrl: '', upstreamUrl: UPSTREAM } }, NO_HOOKS);
     const response = await middleware(request('/v1/user?x=1'));
-    expect(response.headers.get('x-middleware-rewrite')).toBe(`${UPSTREAM}/v1/user?x=1`);
+    expect(response.headers.get(REWRITE)).toBe(`${UPSTREAM}/v1/user?x=1`);
     expect(response.cookies.get(PUBLIC_ENV_COOKIE)).toBeUndefined();
+    expect(response.cookies.get(PUBLIC_ENV_HOST_COOKIE)).toBeUndefined();
+  });
+});
+
+describe('createMiddleware, request headers only it may set', () => {
+  const FORGED_NONCE = 'forged-nonce';
+  const FORGED_PATH = '/forged';
+  const OWN = ['x-nonce', PATHNAME, CSP];
+  const OVERRIDE = 'x-middleware-override-headers';
+  const NO_HOOKS = { builtinHooks: [] };
+  const sent = (response: NextResponse, name: string): string | null => response.headers.get(`x-middleware-request-${name}`);
+
+  const forged = (path = '/team/1'): NextRequest => {
+    const req = request(path);
+    req.headers.set('x-nonce', FORGED_NONCE);
+    req.headers.set(PATHNAME, FORGED_PATH);
+    req.headers.set(CSP, `script-src 'nonce-${FORGED_NONCE}'`);
+    req.headers.set('accept-language', 'en');
+    return req;
+  };
+
+  /** The nonce the response's own policy names. */
+  const policyNonce = (response: NextResponse): string => /'nonce-([^']+)'/.exec(response.headers.get(CSP) ?? '')?.[1] ?? '';
+
+  /** The middleware's own values reach the app, and the client's are gone. */
+  const expectOwn = (response: NextResponse, path: string): void => {
+    expect(sent(response, 'x-nonce')).toBe(policyNonce(response));
+    expect(sent(response, PATHNAME)).toBe(path);
+    expect(sent(response, CSP)).toBe(response.headers.get(CSP));
+    expect(response.headers.get(OVERRIDE)?.split(',')).toEqual(expect.arrayContaining(OWN));
+    expect(JSON.stringify([...response.headers])).not.toContain(FORGED_NONCE);
+  };
+
+  it('hides the client’s values from every hook', async () => {
+    const seen: (string | null)[] = [];
+    const looking: MiddlewareHook = async (req) => {
+      seen.push(...OWN.map((name) => req.headers.get(name)));
+      return Promise.resolve({ activated: false, response: NextResponse.next() });
+    };
+    await createMiddleware(CONFIG, { builtinHooks: [looking] })(forged());
+    expect(seen).toEqual([null, null, null]);
+  });
+
+  it('replaces them when no hook answers', async () => {
+    const response = await createMiddleware(CONFIG, NO_HOOKS)(forged());
+    expect(response.headers.get(CONTINUES)).toBe('1');
+    expectOwn(response, '/team/1');
+  });
+
+  it('replaces them when a hook answers with a bare next(), keeping the rest of the request', async () => {
+    const passing: MiddlewareHook = async () => Promise.resolve({ activated: true, response: NextResponse.next() });
+    const response = await createMiddleware(CONFIG, { builtinHooks: [passing] })(forged());
+    expectOwn(response, '/team/1');
+    expect(sent(response, 'accept-language')).toBe('en');
+  });
+
+  it('replaces them when a hook sets request headers of its own, and keeps the hook’s others', async () => {
+    const headers = new Headers({ 'x-nonce': FORGED_NONCE, [PATHNAME]: FORGED_PATH, 'x-tenant': 'acme' });
+    const overriding: MiddlewareHook = async () =>
+      Promise.resolve({ activated: true, response: NextResponse.next({ request: { headers } }) });
+    const response = await createMiddleware(CONFIG, { builtinHooks: [overriding] })(forged());
+    expectOwn(response, '/team/1');
+    expect(sent(response, 'x-tenant')).toBe('acme');
+  });
+
+  it('replaces them on a hook’s rewrite, and leaves a redirect’s alone', async () => {
+    const rewriting: MiddlewareHook = async (req) =>
+      Promise.resolve({ activated: true, response: NextResponse.rewrite(new URL('/elsewhere', req.url)) });
+    expectOwn(await createMiddleware(CONFIG, { builtinHooks: [rewriting] })(forged()), '/team/1');
+    const redirecting = await createMiddleware(CONFIG, { builtinHooks: [recording([], 'r', true)] })(forged());
+    expect(redirecting.headers.get(OVERRIDE)).toBeNull();
+  });
+
+  it('drops them from a proxied API request', async () => {
+    const middleware = createMiddleware({ server: { baseUrl: '', upstreamUrl: UPSTREAM } }, NO_HOOKS);
+    const response = await middleware(forged('/v1/user'));
+    expect(response.headers.get(REWRITE)).toBe(`${UPSTREAM}/v1/user`);
+    expect(response.headers.get(OVERRIDE)?.split(',')).not.toContain('x-nonce');
+    expect(JSON.stringify([...response.headers])).not.toContain(FORGED_NONCE);
+    expect(response.headers.get(CSP)).toBeNull();
   });
 });
 

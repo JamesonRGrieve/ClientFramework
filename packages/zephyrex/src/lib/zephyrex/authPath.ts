@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { underRoute } from '@zephyrex/auth/routes';
 import type { ZephyrexConfig } from './types';
 
 /** Where the auth pages are mounted when the config doesn't say (`auth.authPath`). */
@@ -28,8 +29,8 @@ export function sidebarShownOn(pathname: string | null, authPath: string, visito
   if (pathname === null) {
     return false;
   }
-  if ([...VISITOR_PATHS, ...visitorPaths].some((path) => pathname === path || pathname.startsWith(`${path}/`))) {
+  if ([...VISITOR_PATHS, ...visitorPaths].some((path) => underRoute(pathname, path))) {
     return false;
   }
-  return !(pathname === '/' || (pathname.startsWith(authPath) && pathname !== `${authPath}${MANAGE_PAGE}`));
+  return !(pathname === '/' || (underRoute(pathname, authPath) && pathname !== `${authPath}${MANAGE_PAGE}`));
 }

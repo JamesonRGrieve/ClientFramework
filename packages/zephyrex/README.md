@@ -72,8 +72,41 @@ The middleware sends a Content-Security-Policy with a fresh nonce on every respo
 with that nonce or when a trusted script loaded them (`'strict-dynamic'`), with no plugins, framing or
 cross-origin form posts. Next stamps the nonce on its own scripts, which needs pages rendered per
 request (the root layout reads cookies, so they are). A server component that renders its own
-`<script>` reads the nonce from the `NONCE_HEADER` request header. Add an app's sources with
-`contentSecurityPolicy` in the config, e.g. `{ 'connect-src': ['https://analytics.example.org'] }`.
+`<script>` reads the nonce from the `NONCE_HEADER` request header; a client can't supply it, since
+the middleware drops whatever a request brings under that name. Add an app's sources with
+`security.csp` in the config, e.g. `{ 'connect-src': ['https://analytics.example.org'] }`; a source
+that is not a single source (whitespace, `;` or `,`) stops the server at start.
+
+### Security settings
+
+Everything security-related sits under `security` in the config, read through `securityConfig`
+(its doc comment states the defaults):
+
+```typescript
+security: {
+  csp: { 'connect-src': ['https://analytics.example.org'] },
+  headers: { hsts: false, permissions: { microphone: '(self)' } },
+  thirdParty: { gravatar: false, remoteMedia: false },
+  securityTxt: { contact: 'mailto:security@example.com', policy: 'https://example.com/security' },
+  robotsTxt: { sitemap: true },
+},
+```
+
+The keys these replace still work until every app has moved; in development each logs once which
+key to use instead, and setting one setting under both its old and new key stops the server at start.
+
+| Deprecated key                     | Set instead                             |
+| ---------------------------------- | --------------------------------------- |
+| `contentSecurityPolicy`            | `security.csp`                          |
+| `server.securityHeaders`           | `security.headers`                      |
+| `app.gravatar`                     | `security.thirdParty.gravatar`          |
+| `app.remoteMedia`                  | `security.thirdParty.remoteMedia`       |
+| `app.securityContact`              | `security.securityTxt.contact`          |
+| `app.securityPolicyUrl`            | `security.securityTxt.policy`           |
+| `app.robotsTxt`                    | `security.robotsTxt: true`              |
+| `app.robotsTxt` with `app.sitemap` | `security.robotsTxt: { sitemap: true }` |
+
+`auth.recaptchaSiteKey` stays where it is: it configures sign-in, and the policy follows it.
 
 Create `src/app/[...slug]/page.tsx`:
 

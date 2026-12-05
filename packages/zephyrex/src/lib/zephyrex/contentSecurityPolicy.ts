@@ -42,9 +42,9 @@ const BASE_SOURCES: Record<CspDirective, readonly string[]> = {
 export interface CspFeatures {
   /** reCAPTCHA on the sign-in pages (`auth.recaptchaSiteKey`). */
   recaptcha?: boolean;
-  /** Markdown's remote images (any https host) and YouTube embeds (`app.remoteMedia`). */
+  /** Markdown's remote images (any https host) and YouTube embeds (`security.thirdParty.remoteMedia`). */
   remoteMedia?: boolean;
-  /** The signed-in user's Gravatar (`app.gravatar`, in an app with accounts). */
+  /** The signed-in user's Gravatar (`security.thirdParty.gravatar`, in an app with accounts). */
   gravatar?: boolean;
 }
 
@@ -75,18 +75,8 @@ export function upgradesInsecure(development: boolean, appUri: string | undefine
   return !development && !(appUri ?? '').trim().toLowerCase().startsWith('http://');
 }
 
-/**
- * The Content-Security-Policy for one response. Development adds what Next's dev server needs:
- * eval for fast refresh, and its WebSocket.
- */
-export function contentSecurityPolicy({
-  nonce,
-  development,
-  additions = [],
-  features = {},
-  upgradeInsecure = !development,
-}: {
-  nonce: string;
+/** Everything about a policy but its nonce: fixed for a config, so built once (`cspFor`). */
+export interface CspOptions {
   development: boolean;
   /** Sources the app and its extensions add, merged. */
   additions?: readonly CspAdditions[];
@@ -98,19 +88,60 @@ export function contentSecurityPolicy({
    * 127.0.0.1), where an upgrade breaks every same-origin request (see `upgradesInsecure`).
    */
   upgradeInsecure?: boolean;
-}): string {
+}
+
+/**
+ * A source is one token: whitespace would add sources and `;` or `,` a directive or a second policy,
+ * so a value carrying them (a mistyped config, an env value pasted in) is refused when the policy is
+ * built, not served.
+ */
+const SOURCE_TOKEN = /^[^\s;,]+$/;
+
+/**
+ * Throws, naming the source, its directive and `from` (who added it: "the app's config", "extension
+ * 'payment'"), when `layer` holds a source that is not a single source.
+ */
+export function checkCspSources(layer: CspAdditions, from = 'an addition'): void {
+  for (const directive of SOURCE_DIRECTIVES) {
+    const bad = layer[directive]?.find((source) => !SOURCE_TOKEN.test(source));
+    if (bad !== undefined) {
+      throw new Error(
+        `Content-Security-Policy ${directive} source ${JSON.stringify(bad)} from ${from} is not a single source.`,
+      );
+    }
+  }
+}
+
+/** Stands in for the nonce while the policy is built; a nonce is base64, so never contains it. */
+const NONCE_SLOT = '\u0000';
+
+/**
+ * The Content-Security-Policy for a config, as a function of the response's nonce. Everything but the
+ * nonce is worked out here, once, so a request only joins three strings. Development adds what Next's
+ * dev server needs: eval for fast refresh, and its WebSocket. Throws on an added source that is not a
+ * single source (see `SOURCE_TOKEN`).
+ */
+export function cspFor({
+  development,
+  additions = [],
+  features = {},
+  upgradeInsecure = !development,
+}: CspOptions): (nonce: string) => string {
   const extra: CspAdditions = {
-    'script-src': [`'nonce-${nonce}'`, ...(development ? ["'unsafe-eval'"] : [])],
+    'script-src': [`'nonce-${NONCE_SLOT}'`, ...(development ? ["'unsafe-eval'"] : [])],
     'connect-src': development ? ['ws:'] : [],
   };
   const enabled = CSP_FEATURES.filter((feature) => features[feature] === true).map((feature) => FEATURE_SOURCES[feature]);
+  for (const layer of additions) {
+    checkCspSources(layer);
+  }
   const layers = [BASE_SOURCES, extra, ...enabled, ...additions];
   const directives = SOURCE_DIRECTIVES.map((directive) => {
     const sources = new Set(layers.flatMap((layer) => layer[directive] ?? []));
     // A directive left empty would fall back to default-src ('self'); none at all is the intent.
     return `${directive} ${sources.size === 0 ? "'none'" : [...sources].join(' ')}`;
   });
-  return [
+  const [head = '', tail = ''] = [
     "default-src 'self'",
     ...directives,
     "object-src 'none'",
@@ -118,5 +149,13 @@ export function contentSecurityPolicy({
     "form-action 'self'",
     "frame-ancestors 'none'",
     ...(upgradeInsecure ? ['upgrade-insecure-requests'] : []),
-  ].join('; ');
+  ]
+    .join('; ')
+    .split(NONCE_SLOT);
+  return (nonce) => `${head}${nonce}${tail}`;
+}
+
+/** The Content-Security-Policy for one response (`cspFor`, for a single use). */
+export function contentSecurityPolicy({ nonce, ...options }: CspOptions & { nonce: string }): string {
+  return cspFor(options)(nonce);
 }

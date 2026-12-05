@@ -27,4 +27,12 @@ describe('sidebarShownOn', () => {
     // Outside the app router usePathname answers null: no sidebar, and no throw.
     expect(sidebarShownOn(null, '/user')).toBe(false);
   });
+
+  it('keeps the sidebar on an app page that only starts with the auth path’s letters', () => {
+    expect(sidebarShownOn('/username', '/user')).toBe(true);
+    expect(sidebarShownOn('/users/42', '/user')).toBe(true);
+    // Auth pages at the root: every page but the account page is a sign-in page, as before.
+    expect(sidebarShownOn('/login', '')).toBe(false);
+    expect(sidebarShownOn('/manage', '')).toBe(true);
+  });
 });
