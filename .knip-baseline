@@ -2,24 +2,28 @@
   "strict": [
     "binaries",
     "classMembers",
+    "dependencies",
+    "devDependencies",
     "duplicates",
     "enumMembers",
     "exports",
+    "files",
     "namespaceMembers",
     "optionalPeerDependencies",
     "types",
-    "unlisted"
+    "unlisted",
+    "unresolved"
   ],
   "totals": {
-    "total": 7
+    "total": 0
   },
   "counts": {
-    "files": 2,
-    "dependencies": 1,
-    "devDependencies": 3,
+    "files": 0,
+    "dependencies": 0,
+    "devDependencies": 0,
     "optionalPeerDependencies": 0,
     "unlisted": 0,
-    "unresolved": 1,
+    "unresolved": 0,
     "binaries": 0,
     "exports": 0,
     "types": 0,
