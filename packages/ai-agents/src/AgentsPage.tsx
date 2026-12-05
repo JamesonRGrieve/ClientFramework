@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
@@ -84,7 +85,7 @@ export function AgentsPage(): ReactElement {
             </p>
           )}
           {error === undefined && agents.length === 0 && (
-            <p className='text-sm text-muted-foreground'>{isLoading ? 'Loading…' : 'You have no agents yet.'}</p>
+            <ListStatus loading={isLoading}>You have no agents yet.</ListStatus>
           )}
           {agents.length > 0 && (
             <ul aria-label='Agents' className='divide-y rounded-md border'>

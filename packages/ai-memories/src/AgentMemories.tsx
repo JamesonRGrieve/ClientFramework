@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
@@ -178,9 +179,7 @@ export function AgentMemories({ agentId }: { agentId: string }): ReactElement {
           The memories could not be loaded: {error.message}
         </p>
       )}
-      {error === undefined && memories.length === 0 && (
-        <p className='text-sm text-muted-foreground'>{isLoading ? 'Loading…' : 'Nothing remembered yet.'}</p>
-      )}
+      {error === undefined && memories.length === 0 && <ListStatus loading={isLoading}>Nothing remembered yet.</ListStatus>}
       {memories.length > 0 && (
         <ul aria-label='Memories' className='divide-y rounded-md border'>
           {memories.map((memory) => (

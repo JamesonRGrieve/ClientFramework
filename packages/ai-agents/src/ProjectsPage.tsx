@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
@@ -137,7 +138,7 @@ export function ProjectsPage(): ReactElement {
             </p>
           )}
           {error === undefined && projects.length === 0 && (
-            <p className='text-sm text-muted-foreground'>{isLoading ? 'Loading…' : 'You have no projects yet.'}</p>
+            <ListStatus loading={isLoading}>You have no projects yet.</ListStatus>
           )}
           {projects.length > 0 && (
             <ul aria-label='Projects' className='grid gap-2 text-sm'>

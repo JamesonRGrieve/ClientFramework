@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
@@ -217,7 +218,7 @@ export function Passkeys(): ReactElement {
           </p>
         )}
         {error === undefined && credentials.length === 0 && (
-          <p className='text-sm text-muted-foreground'>{isLoading ? 'Loading…' : 'You have no passkeys yet.'}</p>
+          <ListStatus loading={isLoading}>You have no passkeys yet.</ListStatus>
         )}
         {credentials.length > 0 && (
           <ul aria-label='Your passkeys' className='divide-y rounded-md border'>

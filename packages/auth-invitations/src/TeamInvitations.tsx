@@ -1,5 +1,6 @@
 'use client';
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { type ReactElement, useState } from 'react';
@@ -138,7 +139,7 @@ function AdminInvitations({ teamId, teamName, roles, assignable }: Omit<TeamSect
           )}
           <ProblemText>{problem}</ProblemText>
           {invitations.error === undefined && open.length === 0 && (
-            <p className='text-sm text-muted-foreground'>{invitations.isLoading ? 'Loading…' : 'No pending invitations.'}</p>
+            <ListStatus loading={invitations.isLoading}>No pending invitations.</ListStatus>
           )}
           {open.length > 0 && (
             <ul aria-label='Pending team invitations' className='divide-y rounded-md border'>

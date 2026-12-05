@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Label } from '@jgrieve/forms/components/ui/label';
@@ -179,7 +180,7 @@ export function StorePage(): ReactElement {
         </CardHeader>
         <CardContent>
           {stores.length === 0 ? (
-            <p className='text-sm text-muted-foreground'>{isLoading ? 'Loading…' : 'No stores are connected yet.'}</p>
+            <ListStatus loading={isLoading}>No stores are connected yet.</ListStatus>
           ) : (
             <ul aria-label='Stores' className='divide-y rounded-md border'>
               {stores.map((store) => (

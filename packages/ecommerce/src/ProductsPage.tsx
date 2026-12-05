@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ListStatus } from 'zephyrex/ui/list-status';
 import { type ReactElement, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { amount, linkTarget } from './display';
@@ -60,9 +61,7 @@ export function ProductsPage(): ReactElement {
               The products could not be loaded: {error.message}
             </p>
           )}
-          {error === undefined && shown.length === 0 && (
-            <p className='text-sm text-muted-foreground'>{isLoading ? 'Loading…' : 'No products yet.'}</p>
-          )}
+          {error === undefined && shown.length === 0 && <ListStatus loading={isLoading}>No products yet.</ListStatus>}
           {shown.length > 0 && (
             <ul aria-label='Products' className='divide-y rounded-md border'>
               {shown.map((product) => (
