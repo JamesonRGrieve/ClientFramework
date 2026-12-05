@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
@@ -8,7 +9,6 @@ import { useRouter } from 'next/navigation.js';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
 import { type ConflictField, ConflictPanel, useDraft, useEditBase } from 'zephyrex';
 import { type Conversation, useConversationActions } from './conversationsApi';
-import { Problem } from './Problem';
 import { CONVERSATIONS_PATH } from './routes';
 
 const SAVE_FAILURE = 'The chat could not be saved.';
@@ -152,14 +152,7 @@ export function ConversationDetails({
           onDiscard={remove.discard}
         />
       )}
-      {notice !== null &&
-        (notice.alert ? (
-          <Problem text={notice.text} />
-        ) : (
-          <p role='status' className='text-sm'>
-            {notice.text}
-          </p>
-        ))}
+      <ProblemText tone={notice?.alert === false ? 'status' : 'alert'}>{notice?.text}</ProblemText>
     </div>
   );
 }

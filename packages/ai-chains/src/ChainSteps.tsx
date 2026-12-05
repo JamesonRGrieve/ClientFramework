@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { abilityName, useAbilities } from '@zephyrex/ai-agents';
 import { usePrompts } from '@zephyrex/ai-prompts';
@@ -184,7 +185,7 @@ export function ChainSteps({ chainId }: { chainId: string }): ReactElement {
         </p>
       )}
       {error === undefined && steps.length === 0 && (
-        <p className='text-sm text-muted-foreground'>{isLoading ? 'Loading…' : 'No steps yet: a run of it does nothing.'}</p>
+        <ListStatus loading={isLoading}>No steps yet: a run of it does nothing.</ListStatus>
       )}
       {steps.length > 0 && (
         <ol aria-label='Steps' className='divide-y rounded-md border'>

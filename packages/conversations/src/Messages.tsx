@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ListStatus } from 'zephyrex/ui/list-status';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
@@ -279,9 +280,7 @@ export function Messages({
   return (
     <div className='grid gap-4'>
       {error !== undefined && <Problem text={`The messages could not be loaded: ${error.message}`} />}
-      {error === undefined && messages.length === 0 && (
-        <p className='text-sm text-muted-foreground'>{isLoading ? 'Loading…' : 'No messages yet.'}</p>
-      )}
+      {error === undefined && messages.length === 0 && <ListStatus loading={isLoading}>No messages yet.</ListStatus>}
       {messages.length > 0 && (
         <ol aria-label='Messages' className='divide-y rounded-md border'>
           {messages.map((message) => (

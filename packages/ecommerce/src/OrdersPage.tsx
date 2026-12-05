@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ListStatus } from 'zephyrex/ui/list-status';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, useId, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from 'zephyrex/ui/card';
@@ -87,9 +88,7 @@ export function OrdersPage(): ReactElement {
               The orders could not be loaded: {error.message}
             </p>
           )}
-          {error === undefined && shown.length === 0 && (
-            <p className='text-sm text-muted-foreground'>{isLoading ? 'Loading…' : 'No orders yet.'}</p>
-          )}
+          {error === undefined && shown.length === 0 && <ListStatus loading={isLoading}>No orders yet.</ListStatus>}
           {shown.length > 0 && (
             <ul aria-label='Orders' className='divide-y rounded-md border'>
               {shown.map((order) => (

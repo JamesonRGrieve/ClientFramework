@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ListStatus } from 'zephyrex/ui/list-status';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { type ReactElement, useState } from 'react';
 import { type ActivityNode, type Turn, useActivityTree, useTurns } from './triggersApi';
@@ -79,7 +80,7 @@ export function Turns({ agentId }: { agentId: string }): ReactElement {
         </p>
       )}
       {error === undefined && turns.length === 0 && (
-        <p className='text-sm text-muted-foreground'>{isLoading ? 'Loading…' : 'It has not taken a turn yet.'}</p>
+        <ListStatus loading={isLoading}>It has not taken a turn yet.</ListStatus>
       )}
       {turns.length > 0 && (
         <ul aria-label='Turns' className='divide-y rounded-md border'>

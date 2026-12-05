@@ -179,11 +179,7 @@ function ProjectDetails({ project }: { project: Project }): ReactElement {
           onDiscard={remove.discard}
         />
       )}
-      {notice !== null && (
-        <p role={notice.alert ? 'alert' : 'status'} className={notice.alert ? 'text-sm text-destructive' : 'text-sm'}>
-          {notice.text}
-        </p>
-      )}
+      <ProblemText tone={notice?.alert === false ? 'status' : 'alert'}>{notice?.text}</ProblemText>
     </div>
   );
 }

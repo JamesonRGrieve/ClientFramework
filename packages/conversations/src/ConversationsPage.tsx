@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ListStatus } from 'zephyrex/ui/list-status';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
@@ -133,7 +134,7 @@ export function ConversationsPage(): ReactElement {
           <NewGroupChatForm />
           {error !== undefined && <Problem text={`The conversations could not be loaded: ${error.message}`} />}
           {error === undefined && conversations.length === 0 && (
-            <p className='text-sm text-muted-foreground'>{isLoading ? 'Loading…' : 'You have no conversations yet.'}</p>
+            <ListStatus loading={isLoading}>You have no conversations yet.</ListStatus>
           )}
           {conversations.length > 0 && (
             <ul aria-label='Conversations' className='divide-y rounded-md border'>

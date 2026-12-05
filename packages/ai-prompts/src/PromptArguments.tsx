@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
@@ -130,9 +131,7 @@ export function PromptArguments({ prompt }: { prompt: Prompt }): ReactElement {
         </p>
       )}
       {error === undefined && args.length === 0 && (
-        <p className='text-sm text-muted-foreground'>
-          {isLoading ? 'Loading…' : 'No arguments: every variable is required.'}
-        </p>
+        <ListStatus loading={isLoading}>No arguments: every variable is required.</ListStatus>
       )}
       {args.length > 0 && (
         <ul aria-label='Arguments' className='divide-y rounded-md border'>
