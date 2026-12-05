@@ -2,44 +2,60 @@
 /**
  * Category 2: Cookie security attributes.
  *
- * Security invariant: Authentication cookies (jwt, session) must be set with
- * HttpOnly, Secure, and SameSite=Strict (or Lax). Preference cookies
- * (theme, appearance, sidebar) may omit HttpOnly but must still have
- * Secure and SameSite.
+ * Security invariant: authentication cookies (jwt, auth-team, invitation, email, href) must be
+ * set with HttpOnly, Secure and SameSite.
  *
- * This test scans all setCookie calls and verifies the options.
+ * This test scans every setCookie / cookies.set call that names an auth cookie and checks the
+ * options in the ten lines that follow it.
  */
 import { describe, expect, it } from 'vitest';
 import { applicationSources, sourceText } from '../sourceFiles';
 
 const AUTH_COOKIE_NAMES = ['jwt', 'auth-team', 'invitation', 'email', 'href'];
-const PREFERENCE_COOKIES = ['theme', 'appearance', 'sidebar', 'client-has-started'];
+/** How many lines from the call the options are looked for in. */
+const OPTIONS_WINDOW = 10;
+
+interface AuthCookieCall {
+  /** file:line of the call. */
+  where: string;
+  name: string;
+  /** The call's line and the lines after it, where its options are. */
+  context: string;
+}
+
+/** The auth cookie names a cookie-setting line mentions; none for any other line. */
+function namedCookies(line: string): string[] {
+  if (!line.includes('setCookie(') && !line.includes('cookies.set(')) {
+    return [];
+  }
+  return AUTH_COOKIE_NAMES.filter((name) => line.includes(`'${name}'`) || line.includes(`"${name}"`));
+}
+
+function authCookieCalls(files: string[]): AuthCookieCall[] {
+  return files.flatMap((file) => {
+    const lines = sourceText(file).split('\n');
+    return [...lines.entries()].flatMap(([i, line]) =>
+      namedCookies(line).map((name) => ({
+        where: `${file}:${i + 1}`,
+        name,
+        context: lines.slice(i, i + OPTIONS_WINDOW).join('\n'),
+      })),
+    );
+  });
+}
+
+/** The calls whose options carry neither spelling of the attribute. */
+function missing(calls: AuthCookieCall[], attribute: string, spelled: string): string[] {
+  return calls
+    .filter((call) => !call.context.includes(attribute) && !call.context.includes(spelled))
+    .map((call) => `${call.where} — cookie "${call.name}" missing ${attribute}`);
+}
 
 describe('Cookie security attributes', () => {
-  const files = applicationSources();
+  const calls = authCookieCalls(applicationSources());
 
   it('auth-related setCookie calls must include httpOnly', () => {
-    const violations: string[] = [];
-
-    for (const file of files) {
-      const source = sourceText(file);
-      const lines = source.split('\n');
-
-      for (const [i, line] of lines.entries()) {
-        if (line.includes('setCookie(') || line.includes('cookies.set(')) {
-          for (const name of AUTH_COOKIE_NAMES) {
-            if (line.includes(`'${name}'`) || line.includes(`"${name}"`)) {
-              // Check the surrounding context (next ~10 lines) for httpOnly
-              const context = lines.slice(i, i + 10).join('\n');
-              if (!context.includes('httpOnly') && !context.includes('HttpOnly')) {
-                violations.push(`${file}:${i + 1} — cookie "${name}" missing httpOnly`);
-              }
-            }
-          }
-        }
-      }
-    }
-
+    const violations = missing(calls, 'httpOnly', 'HttpOnly');
     expect(
       violations,
       [
@@ -51,26 +67,7 @@ describe('Cookie security attributes', () => {
   });
 
   it('setCookie calls for auth cookies must include secure flag in production', () => {
-    const violations: string[] = [];
-
-    for (const file of files) {
-      const source = sourceText(file);
-      const lines = source.split('\n');
-
-      for (const [i, line] of lines.entries()) {
-        if (line.includes('setCookie(') || line.includes('cookies.set(')) {
-          for (const name of AUTH_COOKIE_NAMES) {
-            if (line.includes(`'${name}'`) || line.includes(`"${name}"`)) {
-              const context = lines.slice(i, i + 10).join('\n');
-              if (!context.includes('secure') && !context.includes('Secure')) {
-                violations.push(`${file}:${i + 1} — cookie "${name}" missing secure`);
-              }
-            }
-          }
-        }
-      }
-    }
-
+    const violations = missing(calls, 'secure', 'Secure');
     expect(
       violations,
       [
@@ -82,26 +79,7 @@ describe('Cookie security attributes', () => {
   });
 
   it('setCookie calls must include sameSite', () => {
-    const violations: string[] = [];
-
-    for (const file of files) {
-      const source = sourceText(file);
-      const lines = source.split('\n');
-
-      for (const [i, line] of lines.entries()) {
-        if (line.includes('setCookie(') || line.includes('cookies.set(')) {
-          for (const name of AUTH_COOKIE_NAMES) {
-            if (line.includes(`'${name}'`) || line.includes(`"${name}"`)) {
-              const context = lines.slice(i, i + 10).join('\n');
-              if (!context.includes('sameSite') && !context.includes('SameSite')) {
-                violations.push(`${file}:${i + 1} — cookie "${name}" missing sameSite`);
-              }
-            }
-          }
-        }
-      }
-    }
-
+    const violations = missing(calls, 'sameSite', 'SameSite');
     expect(
       violations,
       [
