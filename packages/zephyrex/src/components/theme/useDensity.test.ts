@@ -4,17 +4,19 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { useDensity } from './useDensity';
 
 const COMPACT = 'compact';
+/** The attribute on <html> that the density CSS follows. */
+const DENSITY_ATTRIBUTE = 'data-density';
 
 describe('useDensity', () => {
   beforeEach(() => {
     document.cookie = 'density=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-    delete document.documentElement.dataset.density;
+    document.documentElement.removeAttribute(DENSITY_ATTRIBUTE);
   });
 
   it('is comfortable by default, with no attribute on <html>', () => {
     const { result } = renderHook(() => useDensity());
     expect(result.current.density).toBe('comfortable');
-    expect(document.documentElement.dataset.density).toBeUndefined();
+    expect(document.documentElement.getAttribute(DENSITY_ATTRIBUTE)).toBeNull();
   });
 
   it('marks <html> and keeps the choice in the density cookie', () => {
@@ -22,16 +24,16 @@ describe('useDensity', () => {
     act(() => {
       result.current.setDensity(COMPACT);
     });
-    expect(document.documentElement.dataset.density).toBe(COMPACT);
+    expect(document.documentElement.getAttribute(DENSITY_ATTRIBUTE)).toBe(COMPACT);
     expect(document.cookie).toContain('density=compact');
     act(() => {
       result.current.setDensity('sparse');
     });
-    expect(document.documentElement.dataset.density).toBe('sparse');
+    expect(document.documentElement.getAttribute(DENSITY_ATTRIBUTE)).toBe('sparse');
     act(() => {
       result.current.setDensity('comfortable');
     });
-    expect(document.documentElement.dataset.density).toBeUndefined();
+    expect(document.documentElement.getAttribute(DENSITY_ATTRIBUTE)).toBeNull();
   });
 
   it('starts from the cookie, or from the server’s read of it', () => {
