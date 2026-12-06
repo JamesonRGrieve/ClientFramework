@@ -3,9 +3,10 @@
 /**
  * dependency-cruiser ratchet: violations over every source root, tallied by rule, against
  * .depcruise-baseline. No rule's count may rise; one that reaches 0 turns strict. A rule the
- * baseline has never seen is recorded rather than failed.
+ * baseline has never seen is recorded rather than failed. A failure lists each violation of the
+ * regressed rules as `module: dependency`.
  */
-import { categoryRatchet, parseJson, runTool } from '../packages/zephyrex/gates/ratchet.mjs';
+import { categoryRatchet, finding, parseJson, runTool } from '../packages/zephyrex/gates/ratchet.mjs';
 import { SOURCE_ROOTS } from './source-roots.mjs';
 
 const report = parseJson(
@@ -15,25 +16,27 @@ const report = parseJson(
   }),
 );
 const byRule = {};
-const tally = (rules) => {
+const record = (rules, source, what) => {
   for (const rule of rules ?? []) {
     if (rule?.name) {
-      byRule[rule.name] = (byRule[rule.name] ?? 0) + 1;
+      (byRule[rule.name] ??= []).push(finding(source, undefined, what));
     }
   }
 };
 for (const module of report.modules ?? []) {
-  tally(module.rules);
+  record(module.rules, module.source, 'the module itself');
   for (const dependency of module.dependencies ?? []) {
-    tally(dependency.rules);
+    record(dependency.rules, module.source, `imports ${dependency.resolved ?? dependency.module}`);
   }
 }
+const rules = Object.keys(byRule).sort();
 categoryRatchet({
   name: 'depcruise',
   baseline: '.depcruise-baseline',
-  counts: Object.fromEntries(Object.keys(byRule).sort().map((rule) => [rule, byRule[rule]])),
+  counts: Object.fromEntries(rules.map((rule) => [rule, byRule[rule].length])),
   countsKey: 'byRule',
   totalKey: 'totalViolations',
   newCategoriesPass: true,
   script: 'deps:ratchet',
+  findings: byRule,
 });

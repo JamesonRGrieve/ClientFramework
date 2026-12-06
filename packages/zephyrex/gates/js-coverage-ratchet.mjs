@@ -13,10 +13,12 @@ import { ratchet, runTool } from './ratchet.mjs';
 // The measuring script sits beside this one, wherever the gates are installed.
 runTool(`node "${fileURLToPath(new URL('./js-coverage.mjs', import.meta.url))}"`);
 const COVERAGE = resolve(process.cwd(), '.js-coverage.json');
+const { count, files = [] } = JSON.parse(readFileSync(COVERAGE, 'utf8'));
 ratchet({
   name: 'js-coverage',
   baseline: '.js-coverage-baseline',
-  current: JSON.parse(readFileSync(COVERAGE, 'utf8')).count,
+  current: count,
+  findings: files.map((file) => `${file}: not TypeScript`),
   what: 'non-TS files',
   advice: `Convert the new file(s) to .ts/.tsx before adding behaviour; the list is in ${COVERAGE}.`,
 });

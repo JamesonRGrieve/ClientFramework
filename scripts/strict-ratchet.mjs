@@ -9,14 +9,17 @@
 import { ratchet, runTool, tscErrorLines } from '../packages/zephyrex/gates/ratchet.mjs';
 
 // tsc diagnostic format: path/to/file.ts(line,col): error TSxxxx: message
-const files = tscErrorLines(runTool('./node_modules/.bin/tsc --noEmit -p tsconfig.strict.json'))
-  .map((line) => /^([^()]+\.(?:ts|tsx|js|jsx))\(\d+,\d+\):/.exec(line)?.[1])
-  .filter((file) => file !== undefined && !file.includes('node_modules'));
+const fileOf = (line) => /^([^()]+\.(?:ts|tsx|js|jsx))\(\d+,\d+\):/.exec(line)?.[1];
+const errors = tscErrorLines(runTool('./node_modules/.bin/tsc --noEmit -p tsconfig.strict.json')).filter((line) => {
+  const file = fileOf(line);
+  return file !== undefined && !file.includes('node_modules');
+});
 ratchet({
   name: 'strict',
   baseline: '.strict-baseline',
-  current: { failingFiles: new Set(files).size, totalErrors: files.length },
+  current: { failingFiles: new Set(errors.map(fileOf)).size, totalErrors: errors.length },
   keys: ['failingFiles'],
   ceiling: (current) => current.failingFiles === 0,
   what: 'strict-mode failing files',
+  findings: { failingFiles: errors },
 });

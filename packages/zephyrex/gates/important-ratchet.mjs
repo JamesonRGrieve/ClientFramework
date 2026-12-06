@@ -86,5 +86,6 @@ ratchet({
   baseline: '.important-baseline',
   current: total,
   what: '!important count',
+  findings: Object.entries(perFile).map(([file, count]) => `${file}: ${count} !important`),
   advice: 'Each !important is a cascade workaround. Prefer specificity, source order, or refactoring the rule.',
 });

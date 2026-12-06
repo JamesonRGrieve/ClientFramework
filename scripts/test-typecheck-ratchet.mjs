@@ -6,10 +6,12 @@
  */
 import { ratchet, runTool, tscErrorLines } from '../packages/zephyrex/gates/ratchet.mjs';
 
+const errors = tscErrorLines(runTool('./node_modules/.bin/tsc --noEmit -p tsconfig.test.json'));
 ratchet({
   name: 'test-typecheck',
   baseline: '.test-typecheck-baseline',
-  current: tscErrorLines(runTool('./node_modules/.bin/tsc --noEmit -p tsconfig.test.json')).length,
+  current: errors.length,
+  findings: errors,
   script: 'test:typecheck:ratchet',
   what: 'test tsc errors',
 });

@@ -6,8 +6,7 @@
  */
 import { ratchet, runTool, tscErrorLines } from './ratchet.mjs';
 
+
 const errors = tscErrorLines(runTool('./node_modules/.bin/tsc --noEmit --pretty false'));
-if (errors.length > 0) {
-  console.error(`---first 20 of ${errors.length} error lines---\n${errors.slice(0, 20).join('\n')}`);
-}
-ratchet({ name: 'typecheck', baseline: '.tsc-error-baseline', current: errors.length, what: 'tsc errors' });
+// tsc's own lines (`path(line,col): error TSxxxx: message`) are the findings.
+ratchet({ name: 'typecheck', baseline: '.tsc-error-baseline', current: errors.length, what: 'tsc errors', findings: errors });

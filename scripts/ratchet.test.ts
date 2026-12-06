@@ -20,9 +20,14 @@ afterEach(() => {
 
 /** Runs a ratchet script with this body in the scratch dir, as `node <script> [--update]`; its exit status. */
 function runScript(body: string, update: boolean): number {
+  return runScriptFor(body, update).status;
+}
+/** Runs a ratchet script with this body; its exit status and everything it printed. */
+function runScriptFor(body: string, update: boolean): { status: number; output: string } {
   const script = join(dir, 'ratchet-under-test.mjs');
-  writeFileSync(script, `import { categoryRatchet, ratchet } from '${CORE}';\n${body}\n`);
-  return spawnSync(process.execPath, [script, ...(update ? ['--update'] : [])], { cwd: dir }).status ?? -1;
+  writeFileSync(script, `import { categoryRatchet, finding, ratchet } from '${CORE}';\n${body}\n`);
+  const child = spawnSync(process.execPath, [script, ...(update ? ['--update'] : [])], { cwd: dir, encoding: 'utf8' });
+  return { status: child.status ?? -1, output: `${child.stdout}${child.stderr}` };
 }
 /** Runs `<fn>(<spec>)` from the core; its exit status. */
 const run = (fn: 'ratchet' | 'categoryRatchet', spec: object, update = false): number =>
@@ -114,6 +119,69 @@ describe('categoryRatchet', () => {
   it('initialises a missing baseline', () => {
     expect(run('categoryRatchet', { ...spec, counts: { a: 1 } })).toBe(0);
     expect(existsSync(join(dir, '.b'))).toBe(true);
+  });
+});
+
+describe('findings: a failure names what to fix', () => {
+  const output = (fn: 'ratchet' | 'categoryRatchet', spec: object): { status: number; output: string } =>
+    runScriptFor(`${fn}(${JSON.stringify(spec)});`, false);
+
+  it('lists the findings under a regression, and not on a pass', () => {
+    seed('1\n');
+    const spec = { name: 't', baseline: '.b', findings: ['a.ts:3: no-any', 'b.ts:9: no-any'] };
+    const failed = output('ratchet', { ...spec, current: 2 });
+    expect(failed.status).toBe(1);
+    expect(failed.output).toContain('a.ts:3: no-any');
+    expect(failed.output).toContain('b.ts:9: no-any');
+    expect(output('ratchet', { ...spec, current: 1 }).output).not.toContain('a.ts:3');
+  });
+
+  it('lists only the keys that regressed', () => {
+    seed('{ "a": 1, "b": 1 }\n');
+    const failed = output('ratchet', {
+      name: 't',
+      baseline: '.b',
+      keys: ['a', 'b'],
+      current: { a: 2, b: 1 },
+      findings: { a: ['a.ts: rose'], b: ['b.ts: held'] },
+    });
+    expect(failed.status).toBe(1);
+    expect(failed.output).toContain('a.ts: rose');
+    expect(failed.output).not.toContain('b.ts: held');
+  });
+
+  it('lists a regressed or strict category, and reports improvements on a pass', () => {
+    seed('{ "strict": ["types"], "totals": { "total": 3 }, "counts": { "exports": 2, "types": 0, "files": 1 } }\n');
+    const spec = { name: 't', baseline: '.b', countsKey: 'counts', totalKey: 'total' };
+    const failed = output('categoryRatchet', {
+      ...spec,
+      counts: { exports: 3, types: 1, files: 1 },
+      findings: { exports: ['x.ts:1: unusedExport'], types: ['y.ts:2: UnusedType'], files: ['z.ts: unused file'] },
+    });
+    expect(failed.status).toBe(1);
+    expect(failed.output).toContain('y.ts:2: UnusedType');
+    expect(failed.output).not.toContain('z.ts');
+    const passed = output('categoryRatchet', { ...spec, counts: { exports: 1, types: 0, files: 1 } });
+    expect(passed.status).toBe(0);
+    expect(passed.output).toContain('exports 2 -> 1');
+  });
+
+  it('cuts a long list short and says how many more', () => {
+    seed('0\n');
+    const findings = Array.from({ length: 105 }, (_, i) => `f${i}.ts: x`);
+    const failed = output('ratchet', { name: 't', baseline: '.b', current: 105, findings });
+    expect(failed.output).toContain('f99.ts: x');
+    expect(failed.output).not.toContain('f100.ts: x');
+    expect(failed.output).toContain('... and 5 more');
+  });
+
+  it('formats one finding with its path relative to where the ratchet runs', () => {
+    const printed = runScriptFor(
+      `console.log(finding(${JSON.stringify(join(dir, 'src', 'a.ts'))}, 4, 'no-any')); console.log(finding('b.ts', undefined, 'x'));`,
+      false,
+    ).output;
+    expect(printed).toContain(`${join('src', 'a.ts')}:4: no-any`);
+    expect(printed).toContain('b.ts: x');
   });
 });
 

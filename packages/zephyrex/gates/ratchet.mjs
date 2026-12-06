@@ -11,7 +11,7 @@
 import { execSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { resolve } from 'node:path';
+import { isAbsolute, relative, resolve } from 'node:path';
 
 const UPDATE = process.argv.slice(2).includes('--update');
 
@@ -124,6 +124,38 @@ const serialise = (value) => (typeof value === 'number' ? `${value}\n` : `${JSON
 const show = (value) => (typeof value === 'number' ? String(value) : JSON.stringify(value));
 
 /**
+ * One finding as a failure lists it: `path:line: what`, the path relative to where the ratchet
+ * runs (tools report absolute paths), the line left out when the tool gives none.
+ */
+export const finding = (file, line, what) => {
+  const path = typeof file === 'string' && isAbsolute(file) ? relative(process.cwd(), file) : String(file ?? '?');
+  return `${path}${line === undefined || line === null ? '' : `:${line}`}: ${what}`;
+};
+
+/** How many findings a failure lists before it says how many more there are. */
+const FINDINGS_SHOWN = 100;
+
+/**
+ * The lines naming what to fix, for a failure: each finding (`file: name`) of the regressed
+ * metrics or categories. A baseline holds counts, not findings, so every current finding of a
+ * regressed one is listed; the new ones are among them.
+ *
+ * @param {string[] | Record<string, string[]> | undefined} findings  one list, or a list per key
+ * @param {Array<string | undefined>} regressed  the keys (or categories) that got worse
+ */
+function findingLines(findings, regressed) {
+  if (findings === undefined) return [];
+  const lists = Array.isArray(findings)
+    ? [['', findings]]
+    : regressed.filter((key) => key !== undefined && findings[key]?.length > 0).map((key) => [key, findings[key]]);
+  return lists.flatMap(([key, list]) => [
+    `${key === '' ? 'Findings' : key} (${list.length}):`,
+    ...list.slice(0, FINDINGS_SHOWN).map((line) => `  ${line}`),
+    ...(list.length > FINDINGS_SHOWN ? [`  ... and ${list.length - FINDINGS_SHOWN} more`] : []),
+  ]);
+}
+
+/**
  * The ratchet for one count, or several counted independently.
  *
  * @param {object} spec
@@ -139,8 +171,21 @@ const show = (value) => (typeof value === 'number' ? String(value) : JSON.string
  * @param {string} [spec.script]       the package script, for the hint (default `<name>:ratchet`)
  * @param {string} [spec.advice]       printed under a regression
  * @param {string} [spec.what]         what is counted, for messages (default "count")
+ * @param {string[] | Record<string, string[]>} [spec.findings]  what was counted, as `file: name`
+ *                                     lines (one list, or one per key): a failure lists them
  */
-export function ratchet({ name, baseline, current, keys, higherIsBetter = false, ceiling, script, advice, what = 'count' }) {
+export function ratchet({
+  name,
+  baseline,
+  current,
+  keys,
+  higherIsBetter = false,
+  ceiling,
+  script,
+  advice,
+  what = 'count',
+  findings,
+}) {
   const path = resolve(process.cwd(), baseline);
   const hint = `pnpm ${script ?? `${name}:ratchet`}:update`;
   const prior = existsSync(path) ? readBaseline(name, path) : undefined;
@@ -152,7 +197,10 @@ export function ratchet({ name, baseline, current, keys, higherIsBetter = false,
   if (ceiling !== undefined) {
     const atCeiling = ceiling(current);
     if (prior?.strict === true && !atCeiling) {
-      fail(name, [`STRICT-MODE VIOLATION: ${what} stepped back from its ceiling: ${show(current)}`]);
+      fail(name, [
+        `STRICT-MODE VIOLATION: ${what} stepped back from its ceiling: ${show(current)}`,
+        ...findingLines(findings, gated),
+      ]);
     }
     written = { ...current, strict: prior?.strict === true || atCeiling };
   }
@@ -164,6 +212,7 @@ export function ratchet({ name, baseline, current, keys, higherIsBetter = false,
   }
 
   const worse = [];
+  const worseKeys = [];
   const better = [];
   for (const key of gated) {
     const was = valueOf(prior, key);
@@ -171,12 +220,17 @@ export function ratchet({ name, baseline, current, keys, higherIsBetter = false,
     const label = key === undefined ? what : key;
     if (higherIsBetter ? now < was : now > was) {
       worse.push(`${label} ${was} -> ${now} (${now > was ? '+' : ''}${now - was})`);
+      worseKeys.push(key);
     } else if (now !== was) {
       better.push(`${label} ${was} -> ${now}`);
     }
   }
   if (worse.length > 0) {
-    fail(name, [`FAIL: ${worse.join('; ')}.`, advice ?? `Fix the regression, or if it is intended: ${hint}`]);
+    fail(name, [
+      `FAIL: ${worse.join('; ')}.`,
+      ...findingLines(findings, worseKeys),
+      advice ?? `Fix the regression, or if it is intended: ${hint}`,
+    ]);
   }
   if (ceiling !== undefined && written.strict === true && prior.strict !== true) {
     writeFileSync(path, serialise(written), 'utf8');
@@ -205,8 +259,19 @@ export function ratchet({ name, baseline, current, keys, higherIsBetter = false,
  * @param {boolean} [spec.newCategoriesPass]  a category the baseline never had is accepted (and
  *                                  recorded) instead of compared against 0
  * @param {string} [spec.script]
+ * @param {Record<string, string[]>} [spec.findings]  each category's occurrences as `file: name`
+ *                                  lines: a failure lists those of every regressed category
  */
-export function categoryRatchet({ name, baseline, counts, countsKey, totalKey, newCategoriesPass = false, script }) {
+export function categoryRatchet({
+  name,
+  baseline,
+  counts,
+  countsKey,
+  totalKey,
+  newCategoriesPass = false,
+  script,
+  findings,
+}) {
   const path = resolve(process.cwd(), baseline);
   const hint = `pnpm ${script ?? `${name}:ratchet`}:update`;
   const prior = existsSync(path) ? readBaseline(name, path) : undefined;
@@ -225,6 +290,7 @@ export function categoryRatchet({ name, baseline, counts, countsKey, totalKey, n
     fail(name, [
       'STRICT-MODE VIOLATION:',
       ...broken.map((category) => `  ${category}: ${counts[category]} (strict, must be 0)`),
+      ...findingLines(findings, broken),
       'Fix the new occurrences. --update will NOT silence this.',
     ]);
   }
@@ -241,12 +307,22 @@ export function categoryRatchet({ name, baseline, counts, countsKey, totalKey, n
   }
 
   const brandNew = Object.keys(counts).filter((category) => !(category in priorCounts));
-  const worse = Object.keys(counts)
+  const regressed = Object.keys(counts)
     .filter((category) => !strict.has(category) && !(newCategoriesPass && brandNew.includes(category)))
-    .filter((category) => counts[category] > (priorCounts[category] ?? 0))
-    .map((category) => `  ${category}: ${priorCounts[category] ?? 0} -> ${counts[category]}`);
-  if (worse.length > 0) {
-    fail(name, ['FAIL:', ...worse, `Fix the new occurrences, or if they are intended: ${hint}`]);
+    .filter((category) => counts[category] > (priorCounts[category] ?? 0));
+  if (regressed.length > 0) {
+    fail(name, [
+      'FAIL:',
+      ...regressed.map((category) => `  ${category}: ${priorCounts[category] ?? 0} -> ${counts[category]}`),
+      ...findingLines(findings, regressed),
+      `Fix the new occurrences, or if they are intended: ${hint}`,
+    ]);
+  }
+  const improved = Object.keys({ ...priorCounts, ...counts })
+    .filter((category) => (counts[category] ?? 0) < (priorCounts[category] ?? 0))
+    .map((category) => `${category} ${priorCounts[category]} -> ${counts[category] ?? 0}`);
+  if (improved.length > 0) {
+    console.log(`[${name}-ratchet] improved: ${improved.join('; ')}. Lower the baseline in the same commit: ${hint}`);
   }
   if (newlyStrict.length > 0 || (newCategoriesPass && brandNew.length > 0)) {
     writeFileSync(path, serialise(written), 'utf8');

@@ -22,5 +22,9 @@ ratchet({
     sourcesMissingTests: coverage.sourcesMissingTestsCount,
   },
   keys: ['componentsMissingStories', 'sourcesMissingTests'],
+  findings: {
+    componentsMissingStories: coverage.componentsMissingStories.map((file) => `${file}: no story`),
+    sourcesMissingTests: coverage.sourcesMissingTests.map((file) => `${file}: no test`),
+  },
   advice: 'Add the missing stories and tests, or if it is intended: pnpm symmetry:ratchet:update',
 });
