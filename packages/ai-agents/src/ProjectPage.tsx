@@ -10,7 +10,7 @@ import { Label } from '@jgrieve/forms/components/ui/label';
 import Link from 'next/link.js';
 import { useRouter } from 'next/navigation.js';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
-import { type ConflictField, ConflictPanel, useClient, useDraft, useEditBase, writeProblem } from 'zephyrex';
+import { type ConflictField, GuardedConflict, useClient, useDraft, useEditBase, writeProblem } from 'zephyrex';
 import { Card, CardContent, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { conversationName } from './AgentConversations';
 import {
@@ -159,27 +159,20 @@ function ProjectDetails({ project }: { project: Project }): ReactElement {
           </Button>
         </div>
       </form>
-      {update.conflict !== null && (
-        <ConflictPanel
-          conflict={update.conflict}
-          fields={CONFLICT_FIELDS}
-          onResolve={(merged) => {
-            void settleSave(update.resolve(merged));
-          }}
-          onDiscard={update.discard}
-        />
-      )}
-      {remove.conflict !== null && (
-        <ConflictPanel
-          conflict={remove.conflict}
-          fields={[]}
-          applyLabel='Delete anyway'
-          onResolve={(merged) => {
-            void settleRemove(remove.resolve(merged));
-          }}
-          onDiscard={remove.discard}
-        />
-      )}
+      <GuardedConflict
+        action={update}
+        fields={CONFLICT_FIELDS}
+        onResolve={(writing) => {
+          void settleSave(writing);
+        }}
+      />
+      <GuardedConflict
+        action={remove}
+        applyLabel='Delete anyway'
+        onResolve={(writing) => {
+          void settleRemove(writing);
+        }}
+      />
       <ProblemText tone={notice?.alert === false ? 'status' : 'alert'}>{notice?.text}</ProblemText>
     </div>
   );
@@ -239,15 +232,11 @@ function ProjectConversations({ projectId }: { projectId: string }): ReactElemen
           ))}
         </ul>
       )}
-      {unfile.conflict !== null && (
-        <ConflictPanel
-          conflict={unfile.conflict}
-          fields={[]}
-          applyLabel='Unfile anyway'
-          onResolve={(merged) => settle(unfile.resolve(merged), 'It could not be unfiled.')}
-          onDiscard={unfile.discard}
-        />
-      )}
+      <GuardedConflict
+        action={unfile}
+        applyLabel='Unfile anyway'
+        onResolve={(writing) => settle(writing, 'It could not be unfiled.')}
+      />
       <form aria-label='File it here' className='flex flex-wrap items-end gap-2' noValidate onSubmit={submit}>
         <div className='grid flex-1 gap-1'>
           <Label htmlFor={id}>File a conversation</Label>

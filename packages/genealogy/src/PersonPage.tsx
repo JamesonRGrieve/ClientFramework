@@ -9,7 +9,15 @@ import { Button } from '@jgrieve/forms/components/ui/button';
 import Link from 'next/link.js';
 import { useRouter } from 'next/navigation.js';
 import { type ReactElement, useCallback, useState } from 'react';
-import { type ConflictField, ConflictPanel, useClient, useEditBase, useGuardedSave, useUser, writeProblem } from 'zephyrex';
+import {
+  type ConflictField,
+  GuardedConflict,
+  useClient,
+  useEditBase,
+  useGuardedSave,
+  useUser,
+  writeProblem,
+} from 'zephyrex';
 import { Card, CardContent, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { genealogyApi, type Person, PersonSchema, usePersons } from './genealogyApi';
 import { KinshipLookup } from './KinshipLookup';
@@ -65,16 +73,13 @@ function PersonDetails({
         autosave
         onSave={async (fields) => writeProblem(rebaseOnSave(update.save(base, fields)), SAVE_FAILURE)}
       />
-      {update.conflict !== null && (
-        <ConflictPanel
-          conflict={update.conflict}
-          fields={PERSON_CONFLICT_FIELDS}
-          onResolve={(merged) => {
-            void writeProblem(rebaseOnSave(update.resolve(merged)), SAVE_FAILURE).then(onProblem);
-          }}
-          onDiscard={update.discard}
-        />
-      )}
+      <GuardedConflict
+        action={update}
+        fields={PERSON_CONFLICT_FIELDS}
+        onResolve={(writing) => {
+          void writeProblem(rebaseOnSave(writing), SAVE_FAILURE).then(onProblem);
+        }}
+      />
     </>
   );
 }
@@ -177,17 +182,13 @@ export function PersonPage({ params }: { params: Record<string, string> }): Reac
           <CardContent className='grid gap-4'>
             <PersonDetails key={person.id} person={person} onProblem={setProblem} />
             <div className='grid gap-2'>
-              {remove.conflict !== null && (
-                <ConflictPanel
-                  conflict={remove.conflict}
-                  fields={[]}
-                  applyLabel='Remove anyway'
-                  onResolve={(merged) => {
-                    removeFailure(remove.resolve(merged));
-                  }}
-                  onDiscard={remove.discard}
-                />
-              )}
+              <GuardedConflict
+                action={remove}
+                applyLabel='Remove anyway'
+                onResolve={(writing) => {
+                  removeFailure(writing);
+                }}
+              />
               <ProblemText>{problem}</ProblemText>
             </div>
           </CardContent>

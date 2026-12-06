@@ -5,7 +5,7 @@ import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { type ReactElement, useState } from 'react';
-import { ConflictPanel, type TeamSectionProps, writeProblem } from 'zephyrex';
+import { GuardedConflict, type TeamSectionProps, writeProblem } from 'zephyrex';
 import { type Role, roleLabel } from 'zephyrex/pages/team';
 import { Badge } from 'zephyrex/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
@@ -125,17 +125,13 @@ function AdminInvitations({ teamId, teamName, roles, assignable }: Omit<TeamSect
           {invitations.error !== undefined && (
             <LoadProblem what='the invitations' error={invitations.error} onRetry={invitations.mutate} />
           )}
-          {revoke.conflict !== null && (
-            <ConflictPanel
-              conflict={revoke.conflict}
-              fields={[]}
-              applyLabel='Revoke anyway'
-              onResolve={(merged) => {
-                void settle(revoke.resolve(merged)).then(setProblem);
-              }}
-              onDiscard={revoke.discard}
-            />
-          )}
+          <GuardedConflict
+            action={revoke}
+            applyLabel='Revoke anyway'
+            onResolve={(writing) => {
+              void settle(writing).then(setProblem);
+            }}
+          />
           <ProblemText>{problem}</ProblemText>
           {invitations.error === undefined && open.length === 0 && (
             <ListStatus loading={invitations.isLoading}>No pending invitations.</ListStatus>

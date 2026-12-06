@@ -13,7 +13,7 @@ import { Label } from '@jgrieve/forms/components/ui/label';
 import Link from 'next/link.js';
 import { type ReactElement, type SyntheticEvent, useCallback, useId, useState } from 'react';
 import { useSWRConfig } from 'swr';
-import { ConflictPanel, useClient, useGuardedSave, useUser, writeProblem } from 'zephyrex';
+import { GuardedConflict, useClient, useGuardedSave, useUser, writeProblem } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from 'zephyrex/ui/dialog';
 import {
@@ -338,23 +338,19 @@ function RelativeRow({
           Remove
         </Button>
       </div>
-      {remove.conflict !== null && (
-        <ConflictPanel
-          conflict={remove.conflict}
-          fields={[]}
-          applyLabel='Remove anyway'
-          onResolve={(merged) => {
-            run(
-              (async (): Promise<void> => {
-                if (await remove.resolve(merged)) {
-                  await removeRows(rest);
-                }
-              })(),
-            );
-          }}
-          onDiscard={remove.discard}
-        />
-      )}
+      <GuardedConflict
+        action={remove}
+        applyLabel='Remove anyway'
+        onResolve={(writing) => {
+          run(
+            (async (): Promise<void> => {
+              if (await writing) {
+                await removeRows(rest);
+              }
+            })(),
+          );
+        }}
+      />
       <ProblemText>{problem}</ProblemText>
     </li>
   );

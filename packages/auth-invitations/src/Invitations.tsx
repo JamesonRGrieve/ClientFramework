@@ -5,7 +5,7 @@ import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { type ReactElement, useState } from 'react';
-import { ConflictPanel, writeProblem } from 'zephyrex';
+import { GuardedConflict, writeProblem } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import type { InvitationAnswer, PendingInvitation } from './invitationsModel';
 import { useUserInvitations } from './useUserInvitations';
@@ -90,17 +90,13 @@ export function PendingInvitations(): ReactElement {
         {invitations.error !== undefined && (
           <LoadProblem what='your invitations' error={invitations.error} onRetry={invitations.mutate} />
         )}
-        {answer.conflict !== null && (
-          <ConflictPanel
-            conflict={answer.conflict}
-            fields={[]}
-            applyLabel={conflictAnswer === 'decline' ? 'Decline anyway' : 'Accept anyway'}
-            onResolve={(merged) => {
-              void writeProblem(answer.resolve(merged), ANSWER_FAILURE).then(setProblem);
-            }}
-            onDiscard={answer.discard}
-          />
-        )}
+        <GuardedConflict
+          action={answer}
+          applyLabel={conflictAnswer === 'decline' ? 'Decline anyway' : 'Accept anyway'}
+          onResolve={(writing) => {
+            void writeProblem(writing, ANSWER_FAILURE).then(setProblem);
+          }}
+        />
         <ProblemText>{problem}</ProblemText>
         {invitations.error === undefined && items.length === 0 && (
           <ListStatus loading={invitations.isLoading}>You have no pending invitations.</ListStatus>

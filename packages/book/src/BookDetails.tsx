@@ -7,7 +7,7 @@ import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { useRouter } from 'next/navigation.js';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
-import { type ConflictField, ConflictPanel, useClient, useDraft, useEditBase } from 'zephyrex';
+import { type ConflictField, GuardedConflict, useClient, useDraft, useEditBase } from 'zephyrex';
 import { Textarea } from 'zephyrex/ui/textarea';
 import {
   BOOK_STATUSES,
@@ -201,16 +201,13 @@ export function BookDetails({ book }: { book: Book }): ReactElement {
           <Button type='submit'>Save</Button>
         </div>
       </form>
-      {update.conflict !== null && (
-        <ConflictPanel
-          conflict={update.conflict}
-          fields={CONFLICT_FIELDS}
-          onResolve={(merged) => {
-            void settleSave(update.resolve(merged));
-          }}
-          onDiscard={update.discard}
-        />
-      )}
+      <GuardedConflict
+        action={update}
+        fields={CONFLICT_FIELDS}
+        onResolve={(writing) => {
+          void settleSave(writing);
+        }}
+      />
       <ProblemText tone={notice?.alert === false ? 'status' : 'alert'}>{notice?.text}</ProblemText>
       <div className='flex flex-wrap items-center gap-3 border-t pt-4 text-sm'>
         <span className='text-muted-foreground'>Download:</span>
@@ -241,17 +238,13 @@ export function BookDetails({ book }: { book: Book }): ReactElement {
           </Button>
         )}
       </div>
-      {remove.conflict !== null && (
-        <ConflictPanel
-          conflict={remove.conflict}
-          fields={[]}
-          applyLabel='Delete anyway'
-          onResolve={(merged) => {
-            void settleRemove(remove.resolve(merged));
-          }}
-          onDiscard={remove.discard}
-        />
-      )}
+      <GuardedConflict
+        action={remove}
+        applyLabel='Delete anyway'
+        onResolve={(writing) => {
+          void settleRemove(writing);
+        }}
+      />
     </div>
   );
 }

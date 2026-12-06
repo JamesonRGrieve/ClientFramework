@@ -7,7 +7,7 @@ import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, useId, useState } from 'react';
-import { ConflictPanel, useClient, writeProblem } from 'zephyrex';
+import { GuardedConflict, useClient, writeProblem } from 'zephyrex';
 import {
   type Ability,
   type AgentAbility,
@@ -73,16 +73,13 @@ function AbilityRow({
           )}
         </Label>
       </div>
-      {update.conflict !== null && (
-        <ConflictPanel
-          conflict={update.conflict}
-          fields={[{ key: 'enabled', label: 'May use', format: ({ enabled }) => (enabled === true ? 'Yes' : 'No') }]}
-          onResolve={(merged) => {
-            void writeProblem(update.resolve(merged), 'The ability could not be changed.').then(setProblem);
-          }}
-          onDiscard={update.discard}
-        />
-      )}
+      <GuardedConflict
+        action={update}
+        fields={[{ key: 'enabled', label: 'May use', format: ({ enabled }) => (enabled === true ? 'Yes' : 'No') }]}
+        onResolve={(writing) => {
+          void writeProblem(writing, 'The ability could not be changed.').then(setProblem);
+        }}
+      />
       <ProblemText>{problem}</ProblemText>
     </li>
   );

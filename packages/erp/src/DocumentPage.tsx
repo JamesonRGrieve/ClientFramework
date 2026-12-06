@@ -7,7 +7,7 @@ import { Button } from '@jgrieve/forms/components/ui/button';
 import Link from 'next/link.js';
 import { useRouter } from 'next/navigation.js';
 import { type ReactElement, type SyntheticEvent, useMemo, useState } from 'react';
-import { type ConflictField, ConflictPanel, type GuardedSave, shownTime, useDraft, useEditBase } from 'zephyrex';
+import { type ConflictField, GuardedConflict, shownTime, useDraft, useEditBase } from 'zephyrex';
 import { Card, CardContent, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { DocumentFields } from './DocumentFields';
 import { DocTypeGate } from './DocTypeGate';
@@ -19,27 +19,6 @@ import { isDraft, isSubmitted, statusLabel } from './status';
 const SAVE_FAILURE = 'The document could not be saved.';
 
 type Notice = { text: string; alert: boolean } | null;
-
-/** One action on the document (delete, submit, cancel) with its conflict panel. */
-function ActionConflict({
-  action,
-  applyLabel,
-  onSettled,
-}: {
-  action: GuardedSave<ErpDocument>;
-  applyLabel: string;
-  onSettled: (resolving: Promise<boolean>) => void;
-}): ReactElement | null {
-  return action.conflict === null ? null : (
-    <ConflictPanel
-      conflict={action.conflict}
-      fields={[]}
-      applyLabel={applyLabel}
-      onResolve={(merged) => onSettled(action.resolve(merged))}
-      onDiscard={action.discard}
-    />
-  );
-}
 
 /** A document's fields, saved over it as loaded; deleting it; submitting a draft or cancelling it once submitted. */
 function DocumentEditor({ docType, document }: { docType: DocType; document: ErpDocument }): ReactElement {
@@ -121,27 +100,24 @@ function DocumentEditor({ docType, document }: { docType: DocType; document: Erp
           )}
         </div>
       </form>
-      {save.conflict !== null && (
-        <ConflictPanel
-          conflict={save.conflict}
-          fields={conflictFields}
-          onResolve={(merged) => {
-            void settle(save.resolve(merged), 'Saved.');
-          }}
-          onDiscard={save.discard}
-        />
-      )}
-      <ActionConflict
+      <GuardedConflict
+        action={save}
+        fields={conflictFields}
+        onResolve={(writing) => {
+          void settle(writing, 'Saved.');
+        }}
+      />
+      <GuardedConflict
         action={submit}
         applyLabel='Submit anyway'
-        onSettled={(resolving) => void settle(resolving, 'Submitted.')}
+        onResolve={(writing) => void settle(writing, 'Submitted.')}
       />
-      <ActionConflict
+      <GuardedConflict
         action={cancel}
         applyLabel='Cancel it anyway'
-        onSettled={(resolving) => void settle(resolving, 'Cancelled.')}
+        onResolve={(writing) => void settle(writing, 'Cancelled.')}
       />
-      <ActionConflict action={remove} applyLabel='Delete anyway' onSettled={(resolving) => void settleRemove(resolving)} />
+      <GuardedConflict action={remove} applyLabel='Delete anyway' onResolve={(writing) => void settleRemove(writing)} />
       <ProblemText tone={notice?.alert === false ? 'status' : 'alert'}>{notice?.text}</ProblemText>
     </div>
   );

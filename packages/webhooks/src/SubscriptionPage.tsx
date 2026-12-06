@@ -7,7 +7,7 @@ import { Button } from '@jgrieve/forms/components/ui/button';
 import Link from 'next/link.js';
 import { useRouter } from 'next/navigation.js';
 import { type ReactElement, type SyntheticEvent, useState } from 'react';
-import { type ConflictField, ConflictPanel, useDraft, useEditBase } from 'zephyrex';
+import { type ConflictField, GuardedConflict, useDraft, useEditBase } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { Deliveries } from './Deliveries';
 import { WEBHOOKS_PATH } from './routes';
@@ -98,27 +98,20 @@ function SubscriptionEditor({ subscription }: { subscription: Subscription }): R
           </Button>
         </div>
       </form>
-      {update.conflict !== null && (
-        <ConflictPanel
-          conflict={update.conflict}
-          fields={CONFLICT_FIELDS}
-          onResolve={(merged) => {
-            void settleSave(update.resolve(merged));
-          }}
-          onDiscard={update.discard}
-        />
-      )}
-      {remove.conflict !== null && (
-        <ConflictPanel
-          conflict={remove.conflict}
-          fields={[]}
-          applyLabel='Remove anyway'
-          onResolve={(merged) => {
-            void settleRemove(remove.resolve(merged));
-          }}
-          onDiscard={remove.discard}
-        />
-      )}
+      <GuardedConflict
+        action={update}
+        fields={CONFLICT_FIELDS}
+        onResolve={(writing) => {
+          void settleSave(writing);
+        }}
+      />
+      <GuardedConflict
+        action={remove}
+        applyLabel='Remove anyway'
+        onResolve={(writing) => {
+          void settleRemove(writing);
+        }}
+      />
       <ProblemText tone={notice?.alert === false ? 'status' : 'alert'}>{notice?.text}</ProblemText>
     </div>
   );

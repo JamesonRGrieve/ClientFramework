@@ -6,7 +6,7 @@ import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { useRouter } from 'next/navigation.js';
 import { type ReactElement, type SyntheticEvent, useState } from 'react';
-import { ConflictPanel, useClient, writeProblem } from 'zephyrex';
+import { GuardedConflict, useClient, writeProblem } from 'zephyrex';
 import { useTeammates } from 'zephyrex/pages/team';
 import {
   addParticipant,
@@ -132,17 +132,13 @@ export function Participants({
           })}
         </ul>
       )}
-      {remove.conflict !== null && (
-        <ConflictPanel
-          conflict={remove.conflict}
-          fields={[]}
-          applyLabel='Remove anyway'
-          onResolve={(merged) => {
-            void settleRemove(remove.resolve(merged), leaving);
-          }}
-          onDiscard={remove.discard}
-        />
-      )}
+      <GuardedConflict
+        action={remove}
+        applyLabel='Remove anyway'
+        onResolve={(writing) => {
+          void settleRemove(writing, leaving);
+        }}
+      />
       <ProblemText>{problem}</ProblemText>
       {conversation.is_group_chat && (
         <AddParticipantForm conversationId={conversation.id} seated={new Set(seats.map(({ user_id: id }) => id))} />

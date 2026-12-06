@@ -8,7 +8,7 @@ import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
-import { ConflictPanel, shownTime, useClient, writeProblem } from 'zephyrex';
+import { GuardedConflict, shownTime, useClient, writeProblem } from 'zephyrex';
 import { Textarea } from 'zephyrex/ui/textarea';
 import { MAX_MEMORY_CHARACTERS, type Memory, recall, remember, useMemories, useMemoryActions } from './memoriesApi';
 
@@ -54,17 +54,13 @@ function MemoryItem({ memory }: { memory: Memory }): ReactElement {
           Delete
         </Button>
       </div>
-      {remove.conflict !== null && (
-        <ConflictPanel
-          conflict={remove.conflict}
-          fields={[]}
-          applyLabel='Delete anyway'
-          onResolve={(merged) => {
-            void settle(remove.resolve(merged));
-          }}
-          onDiscard={remove.discard}
-        />
-      )}
+      <GuardedConflict
+        action={remove}
+        applyLabel='Delete anyway'
+        onResolve={(writing) => {
+          void settle(writing);
+        }}
+      />
       <ProblemText>{problem}</ProblemText>
     </li>
   );

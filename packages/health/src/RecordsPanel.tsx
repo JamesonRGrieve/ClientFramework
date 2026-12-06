@@ -4,7 +4,7 @@
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { type ReactElement, type ReactNode, useState } from 'react';
-import { ConflictPanel, serverInstant, useClient, useDraft, useEditBase, writeProblem } from 'zephyrex';
+import { GuardedConflict, serverInstant, useClient, useDraft, useEditBase, writeProblem } from 'zephyrex';
 import { SkeletonRows } from 'zephyrex/ui/skeleton';
 import { createRecord, useRecordActions, useRecords } from './healthApi';
 import { RecordForm, draftProblem, type Suggestions } from './RecordForm';
@@ -108,27 +108,20 @@ function RecordEditor<T extends HealthRow>({
           Delete
         </Button>
       </RecordForm>
-      {update.conflict !== null && (
-        <ConflictPanel
-          conflict={update.conflict}
-          fields={conflictFields(type)}
-          onResolve={(merged) => {
-            void settleSave(update.resolve(merged));
-          }}
-          onDiscard={update.discard}
-        />
-      )}
-      {remove.conflict !== null && (
-        <ConflictPanel
-          conflict={remove.conflict}
-          fields={[]}
-          applyLabel='Delete anyway'
-          onResolve={(merged) => {
-            void settleRemove(remove.resolve(merged));
-          }}
-          onDiscard={remove.discard}
-        />
-      )}
+      <GuardedConflict
+        action={update}
+        fields={conflictFields(type)}
+        onResolve={(writing) => {
+          void settleSave(writing);
+        }}
+      />
+      <GuardedConflict
+        action={remove}
+        applyLabel='Delete anyway'
+        onResolve={(writing) => {
+          void settleRemove(writing);
+        }}
+      />
       <NoticeLine notice={notice} />
     </section>
   );

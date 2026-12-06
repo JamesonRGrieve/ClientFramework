@@ -9,7 +9,7 @@ import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { ceremonyProblem, passkeysSupported } from '@zephyrex/auth';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
-import { ConflictPanel, useClient, useDraft, useEditBase, writeProblem } from 'zephyrex';
+import { GuardedConflict, useClient, useDraft, useEditBase, writeProblem } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { credentialKind, credentialName, credentialStatus } from './credentialDisplay';
 import {
@@ -104,27 +104,20 @@ function CredentialRow({ credential }: { credential: PasskeyCredential }): React
           </Button>
         </form>
       )}
-      {rename.conflict !== null && (
-        <ConflictPanel
-          conflict={rename.conflict}
-          fields={[{ key: 'device_name', label: 'Name' }]}
-          onResolve={(merged) => {
-            void settleRename(rename.resolve(merged));
-          }}
-          onDiscard={rename.discard}
-        />
-      )}
-      {remove.conflict !== null && (
-        <ConflictPanel
-          conflict={remove.conflict}
-          fields={[]}
-          applyLabel='Remove anyway'
-          onResolve={(merged) => {
-            void writeProblem(remove.resolve(merged), REMOVE_FAILURE).then(setProblem);
-          }}
-          onDiscard={remove.discard}
-        />
-      )}
+      <GuardedConflict
+        action={rename}
+        fields={[{ key: 'device_name', label: 'Name' }]}
+        onResolve={(writing) => {
+          void settleRename(writing);
+        }}
+      />
+      <GuardedConflict
+        action={remove}
+        applyLabel='Remove anyway'
+        onResolve={(writing) => {
+          void writeProblem(writing, REMOVE_FAILURE).then(setProblem);
+        }}
+      />
       <ProblemText>{problem}</ProblemText>
     </li>
   );

@@ -7,7 +7,7 @@ import { ListStatus } from 'zephyrex/ui/list-status';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
-import { type ConflictField, ConflictPanel, shownTime, useClient, useDraft, useEditBase, writeProblem } from 'zephyrex';
+import { type ConflictField, GuardedConflict, shownTime, useClient, useDraft, useEditBase, writeProblem } from 'zephyrex';
 import { Textarea } from 'zephyrex/ui/textarea';
 import { type Message, sendMessage, useMessageActions, useMessages } from './conversationsApi';
 import { authorOf } from './display';
@@ -84,16 +84,13 @@ function MessageEditor({ message, onClose }: { message: Message; onClose: () => 
           </Button>
         </div>
       </form>
-      {update.conflict !== null && (
-        <ConflictPanel
-          conflict={update.conflict}
-          fields={CONFLICT_FIELDS}
-          onResolve={(merged) => {
-            void settle(update.resolve(merged));
-          }}
-          onDiscard={update.discard}
-        />
-      )}
+      <GuardedConflict
+        action={update}
+        fields={CONFLICT_FIELDS}
+        onResolve={(writing) => {
+          void settle(writing);
+        }}
+      />
       <ProblemText>{problem}</ProblemText>
     </div>
   );
@@ -170,17 +167,13 @@ function MessageItem({
         </div>
       )}
       {!editing && fromAgent && <MessageFeedback messageId={message.id} />}
-      {remove.conflict !== null && (
-        <ConflictPanel
-          conflict={remove.conflict}
-          fields={[]}
-          applyLabel='Delete anyway'
-          onResolve={(merged) => {
-            void settleRemove(remove.resolve(merged));
-          }}
-          onDiscard={remove.discard}
-        />
-      )}
+      <GuardedConflict
+        action={remove}
+        applyLabel='Delete anyway'
+        onResolve={(writing) => {
+          void settleRemove(writing);
+        }}
+      />
       <ProblemText>{problem}</ProblemText>
     </li>
   );
