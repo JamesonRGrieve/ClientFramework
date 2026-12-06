@@ -31,8 +31,8 @@ export const Empty: Story = {};
 export const Found: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.selectOptions(canvas.getByLabelText(PICK), ALEX);
-    await userEvent.selectOptions(canvas.getByLabelText(PICK), SAM);
+    await userEvent.click(within(canvas.getByRole('group', { name: PICK })).getByRole('button', { name: ALEX }));
+    await userEvent.click(within(canvas.getByRole('group', { name: PICK })).getByRole('button', { name: SAM }));
     await userEvent.click(canvas.getByRole('button', { name: 'Find the middle' }));
     await expect(await canvas.findByRole('list', { name: 'Places to meet' })).toHaveTextContent('The Halfway House');
   },
@@ -43,8 +43,8 @@ export const NoRoute: Story = {
   parameters: { msw: { handlers: mapsHandlers({ ...mapsFixture(), routed: false }) } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.selectOptions(canvas.getByLabelText(PICK), ALEX);
-    await userEvent.selectOptions(canvas.getByLabelText(PICK), SAM);
+    await userEvent.click(within(canvas.getByRole('group', { name: PICK })).getByRole('button', { name: ALEX }));
+    await userEvent.click(within(canvas.getByRole('group', { name: PICK })).getByRole('button', { name: SAM }));
     await userEvent.click(canvas.getByRole('button', { name: 'Find the middle' }));
     await expect(await canvas.findByRole('list', { name: 'Getting there' })).toHaveTextContent('No route found');
   },
