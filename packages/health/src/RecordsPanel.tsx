@@ -7,7 +7,7 @@ import { type ReactElement, type ReactNode, useState } from 'react';
 import { ConflictPanel, serverInstant, useClient, useDraft, useEditBase, writeProblem } from 'zephyrex';
 import { SkeletonRows } from 'zephyrex/ui/skeleton';
 import { createRecord, useRecordActions, useRecords } from './healthApi';
-import { RecordForm, draftProblem } from './RecordForm';
+import { RecordForm, draftProblem, type Suggestions } from './RecordForm';
 import { changesFrom, conflictFields, type HealthRow, type RecordType } from './records';
 
 type Notice = { text: string; alert: boolean } | null;
@@ -39,7 +39,7 @@ function RecordEditor<T extends HealthRow>({
   type: RecordType<T>;
   row: T;
   onClose: () => void;
-  suggestions?: Readonly<Record<string, readonly string[]>> | undefined;
+  suggestions?: Suggestions | undefined;
 }): ReactElement {
   const { update, remove } = useRecordActions(type);
   const { base, rebaseOnSave } = useEditBase(row);
@@ -141,7 +141,7 @@ function NewRecordForm<T extends HealthRow>({
   stacked = false,
 }: {
   type: RecordType<T>;
-  suggestions?: Readonly<Record<string, readonly string[]>> | undefined;
+  suggestions?: Suggestions | undefined;
   stacked?: boolean;
 }): ReactElement {
   const client = useClient();
@@ -196,7 +196,7 @@ export function RecordsPanel<T extends HealthRow>({
 }: {
   type: RecordType<T>;
   /** Per field key, values a text field offers one tap each (e.g. the people in your tree). */
-  suggestions?: Readonly<Record<string, readonly string[]>> | undefined;
+  suggestions?: Suggestions | undefined;
   /** `split`: on a wide screen the form and the history sit side by side, the history headed. */
   layout?: 'stack' | 'split';
   /** Something shown before each record in the history, such as a mood marker. */
