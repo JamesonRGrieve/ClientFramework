@@ -4,7 +4,7 @@
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
-import { timezoneOptions } from '@jgrieve/forms/lib/timezones';
+import { type TimezoneOption, timezoneOptions } from '@jgrieve/forms/lib/timezones';
 import SearchableSelectField from '@jgrieve/forms/SearchableSelectField';
 import SelectField from '@jgrieve/forms/SelectField';
 import { type ReactElement, type SyntheticEvent, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react';
@@ -39,6 +39,26 @@ const LANGUAGES: { value: string; label: string }[] = [
   { value: 'it', label: 'Italiano' },
   { value: 'nl', label: 'Nederlands' },
 ];
+
+const HOUR_MS = 3_600_000;
+
+/** The runtime's zones as labelled this hour: building them makes a formatter per zone (about 420). */
+let zoneList: { hour: number; options: TimezoneOption[] } | undefined;
+
+/**
+ * The timezone choices with `zone` among them, built once an hour for every form, not per mount or
+ * per pick; an offset label may lag a daylight-saving change by up to that hour. A stored alias the
+ * runtime does not list (`Asia/Kolkata`) is rare enough to build its own list.
+ */
+const zoneChoices = (zone: string): TimezoneOption[] => {
+  const now = Date.now();
+  const hour = Math.floor(now / HOUR_MS);
+  if (zoneList?.hour !== hour) {
+    zoneList = { hour, options: timezoneOptions(new Date(now)) };
+  }
+  const { options } = zoneList;
+  return zone === '' || options.some((option) => option.value === zone) ? options : timezoneOptions(new Date(now), [zone]);
+};
 
 /** The name fields, saved as each is left. */
 const NAME_FIELDS = ['first_name', 'last_name', 'display_name'] as const;
@@ -126,10 +146,7 @@ export function Profile({
   }
   const saving = sending !== null;
 
-  const timezones = useMemo(
-    () => timezoneOptions(new Date(), draft.timezone === '' ? [] : [draft.timezone]),
-    [draft.timezone],
-  );
+  const timezones = useMemo(() => zoneChoices(draft.timezone), [draft.timezone]);
   const suggestedZone = useMemo(() => detectTimezone(), []);
 
   /** What to say once `writing` settles; null when it was refused as stale (the conflict shows). */
