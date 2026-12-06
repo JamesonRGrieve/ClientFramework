@@ -298,25 +298,27 @@ function AddFact({
           {section.fields.length === 0 ? (
             <Input id={ids.label} value={label} onChange={(event) => setLabel(event.target.value)} />
           ) : (
-            <fieldset id={ids.label} aria-label='Field' className='min-w-0 flex flex-wrap gap-1.5'>
-              <div className='contents' ref={chipGroup}>
-                {section.fields.map((option) => (
-                  <button
-                    key={option.label}
-                    type='button'
-                    aria-pressed={label === option.label}
-                    onClick={() => {
-                      setLabel(option.label);
-                      setValue('');
-                      setUnit(option.units.at(0) ?? '');
-                    }}
-                    className={CHIP}
-                  >
-                    {humanize(option.label)}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
+            <div
+              id={ids.label}
+              role='radiogroup'
+              aria-label='Field'
+              className='min-w-0 flex flex-wrap gap-1.5'
+              ref={chipGroup}
+            >
+              {section.fields.map((option) => (
+                <ChoiceChip
+                  key={option.label}
+                  checked={label === option.label}
+                  onClick={() => {
+                    setLabel(option.label);
+                    setValue('');
+                    setUnit(option.units.at(0) ?? '');
+                  }}
+                >
+                  {humanize(option.label)}
+                </ChoiceChip>
+              ))}
+            </div>
           )}
         </div>
         <div className='grid min-w-0 gap-1'>
@@ -334,21 +336,19 @@ function AddFact({
         {units.length > 0 && (
           <div className='grid gap-1'>
             <span className='text-sm font-medium'>Unit</span>
-            <fieldset id={ids.unit} aria-label='Unit' className='min-w-0 flex h-9 items-center gap-1'>
-              <div className='contents' ref={chipGroup}>
-                {units.map((choice) => (
-                  <button
-                    key={choice}
-                    type='button'
-                    aria-pressed={unit === choice}
-                    onClick={() => setUnit(choice)}
-                    className={CHIP}
-                  >
-                    {choice}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
+            <div
+              id={ids.unit}
+              role='radiogroup'
+              aria-label='Unit'
+              className='min-w-0 flex h-9 items-center gap-1'
+              ref={chipGroup}
+            >
+              {units.map((choice) => (
+                <ChoiceChip key={choice} checked={unit === choice} onClick={() => setUnit(choice)}>
+                  {choice}
+                </ChoiceChip>
+              ))}
+            </div>
           </div>
         )}
         <Button type='submit' variant='secondary'>

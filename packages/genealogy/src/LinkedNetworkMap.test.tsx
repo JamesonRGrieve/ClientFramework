@@ -52,7 +52,7 @@ describe('LinkedNetworkMap', () => {
     // Never a dead end: the map itself asks who they are connected to, and draws them once added.
     const adding = await view.findByRole('region', { name: 'Add someone you are connected to' });
     await clicks.type(within(adding).getByLabelText('Their name'), 'Jordan Blake');
-    await clicks.click(within(adding).getByRole('button', { name: 'Partner' }));
+    await clicks.click(within(adding).getByRole('radio', { name: 'Partner' }));
     await clicks.click(within(adding).getByRole('button', { name: /^Add (relative|connection)$/ }));
     expect(await view.findByRole('region', { name: 'Group 1' })).toHaveTextContent('Jordan Blake');
     expect(view.queryByText('Nobody is connected to you yet.')).toBeNull();

@@ -3,6 +3,7 @@
 
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { chipGroup } from 'zephyrex/hooks/chipKeys';
+import { ChoiceChip } from 'zephyrex/ui/choice-chip';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { SkeletonRows } from 'zephyrex/ui/skeleton';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -43,10 +44,6 @@ import {
 import { personPath } from './routes';
 import { useGenealogyOptions } from './OptionsProvider';
 import { usePersonColor } from './usePersonColor';
-
-/** A one-tap choice; pressed when chosen. */
-const CHIP =
-  'rounded-full border px-3 py-1 text-sm text-muted-foreground transition-colors hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-foreground';
 
 const ROLE_CHOICES: { value: RelativeRole; label: string }[] = [
   { value: 'parent', label: 'Parent' },
@@ -211,20 +208,18 @@ export function AddRelative({
           <legend id={ids.role} className='mb-1.5 text-sm font-medium'>
             {yours ? 'Is your' : `Is ${personName(person)}’s`}
           </legend>
-          <div className='flex flex-wrap gap-1.5' ref={chipGroup}>
+          <div role='radiogroup' aria-labelledby={ids.role} className='flex flex-wrap gap-1.5' ref={chipGroup}>
             {choices.map((choice) => (
-              <button
+              <ChoiceChip
                 key={choice.value}
-                type='button'
-                aria-pressed={role === choice.value}
+                checked={role === choice.value}
                 onClick={() => {
                   setRole(choice.value);
                   setDetail('');
                 }}
-                className={CHIP}
               >
                 {choice.label}
-              </button>
+              </ChoiceChip>
             ))}
           </div>
         </fieldset>
@@ -233,17 +228,16 @@ export function AddRelative({
             <legend id={ids.detail} className='mb-1.5 text-sm font-medium'>
               {chosen?.detailLabel}
             </legend>
-            <div className='flex flex-wrap gap-1.5' ref={chipGroup}>
+            <div role='radiogroup' aria-labelledby={ids.detail} className='flex flex-wrap gap-1.5' ref={chipGroup}>
               {['', ...details].map((value) => (
-                <button
+                <ChoiceChip
                   key={value === '' ? 'none' : value}
-                  type='button'
-                  aria-pressed={detail === value}
+                  checked={detail === value}
                   onClick={() => setDetail(value)}
-                  className={`${CHIP} first-letter:uppercase`}
+                  className='first-letter:uppercase'
                 >
                   {value === '' ? 'Not recorded' : humanize(value)}
-                </button>
+                </ChoiceChip>
               ))}
             </div>
           </fieldset>

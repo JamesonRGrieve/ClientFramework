@@ -46,7 +46,7 @@ const pickWho = async (user: User, form: HTMLElement, view: View, label: string,
 
 /** Presses the chip `chip` in the group named `group`. */
 const pickChip = async (user: User, form: HTMLElement, group: string, chip: string): Promise<void> => {
-  await user.click(within(within(form).getByRole('group', { name: group })).getByRole('button', { name: chip }));
+  await user.click(within(within(form).getByRole('group', { name: group })).getByRole('radio', { name: chip }));
 };
 
 describe('Relatives', () => {
@@ -104,7 +104,7 @@ describe('Relatives', () => {
     await view.findByRole('list', { name: 'Connections' });
     const form = await openAdd(user, view);
     const offered = within(within(form).getByRole('group', { name: `Is ${ana.name ?? ''}’s` }))
-      .getAllByRole('button')
+      .getAllByRole('radio')
       .map((option) => option.textContent);
     expect(offered).not.toContain('Parent');
     expect(offered).toEqual(expect.arrayContaining(['Partner', 'Sub', 'Dom']));
