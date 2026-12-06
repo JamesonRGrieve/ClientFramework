@@ -36,4 +36,22 @@ describe('ChoiceChip', () => {
     await user.click(screen.getByRole('radio', { name: 'Wish' }));
     expect(screen.getByRole('radio', { name: 'Wish' })).not.toBeChecked();
   });
+
+  it('is a toggle button, not a radio, when pressed is given', async () => {
+    const user = userEvent.setup();
+    function Overdue(): React.JSX.Element {
+      const [on, setOn] = useState(false);
+      return (
+        <ChoiceChip pressed={on} onClick={() => setOn(!on)}>
+          Only overdue
+        </ChoiceChip>
+      );
+    }
+    render(<Overdue />);
+    expect(screen.queryByRole('radio')).toBeNull();
+    const toggle = screen.getByRole('button', { name: 'Only overdue', pressed: false });
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(toggle).not.toHaveAttribute('aria-checked');
+  });
 });
