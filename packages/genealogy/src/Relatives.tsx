@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { PersonAvatar } from 'zephyrex/ui/person-avatar';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { chipGroup } from 'zephyrex/hooks/chipKeys';
 import { ChoiceChip } from 'zephyrex/ui/choice-chip';
@@ -30,7 +31,7 @@ import {
   SIBLING_KINDS,
   useRelationships,
 } from './genealogyApi';
-import { personInitials, personName } from './people';
+import { personName } from './people';
 import { PersonPicker } from './PersonPicker';
 import type { AppTie } from './options';
 import {
@@ -43,7 +44,7 @@ import {
 } from './relationships';
 import { personPath } from './routes';
 import { useGenealogyOptions } from './OptionsProvider';
-import { usePersonColor } from './usePersonColor';
+import { usePersonTone } from './usePersonColor';
 
 const ROLE_CHOICES: { value: RelativeRole; label: string }[] = [
   { value: 'parent', label: 'Parent' },
@@ -134,7 +135,7 @@ export function AddRelative({
   people: Person[];
   onAdded: () => Promise<void>;
 }): ReactElement {
-  const colorOf = usePersonColor();
+  const toneOf = usePersonTone();
   const ids = { role: useId(), relative: useId(), newName: useId(), detail: useId(), since: useId() };
   const client = useClient();
   const { data: user } = useUser();
@@ -195,7 +196,7 @@ export function AddRelative({
             onChange={setRelativeId}
             placeholder='Choose someone…'
             extra={{ value: SOMEONE_NEW, label: 'Someone new…' }}
-            colorOf={colorOf}
+            toneOf={toneOf}
           />
         </div>
         {relativeId === SOMEONE_NEW && (
@@ -273,7 +274,7 @@ function RelativeRow({
   /** Refreshes the relationships once the line's rows are gone. */
   onRemoved: () => Promise<void>;
 }): ReactElement {
-  const colorOf = usePersonColor();
+  const toneOf = usePersonTone();
   const client = useClient();
   const [problem, setProblem] = useState<string | null>(null);
   // The rows still to delete after the one a conflict stopped on.
@@ -305,12 +306,12 @@ function RelativeRow({
     <li className='group grid gap-1 px-4 py-2.5 text-sm'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <span className='flex min-w-0 items-center gap-3'>
-          <span
-            aria-hidden='true'
-            className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${colorOf(relative?.id ?? line.relativeId)}`}
-          >
-            {personInitials(relative)}
-          </span>
+          <PersonAvatar
+            size='md'
+            id={relative?.id ?? line.relativeId}
+            name={personName(relative)}
+            tone={toneOf(relative?.id ?? line.relativeId)}
+          />
           <span className='grid min-w-0'>
             {relative === undefined ? (
               <span className='font-medium'>{name}</span>

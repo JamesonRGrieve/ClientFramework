@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { PersonAvatar } from 'zephyrex/ui/person-avatar';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { SkeletonRows } from 'zephyrex/ui/skeleton';
 import Link from 'next/link.js';
@@ -11,9 +12,9 @@ import { FRIENDSHIP, type Person, useMetamours, useNetwork } from './genealogyAp
 import { NetworkGraph } from './NetworkGraph';
 import { useGenealogyOptions } from './OptionsProvider';
 import { fromNetwork } from './socialLayout';
-import { personInitials, personName } from './people';
+import { personName } from './people';
 import { personPath } from './routes';
-import { usePersonColor } from './usePersonColor';
+import { usePersonTone } from './usePersonColor';
 
 /** "Directly connected", "Two steps away", "3 steps away", … for a network distance. */
 export function distanceTitle(distance: number): string {
@@ -38,19 +39,14 @@ export function byDistance(
 }
 
 function PersonLink({ id, people }: { id: string; people: ReadonlyMap<string, Person> }): ReactElement {
-  const colorOf = usePersonColor();
+  const toneOf = usePersonTone();
   const person = people.get(id);
   return (
     <Link
       href={personPath(id)}
       className='flex items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-sm font-medium hover:bg-muted'
     >
-      <span
-        aria-hidden='true'
-        className={`inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[0.6rem] font-semibold ${colorOf(id)}`}
-      >
-        {personInitials(person)}
-      </span>
+      <PersonAvatar id={id} name={personName(person)} tone={toneOf(id)} />
       {personName(person)}
     </Link>
   );

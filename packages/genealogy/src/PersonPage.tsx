@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { PersonAvatar } from 'zephyrex/ui/person-avatar';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { SkeletonRows } from 'zephyrex/ui/skeleton';
@@ -14,12 +15,12 @@ import { genealogyApi, type Person, PersonSchema, usePersons } from './genealogy
 import { KinshipLookup } from './KinshipLookup';
 import { Lineage } from './Lineage';
 import { useGenealogyOptions } from './OptionsProvider';
-import { lifeSpan, personInitials, personName } from './people';
+import { lifeSpan, personName } from './people';
 import { PersonForm } from './PersonForm';
 import { Relatives } from './Relatives';
 import { SocialCircle } from './SocialCircle';
 import { GENEALOGY_PATH } from './routes';
-import { usePersonColor } from './usePersonColor';
+import { usePersonTone } from './usePersonColor';
 
 const SAVE_FAILURE = 'The details could not be saved.';
 
@@ -80,7 +81,7 @@ function PersonDetails({
 
 /** One person: their details, their relatives, and their ancestors and descendants. */
 export function PersonPage({ params }: { params: Record<string, string> }): ReactElement {
-  const colorOf = usePersonColor();
+  const toneOf = usePersonTone();
   const { personId } = params;
   const options = useGenealogyOptions();
   const client = useClient();
@@ -133,12 +134,13 @@ export function PersonPage({ params }: { params: Record<string, string> }): Reac
           {options.tree}
         </Link>
         <div className='flex flex-wrap items-center gap-4'>
-          <span
-            aria-hidden='true'
-            className={`inline-flex size-14 shrink-0 items-center justify-center rounded-full text-lg font-semibold ${colorOf(person.id)}`}
-          >
-            {personInitials(person)}
-          </span>
+          <PersonAvatar
+            size='lg'
+            className='size-14 text-lg'
+            id={person.id}
+            name={personName(person)}
+            tone={toneOf(person.id)}
+          />
           <div className='grid min-w-0 flex-1 gap-1'>
             <h1 className='text-2xl font-semibold tracking-tight text-balance sm:text-3xl'>{personName(person)}</h1>
             <p className='flex flex-wrap items-center gap-2 text-sm text-muted-foreground'>

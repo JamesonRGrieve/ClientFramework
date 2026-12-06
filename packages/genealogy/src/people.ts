@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { personTone, personToneClass } from 'zephyrex/ui/person-tone';
 import type { Lineage, Person } from './genealogyApi';
 
 const DATE_CHARS = 10;
@@ -53,12 +52,4 @@ export function personInitials(person: Pick<Person, 'name'> | undefined): string
   const first = words[0]?.charAt(0) ?? '?';
   const last = words.length > 1 ? (words.at(-1)?.charAt(0) ?? '') : '';
   return `${first}${last}`.toUpperCase();
-}
-
-/**
- * A person's colour classes, so they look the same on every page: their theme colour from their id
- * (zephyrex's person tones, checked for contrast in every theme) with its initials colour.
- */
-export function personColor(person: Pick<Person, 'id'>): string {
-  return personToneClass(personTone(person.id));
 }
