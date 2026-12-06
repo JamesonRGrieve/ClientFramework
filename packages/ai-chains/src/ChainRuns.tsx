@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -14,13 +15,9 @@ const SHOWN_RUNS = 20;
 
 /** The steps a run executed, in order, each with what it was given and produced. */
 function StepResults({ runId }: { runId: string }): ReactElement {
-  const { data: results = [], error, isLoading } = useStepResults(runId);
+  const { data: results = [], error, isLoading, mutate } = useStepResults(runId);
   if (error !== undefined) {
-    return (
-      <p role='alert' className='text-sm text-destructive'>
-        Its steps could not be loaded: {error.message}
-      </p>
-    );
+    return <LoadProblem what='its steps' error={error} onRetry={mutate} />;
   }
   if (results.length === 0) {
     return <p className='text-xs text-muted-foreground'>{isLoading ? 'Loading…' : 'It ran no steps.'}</p>;
@@ -79,14 +76,10 @@ function RunItem({ run }: { run: ChainRun }): ReactElement {
 
 /** The chain's most recent runs, newest first. */
 export function ChainRuns({ chainId }: { chainId: string }): ReactElement {
-  const { data: runs = [], error, isLoading } = useChainRuns(chainId);
+  const { data: runs = [], error, isLoading, mutate } = useChainRuns(chainId);
   return (
     <div className='grid gap-3'>
-      {error !== undefined && (
-        <p role='alert' className='text-sm text-destructive'>
-          The runs could not be loaded: {error.message}
-        </p>
-      )}
+      {error !== undefined && <LoadProblem what='the runs' error={error} onRetry={mutate} />}
       {error === undefined && runs.length === 0 && <ListStatus loading={isLoading}>It has not been run yet.</ListStatus>}
       {runs.length > 0 && (
         <ul aria-label='Runs' className='divide-y rounded-md border'>

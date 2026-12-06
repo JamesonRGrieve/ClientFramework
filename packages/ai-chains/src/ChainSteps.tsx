@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { abilityName, useAbilities } from '@zephyrex/ai-agents';
@@ -175,15 +176,11 @@ function NewStepForm({ chainId, steps }: { chainId: string; steps: readonly Chai
 
 /** The chain's steps in the order they run, and adding another. */
 export function ChainSteps({ chainId }: { chainId: string }): ReactElement {
-  const { data: steps = [], error, isLoading } = useChainSteps(chainId);
+  const { data: steps = [], error, isLoading, mutate } = useChainSteps(chainId);
   const names = useStepNames();
   return (
     <div className='grid gap-4'>
-      {error !== undefined && (
-        <p role='alert' className='text-sm text-destructive'>
-          The steps could not be loaded: {error.message}
-        </p>
-      )}
+      {error !== undefined && <LoadProblem what='the steps' error={error} onRetry={mutate} />}
       {error === undefined && steps.length === 0 && (
         <ListStatus loading={isLoading}>No steps yet: a run of it does nothing.</ListStatus>
       )}

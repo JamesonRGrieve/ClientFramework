@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { useRouter } from 'next/navigation.js';
@@ -80,7 +81,7 @@ export function Participants({
   viewerId: string | undefined;
 }): ReactElement {
   const router = useRouter();
-  const { data: seats = [], error, isLoading } = useParticipants(conversation.id);
+  const { data: seats = [], error, isLoading, mutate } = useParticipants(conversation.id);
   const { remove } = useParticipantActions(conversation.id);
   const [problem, setProblem] = useState<string | null>(null);
   // Whether the removal awaiting a resolved conflict is the viewer leaving.
@@ -107,7 +108,7 @@ export function Participants({
 
   return (
     <div className='grid gap-4'>
-      {error !== undefined && <ProblemText>{`Who is here could not be loaded: ${error.message}`}</ProblemText>}
+      {error !== undefined && <LoadProblem what='who is here' error={error} onRetry={mutate} />}
       {error === undefined && seats.length === 0 && isLoading && <p className='text-sm text-muted-foreground'>Loading…</p>}
       {seats.length > 0 && (
         <ul aria-label='Participants' className='divide-y rounded-md border'>

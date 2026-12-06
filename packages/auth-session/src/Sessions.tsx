@@ -1,5 +1,6 @@
 'use client';
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -122,9 +123,7 @@ export function Sessions(): ReactElement {
         )}
         <ProblemText>{problem}</ProblemText>
         {sessions.error !== undefined && (
-          <p role='alert' className='text-sm text-destructive'>
-            Your sessions could not be loaded: {sessions.error.message}
-          </p>
+          <LoadProblem what='your sessions' error={sessions.error} onRetry={sessions.mutate} />
         )}
         {sessions.error === undefined && active.length === 0 && (
           <ListStatus loading={sessions.isLoading}>No active sessions.</ListStatus>

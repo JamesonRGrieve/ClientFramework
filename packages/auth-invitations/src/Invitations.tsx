@@ -1,5 +1,6 @@
 'use client';
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -87,9 +88,7 @@ export function PendingInvitations(): ReactElement {
       </CardHeader>
       <CardContent>
         {invitations.error !== undefined && (
-          <p role='alert' className='text-sm text-destructive'>
-            Your invitations could not be loaded: {invitations.error.message}
-          </p>
+          <LoadProblem what='your invitations' error={invitations.error} onRetry={invitations.mutate} />
         )}
         {answer.conflict !== null && (
           <ConflictPanel

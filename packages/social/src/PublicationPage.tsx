@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import Link from 'next/link.js';
 import type { ReactElement } from 'react';
@@ -36,9 +37,7 @@ export function PublicationPage({ params }: { params: Record<string, string> }):
   if (publication.error !== undefined) {
     return (
       <main className='mx-auto flex w-full max-w-4xl flex-col gap-4 p-4 md:p-10'>
-        <p role='alert' className='text-sm text-destructive'>
-          The post could not be loaded: {publication.error.message}
-        </p>
+        <LoadProblem what='the post' error={publication.error} onRetry={publication.mutate} />
         <BackLink />
       </main>
     );

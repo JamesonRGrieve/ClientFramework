@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import Link from 'next/link.js';
@@ -148,13 +149,9 @@ function DocumentEditor({ docType, document }: { docType: DocType; document: Erp
 
 /** The document, once loaded. */
 function DocumentCard({ docType, name }: { docType: DocType; name: string }): ReactElement {
-  const { data: document, error, isLoading } = useDocument(docType, name);
+  const { data: document, error, isLoading, mutate } = useDocument(docType, name);
   if (error !== undefined) {
-    return (
-      <p role='alert' className='text-sm text-destructive'>
-        The document could not be loaded: {error.message}
-      </p>
-    );
+    return <LoadProblem what='the document' error={error} onRetry={mutate} />;
   }
   if (document === undefined || document === null) {
     return (

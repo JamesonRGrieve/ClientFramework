@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -325,14 +326,10 @@ function NewTriggerForm({ agentId }: { agentId: string }): ReactElement {
 
 /** What makes the agent take turns by itself, and making another. */
 export function Triggers({ agentId }: { agentId: string }): ReactElement {
-  const { data: triggers = [], error, isLoading } = useTriggers(agentId);
+  const { data: triggers = [], error, isLoading, mutate } = useTriggers(agentId);
   return (
     <div className='grid gap-4'>
-      {error !== undefined && (
-        <p role='alert' className='text-sm text-destructive'>
-          The triggers could not be loaded: {error.message}
-        </p>
-      )}
+      {error !== undefined && <LoadProblem what='the triggers' error={error} onRetry={mutate} />}
       {error === undefined && triggers.length === 0 && (
         <ListStatus loading={isLoading}>No triggers: it takes turns only when asked.</ListStatus>
       )}

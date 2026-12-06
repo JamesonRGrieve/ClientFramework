@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -170,15 +171,11 @@ function RecallForm({ agentId }: { agentId: string }): ReactElement {
 
 /** What an agent keeps for the long term: its memories, keeping one, and recalling by a question. */
 export function AgentMemories({ agentId }: { agentId: string }): ReactElement {
-  const { data: memories = [], error, isLoading } = useMemories(agentId);
+  const { data: memories = [], error, isLoading, mutate } = useMemories(agentId);
   return (
     <div className='grid gap-4'>
       <RecallForm agentId={agentId} />
-      {error !== undefined && (
-        <p role='alert' className='text-sm text-destructive'>
-          The memories could not be loaded: {error.message}
-        </p>
-      )}
+      {error !== undefined && <LoadProblem what='the memories' error={error} onRetry={mutate} />}
       {error === undefined && memories.length === 0 && <ListStatus loading={isLoading}>Nothing remembered yet.</ListStatus>}
       {memories.length > 0 && (
         <ul aria-label='Memories' className='divide-y rounded-md border'>

@@ -1,5 +1,6 @@
 'use client';
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -122,9 +123,7 @@ function AdminInvitations({ teamId, teamName, roles, assignable }: Omit<TeamSect
         </CardHeader>
         <CardContent>
           {invitations.error !== undefined && (
-            <p role='alert' className='text-sm text-destructive'>
-              The invitations could not be loaded: {invitations.error.message}
-            </p>
+            <LoadProblem what='the invitations' error={invitations.error} onRetry={invitations.mutate} />
           )}
           {revoke.conflict !== null && (
             <ConflictPanel

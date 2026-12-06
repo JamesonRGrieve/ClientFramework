@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -78,7 +79,7 @@ export function StorePage(): ReactElement {
   const [days, setDays] = useState<ReportPeriod>(DEFAULT_PERIOD);
   const [storeId, setStoreId] = useState<string | null>(null);
   const { stores, isLoading } = useStores();
-  const { data: report, error: reportFailure } = useSalesReport(days, storeId);
+  const { data: report, error: reportFailure, mutate: retryReport } = useSalesReport(days, storeId);
   const revenue = Object.entries(report?.revenue ?? {});
 
   return (
@@ -129,9 +130,7 @@ export function StorePage(): ReactElement {
             {stores.length > 1 && <StoreFilter stores={stores} value={storeId} onChange={setStoreId} />}
           </div>
           {reportFailure !== undefined && (
-            <p role='alert' className='text-sm text-destructive'>
-              The sales report could not be loaded: {reportFailure.message}
-            </p>
+            <LoadProblem what='the sales report' error={reportFailure} onRetry={retryReport} />
           )}
           {report !== undefined && (
             <dl className='grid gap-4 sm:grid-cols-2'>

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { AgentMemories } from '@zephyrex/ai-memories';
 import Link from 'next/link.js';
 import type { ReactElement, ReactNode } from 'react';
@@ -58,13 +59,13 @@ function AgentContext({ agentId }: { agentId: string }): ReactElement {
 /** One agent: running it, what it did, what fires it, what it may use, what it knows, and where it talks. */
 export function AgentPage({ params }: { params: Record<string, string> }): ReactElement {
   const agentId = params['agentId'] ?? '';
-  const { data: agent, error, isLoading } = useAgent(agentId);
+  const { data: agent, error, isLoading, mutate } = useAgent(agentId);
 
   if (error !== undefined) {
     return (
-      <p role='alert' className='p-4 text-sm text-destructive'>
-        The agent could not be loaded: {error.message}
-      </p>
+      <div className='p-4'>
+        <LoadProblem what='the agent' error={error} onRetry={mutate} />
+      </div>
     );
   }
   if (agent === undefined || agent === null) {

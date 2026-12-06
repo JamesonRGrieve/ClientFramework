@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -118,7 +119,7 @@ function DirectMessageForm(): ReactElement {
 
 /** The user's conversations, the most recent first, each opening its page; and ways to start one. */
 export function ConversationsPage(): ReactElement {
-  const { data: conversations = [], error, isLoading } = useConversations();
+  const { data: conversations = [], error, isLoading, mutate } = useConversations();
   const { data: seats = [] } = useParticipants();
   const { data: user } = useUser();
 
@@ -132,7 +133,7 @@ export function ConversationsPage(): ReactElement {
         <CardContent className='grid gap-6'>
           <DirectMessageForm />
           <NewGroupChatForm />
-          {error !== undefined && <ProblemText>{`The conversations could not be loaded: ${error.message}`}</ProblemText>}
+          {error !== undefined && <LoadProblem what='the conversations' error={error} onRetry={mutate} />}
           {error === undefined && conversations.length === 0 && (
             <ListStatus loading={isLoading}>You have no conversations yet.</ListStatus>
           )}

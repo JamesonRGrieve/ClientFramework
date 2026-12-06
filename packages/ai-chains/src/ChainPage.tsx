@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import Link from 'next/link.js';
 import type { ReactElement, ReactNode } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
@@ -35,13 +36,13 @@ function Section({
 /** One chain: running it, its steps, what its runs did, and its details and bounds. */
 export function ChainPage({ params }: { params: Record<string, string> }): ReactElement {
   const chainId = params['chainId'] ?? '';
-  const { data: chain, error, isLoading } = useChain(chainId);
+  const { data: chain, error, isLoading, mutate } = useChain(chainId);
 
   if (error !== undefined) {
     return (
-      <p role='alert' className='p-4 text-sm text-destructive'>
-        The chain could not be loaded: {error.message}
-      </p>
+      <div className='p-4'>
+        <LoadProblem what='the chain' error={error} onRetry={mutate} />
+      </div>
     );
   }
   if (chain === undefined || chain === null) {

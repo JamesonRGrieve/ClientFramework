@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import Link from 'next/link.js';
@@ -126,13 +127,13 @@ function SubscriptionEditor({ subscription }: { subscription: Subscription }): R
 /** One subscription: its settings, and what has been sent to it. */
 export function SubscriptionPage({ params }: { params: Record<string, string> }): ReactElement {
   const subscriptionId = params['subscriptionId'] ?? '';
-  const { data: subscription, error, isLoading } = useSubscription(subscriptionId);
+  const { data: subscription, error, isLoading, mutate } = useSubscription(subscriptionId);
 
   if (error !== undefined) {
     return (
-      <p role='alert' className='p-4 text-sm text-destructive'>
-        The subscription could not be loaded: {error.message}
-      </p>
+      <div className='p-4'>
+        <LoadProblem what='the subscription' error={error} onRetry={mutate} />
+      </div>
     );
   }
   if (subscription === undefined || subscription === null) {

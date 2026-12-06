@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -146,14 +147,10 @@ function NewEntryForm({ agentId }: { agentId: string }): ReactElement {
 
 /** The agent's working memory: what goes into every one of its turns. */
 export function ShortTermMemory({ agentId }: { agentId: string }): ReactElement {
-  const { data: entries = [], error, isLoading } = useShortTermMemories(agentId);
+  const { data: entries = [], error, isLoading, mutate } = useShortTermMemories(agentId);
   return (
     <div className='grid gap-4'>
-      {error !== undefined && (
-        <p role='alert' className='text-sm text-destructive'>
-          The working memory could not be loaded: {error.message}
-        </p>
-      )}
+      {error !== undefined && <LoadProblem what='the working memory' error={error} onRetry={mutate} />}
       {error === undefined && entries.length === 0 && (
         <ListStatus loading={isLoading}>Nothing in working memory.</ListStatus>
       )}

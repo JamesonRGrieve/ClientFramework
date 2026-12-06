@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { chipGroup } from 'zephyrex/hooks/chipKeys';
 import Link from 'next/link.js';
@@ -80,9 +81,7 @@ export function Lineage({ person, people }: { person: Person; people: Person[] }
           </fieldset>
         </div>
         {lineage.error !== undefined && (
-          <p role='alert' className='text-sm text-destructive'>
-            The family tree could not be loaded: {lineage.error.message}
-          </p>
+          <LoadProblem what='the family tree' error={lineage.error} onRetry={lineage.mutate} />
         )}
         {lineage.error === undefined && groups.length === 0 && (
           <ListStatus loading={lineage.isLoading}>{`No ${direction} are recorded for ${personName(person)}.`}</ListStatus>

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -87,11 +88,7 @@ export function BooksPage(): ReactElement {
         </CardHeader>
         <CardContent className='grid gap-6'>
           <NewBookForm />
-          {books.error !== undefined && (
-            <p role='alert' className='text-sm text-destructive'>
-              The books could not be loaded: {books.error.message}
-            </p>
-          )}
+          {books.error !== undefined && <LoadProblem what='the books' error={books.error} onRetry={books.mutate} />}
           {books.error === undefined && shown.length === 0 && (
             <ListStatus loading={books.isLoading}>You have no books yet.</ListStatus>
           )}

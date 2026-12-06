@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -201,7 +202,7 @@ function AddPasskey(): ReactElement {
 
 /** The account page's passkeys: signing in without a password, and security keys as a second factor. */
 export function Passkeys(): ReactElement {
-  const { data: credentials = [], error, isLoading } = useCredentials();
+  const { data: credentials = [], error, isLoading, mutate } = useCredentials();
   return (
     <Card>
       <CardHeader>
@@ -212,11 +213,7 @@ export function Passkeys(): ReactElement {
         </CardDescription>
       </CardHeader>
       <CardContent className='grid gap-6'>
-        {error !== undefined && (
-          <p role='alert' className='text-sm text-destructive'>
-            Your passkeys could not be loaded: {error.message}
-          </p>
-        )}
+        {error !== undefined && <LoadProblem what='your passkeys' error={error} onRetry={mutate} />}
         {error === undefined && credentials.length === 0 && (
           <ListStatus loading={isLoading}>You have no passkeys yet.</ListStatus>
         )}

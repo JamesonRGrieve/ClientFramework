@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -125,11 +126,7 @@ export function PromptArguments({ prompt }: { prompt: Prompt }): ReactElement {
 
   return (
     <div className='grid gap-4'>
-      {error !== undefined && (
-        <p role='alert' className='text-sm text-destructive'>
-          The arguments could not be loaded: {error.message}
-        </p>
-      )}
+      {error !== undefined && <LoadProblem what='the arguments' error={error} onRetry={refreshArguments} />}
       {error === undefined && args.length === 0 && (
         <ListStatus loading={isLoading}>No arguments: every variable is required.</ListStatus>
       )}

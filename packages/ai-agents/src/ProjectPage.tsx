@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { useConversations } from '@zephyrex/conversations';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -293,13 +294,13 @@ function ProjectContext({ projectId }: { projectId: string }): ReactElement {
 /** One project: its conversations, the prompts in their context, and its details. */
 export function ProjectPage({ params }: { params: Record<string, string> }): ReactElement {
   const projectId = params['projectId'] ?? '';
-  const { data: project, error, isLoading } = useProject(projectId);
+  const { data: project, error, isLoading, mutate } = useProject(projectId);
 
   if (error !== undefined) {
     return (
-      <p role='alert' className='p-4 text-sm text-destructive'>
-        The project could not be loaded: {error.message}
-      </p>
+      <div className='p-4'>
+        <LoadProblem what='the project' error={error} onRetry={mutate} />
+      </div>
     );
   }
   if (project === undefined || project === null) {

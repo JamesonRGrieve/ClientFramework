@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -273,13 +274,13 @@ export function Messages({
   viewerId: string | undefined;
   ownerView: boolean;
 }): ReactElement {
-  const { data: messages = [], error, isLoading } = useMessages(conversationId);
+  const { data: messages = [], error, isLoading, mutate } = useMessages(conversationId);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const byId = new Map(messages.map((message) => [message.id, message]));
 
   return (
     <div className='grid gap-4'>
-      {error !== undefined && <ProblemText>{`The messages could not be loaded: ${error.message}`}</ProblemText>}
+      {error !== undefined && <LoadProblem what='the messages' error={error} onRetry={mutate} />}
       {error === undefined && messages.length === 0 && <ListStatus loading={isLoading}>No messages yet.</ListStatus>}
       {messages.length > 0 && (
         <ol aria-label='Messages' className='divide-y rounded-md border'>
