@@ -24,3 +24,17 @@ export const WithAction: Story = {
     await expect(canvas.getByRole('button', { name: 'Add person' })).toBeInTheDocument();
   },
 };
+
+/** A detail page: a link back up to its list, above the title. */
+export const WithBack: Story = {
+  args: {
+    title: 'Ada Lovelace',
+    description: 'Born 10 December 1815.',
+    back: { href: '/genealogy', label: 'Family tree' },
+    actions: <Button variant='outline'>Edit</Button>,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('link', { name: 'Family tree' })).toHaveAttribute('href', '/genealogy');
+  },
+};
