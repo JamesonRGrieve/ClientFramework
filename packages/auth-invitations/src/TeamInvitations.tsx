@@ -5,7 +5,7 @@ import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { type ReactElement, useState } from 'react';
-import { GuardedConflict, type TeamSectionProps, writeProblem } from 'zephyrex';
+import { GuardedConflict, type TeamSectionProps, useWriteNotice, writeProblem } from 'zephyrex';
 import { type Role, roleLabel } from 'zephyrex/pages/team';
 import { Badge } from 'zephyrex/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
@@ -26,7 +26,7 @@ function InvitationRow({
   onRevoke: (invitation: TeamInvitation) => Promise<string | null>;
 }): ReactElement {
   const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<{ text: string; alert: boolean } | null>(null);
+  const { notice, say } = useWriteNotice();
   const code = invitation.code ?? '';
   const sent = new Date(invitation.created_at).toLocaleDateString();
 
@@ -34,9 +34,9 @@ function InvitationRow({
     void (async (): Promise<void> => {
       try {
         await navigator.clipboard.writeText(inviteLink(window.location.origin, code, email, teamName));
-        setNotice({ text: `Copied the invite link for ${email}.`, alert: false });
+        say(`Copied the invite link for ${email}.`, 'status');
       } catch (error) {
-        setNotice({ text: error instanceof Error ? error.message : 'The link could not be copied.', alert: true });
+        say(error instanceof Error ? error.message : 'The link could not be copied.');
       }
     })();
   };
@@ -58,7 +58,7 @@ function InvitationRow({
             void (async (): Promise<void> => {
               const problem = await onRevoke(invitation);
               if (problem !== null) {
-                setNotice({ text: problem, alert: true });
+                say(problem);
               }
               setPending(false);
             })();
@@ -83,7 +83,7 @@ function InvitationRow({
           );
         })}
       </ul>
-      <ProblemText tone={notice?.alert === false ? 'status' : 'alert'}>{notice?.text}</ProblemText>
+      <ProblemText {...notice} />
     </li>
   );
 }

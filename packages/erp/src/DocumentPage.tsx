@@ -6,8 +6,8 @@ import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import Link from 'next/link.js';
 import { useRouter } from 'next/navigation.js';
-import { type ReactElement, type SyntheticEvent, useMemo, useState } from 'react';
-import { type ConflictField, GuardedConflict, shownTime, useDraft, useEditBase } from 'zephyrex';
+import { type ReactElement, type SyntheticEvent, useMemo } from 'react';
+import { type ConflictField, GuardedConflict, shownTime, useDraft, useEditBase, useWriteNotice } from 'zephyrex';
 import { Card, CardContent, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { DocumentFields } from './DocumentFields';
 import { DocTypeGate } from './DocTypeGate';
@@ -18,8 +18,6 @@ import { isDraft, isSubmitted, statusLabel } from './status';
 
 const SAVE_FAILURE = 'The document could not be saved.';
 
-type Notice = { text: string; alert: boolean } | null;
-
 /** A document's fields, saved over it as loaded; deleting it; submitting a draft or cancelling it once submitted. */
 function DocumentEditor({ docType, document }: { docType: DocType; document: ErpDocument }): ReactElement {
   const router = useRouter();
@@ -28,38 +26,26 @@ function DocumentEditor({ docType, document }: { docType: DocType; document: Erp
   const { save, remove, submit, cancel } = useDocumentActions(docType, document.name);
   const { base, rebaseOnSave } = useEditBase(document);
   const [values, setValues] = useDraft(base, draftOf);
-  const [notice, setNotice] = useState<Notice>(null);
+  const { notice, say, settle: settleWrite } = useWriteNotice();
   const conflictFields: ConflictField<ErpDocument>[] = fields
     .filter(({ kind }) => kind !== 'table')
     .map(({ name, label }: FieldSpec) => ({ key: name, label }));
 
-  const settle = async (writing: Promise<boolean>, done: string): Promise<void> => {
-    try {
-      setNotice((await rebaseOnSave(writing)) ? { text: done, alert: false } : null);
-    } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : SAVE_FAILURE, alert: true });
-    }
-  };
-  const settleRemove = async (removing: Promise<boolean>): Promise<void> => {
-    try {
-      if (await removing) {
-        router.push(docTypePath(docType));
-      }
-    } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : 'The document could not be deleted.', alert: true });
-    }
-  };
+  const settle = (writing: Promise<boolean>, done: string): Promise<void> =>
+    settleWrite(rebaseOnSave(writing), done, SAVE_FAILURE);
+  const settleRemove = (removing: Promise<boolean>): Promise<void> =>
+    settleWrite(removing, () => router.push(docTypePath(docType)), 'The document could not be deleted.');
 
   const submitForm = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const wrong = formProblem(fields, values);
     if (wrong !== null) {
-      setNotice({ text: wrong, alert: true });
+      say(wrong);
       return;
     }
     const changes = writePayload(fields, values, draftOf(base));
     if (Object.keys(changes).length === 0) {
-      setNotice({ text: 'Nothing to save.', alert: false });
+      say('Nothing to save.', 'status');
       return;
     }
     void settle(save.save(base, changes), 'Saved.');
@@ -118,7 +104,7 @@ function DocumentEditor({ docType, document }: { docType: DocType; document: Erp
         onResolve={(writing) => void settle(writing, 'Cancelled.')}
       />
       <GuardedConflict action={remove} applyLabel='Delete anyway' onResolve={(writing) => void settleRemove(writing)} />
-      <ProblemText tone={notice?.alert === false ? 'status' : 'alert'}>{notice?.text}</ProblemText>
+      <ProblemText {...notice} />
     </div>
   );
 }

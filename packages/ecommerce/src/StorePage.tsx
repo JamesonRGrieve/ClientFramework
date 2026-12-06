@@ -9,7 +9,7 @@ import { Label } from '@jgrieve/forms/components/ui/label';
 import Link from 'next/link.js';
 import { type ReactElement, useId, useState } from 'react';
 import { useSWRConfig } from 'swr';
-import { type ProviderInstance, useClient } from 'zephyrex';
+import { type ProviderInstance, useClient, useWriteNotice } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { statusLabel } from './display';
 import { ORDERS_PATH, PRODUCTS_PATH, RETURNS_PATH } from './routes';
@@ -32,7 +32,7 @@ function StoreRow({ store, days }: { store: ProviderInstance; days: ReportPeriod
   const client = useClient();
   const { mutate } = useSWRConfig();
   const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<{ text: string; alert: boolean } | null>(null);
+  const { notice, say } = useWriteNotice();
 
   const sync = async (): Promise<void> => {
     setPending(true);
@@ -40,9 +40,9 @@ function StoreRow({ store, days }: { store: ProviderInstance; days: ReportPeriod
       const result = await syncStore(client, store.id, days);
       // Everything read from the mirror may have changed.
       await mutate(() => true);
-      setNotice({ text: `Synced: ${syncSummary(result)}.`, alert: false });
+      say(`Synced: ${syncSummary(result)}.`, 'status');
     } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : `${store.name} could not be synced.`, alert: true });
+      say(error instanceof Error ? error.message : `${store.name} could not be synced.`);
     } finally {
       setPending(false);
     }
@@ -63,12 +63,7 @@ function StoreRow({ store, days }: { store: ProviderInstance; days: ReportPeriod
           Sync {store.name}
         </Button>
       </div>
-      <ProblemText
-        tone={notice?.alert === false ? 'status' : 'alert'}
-        className={notice?.alert === false ? 'text-muted-foreground' : ''}
-      >
-        {notice?.text}
-      </ProblemText>
+      <ProblemText {...notice} className={notice.tone === 'status' ? 'text-muted-foreground' : ''} />
     </li>
   );
 }

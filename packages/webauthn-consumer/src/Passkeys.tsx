@@ -9,7 +9,7 @@ import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { ceremonyProblem, passkeysSupported } from '@zephyrex/auth';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
-import { GuardedConflict, useClient, useDraft, useEditBase, writeProblem } from 'zephyrex';
+import { GuardedConflict, useClient, useDraft, useEditBase, useWriteNotice, writeProblem } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { credentialKind, credentialName, credentialStatus } from './credentialDisplay';
 import {
@@ -131,23 +131,23 @@ function AddPasskey(): ReactElement {
   const [name, setName] = useState('');
   const [where, setWhere] = useState('any');
   const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<{ text: string; alert: boolean } | null>(null);
+  const { notice, say, clear } = useWriteNotice();
 
   const submit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const attachment = ATTACHMENTS.find(({ value }) => value === where)?.attachment ?? null;
     setPending(true);
-    setNotice(null);
+    clear();
     void (async (): Promise<void> => {
       try {
         const stored = await registerPasskey(client, attachment, trimmedOrNull(name));
         await refresh();
         setName('');
-        setNotice({ text: `Added ${credentialName(stored)}.`, alert: false });
+        say(`Added ${credentialName(stored)}.`, 'status');
       } catch (error) {
         // A browser's refusal is a DOMException, which is not an Error everywhere (jsdom's is not).
         const failed = error instanceof DOMException || error instanceof Error;
-        setNotice({ text: failed ? ceremonyProblem(error) : 'It could not be added.', alert: true });
+        say(failed ? ceremonyProblem(error) : 'It could not be added.');
       } finally {
         setPending(false);
       }
@@ -188,7 +188,7 @@ function AddPasskey(): ReactElement {
           {pending ? 'Waiting for your browser…' : 'Add a passkey'}
         </Button>
       </div>
-      <ProblemText tone={notice?.alert === false ? 'status' : 'alert'}>{notice?.text}</ProblemText>
+      <ProblemText {...notice} />
     </form>
   );
 }

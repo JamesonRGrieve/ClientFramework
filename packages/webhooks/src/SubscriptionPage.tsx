@@ -6,8 +6,8 @@ import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import Link from 'next/link.js';
 import { useRouter } from 'next/navigation.js';
-import { type ReactElement, type SyntheticEvent, useState } from 'react';
-import { type ConflictField, GuardedConflict, useDraft, useEditBase } from 'zephyrex';
+import type { ReactElement, SyntheticEvent } from 'react';
+import { type ConflictField, GuardedConflict, useDraft, useEditBase, useWriteNotice } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { Deliveries } from './Deliveries';
 import { WEBHOOKS_PATH } from './routes';
@@ -37,35 +37,22 @@ function SubscriptionEditor({ subscription }: { subscription: Subscription }): R
   const { update, remove } = useSubscriptionActions(subscription.id);
   const { base, rebaseOnSave } = useEditBase(subscription);
   const [draft, setDraft] = useDraft(base, draftOf);
-  const [notice, setNotice] = useState<{ text: string; alert: boolean } | null>(null);
+  const { notice, say, clear, settle } = useWriteNotice();
 
-  const settleSave = async (saving: Promise<boolean>): Promise<void> => {
-    try {
-      setNotice((await rebaseOnSave(saving)) ? { text: 'Saved.', alert: false } : null);
-    } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : SAVE_FAILURE, alert: true });
-    }
-  };
-  const settleRemove = async (removing: Promise<boolean>): Promise<void> => {
-    try {
-      if (await removing) {
-        router.push(WEBHOOKS_PATH);
-      }
-    } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : REMOVE_FAILURE, alert: true });
-    }
-  };
+  const settleSave = (saving: Promise<boolean>): Promise<void> => settle(rebaseOnSave(saving), 'Saved.', SAVE_FAILURE);
+  const settleRemove = (removing: Promise<boolean>): Promise<void> =>
+    settle(removing, () => router.push(WEBHOOKS_PATH), REMOVE_FAILURE);
 
   const submit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const wrong = draftProblem(draft, false);
     if (wrong !== null) {
-      setNotice({ text: wrong, alert: true });
+      say(wrong);
       return;
     }
     const changes = subscriptionChanges(base, draft);
     if (Object.keys(changes).length === 0) {
-      setNotice({ text: 'Nothing to save.', alert: false });
+      say('Nothing to save.', 'status');
       return;
     }
     void settleSave(update.save(base, changes));
@@ -80,7 +67,7 @@ function SubscriptionEditor({ subscription }: { subscription: Subscription }): R
           secretRequired={false}
           onChange={(next) => {
             setDraft(next);
-            setNotice(null);
+            clear();
           }}
         />
         <div className='flex flex-wrap gap-2'>
@@ -90,7 +77,7 @@ function SubscriptionEditor({ subscription }: { subscription: Subscription }): R
             variant='outline'
             className='ml-auto'
             onClick={() => {
-              setNotice(null);
+              clear();
               void settleRemove(remove.save(subscription, {}));
             }}
           >
@@ -112,7 +99,7 @@ function SubscriptionEditor({ subscription }: { subscription: Subscription }): R
           void settleRemove(writing);
         }}
       />
-      <ProblemText tone={notice?.alert === false ? 'status' : 'alert'}>{notice?.text}</ProblemText>
+      <ProblemText {...notice} />
     </div>
   );
 }

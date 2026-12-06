@@ -8,7 +8,15 @@ import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
-import { type ConflictField, GuardedConflict, useClient, useDraft, useEditBase, writeProblem } from 'zephyrex';
+import {
+  type ConflictField,
+  GuardedConflict,
+  useClient,
+  useDraft,
+  useEditBase,
+  useWriteNotice,
+  writeProblem,
+} from 'zephyrex';
 import { Textarea } from 'zephyrex/ui/textarea';
 import { type Chapter, createChapter, MAX_TITLE_LENGTH, useChapterActions, useChapters } from './bookApi';
 
@@ -51,19 +59,13 @@ function ChapterEditor({ chapter, onClose }: { chapter: Chapter; onClose: () => 
   const { base, rebaseOnSave } = useEditBase(chapter);
   const [draft, setDraft] = useDraft(base, draftOf);
   const { title, content } = draft;
-  const [notice, setNotice] = useState<{ text: string; alert: boolean } | null>(null);
+  const { notice, say, clear, settle } = useWriteNotice();
   const edit = (field: keyof ChapterDraft, value: string): void => {
     setDraft((current) => ({ ...current, [field]: value }));
-    setNotice(null);
+    clear();
   };
 
-  const settleSave = async (saving: Promise<boolean>): Promise<void> => {
-    try {
-      setNotice((await rebaseOnSave(saving)) ? { text: 'Saved.', alert: false } : null);
-    } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : SAVE_FAILURE, alert: true });
-    }
-  };
+  const settleSave = (saving: Promise<boolean>): Promise<void> => settle(rebaseOnSave(saving), 'Saved.', SAVE_FAILURE);
 
   const settleRemove = async (removing: Promise<boolean>): Promise<void> => {
     try {
@@ -71,19 +73,19 @@ function ChapterEditor({ chapter, onClose }: { chapter: Chapter; onClose: () => 
         onClose();
       }
     } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : REMOVE_FAILURE, alert: true });
+      say(error instanceof Error ? error.message : REMOVE_FAILURE);
     }
   };
 
   const submit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
     if (title.trim() === '') {
-      setNotice({ text: 'Give the chapter a title.', alert: true });
+      say('Give the chapter a title.');
       return;
     }
     const changes = chapterChanges(base, title, content);
     if (Object.keys(changes).length === 0) {
-      setNotice({ text: 'Nothing to save.', alert: false });
+      say('Nothing to save.', 'status');
       return;
     }
     void settleSave(update.save(base, changes));
@@ -142,7 +144,7 @@ function ChapterEditor({ chapter, onClose }: { chapter: Chapter; onClose: () => 
           void settleRemove(writing);
         }}
       />
-      <ProblemText tone={notice?.alert === false ? 'status' : 'alert'}>{notice?.text}</ProblemText>
+      <ProblemText {...notice} />
     </section>
   );
 }

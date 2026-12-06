@@ -10,7 +10,15 @@ import { Label } from '@jgrieve/forms/components/ui/label';
 import Link from 'next/link.js';
 import { useRouter } from 'next/navigation.js';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
-import { type ConflictField, GuardedConflict, useClient, useDraft, useEditBase, writeProblem } from 'zephyrex';
+import {
+  type ConflictField,
+  GuardedConflict,
+  useClient,
+  useDraft,
+  useEditBase,
+  useWriteNotice,
+  writeProblem,
+} from 'zephyrex';
 import { Card, CardContent, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { conversationName } from './AgentConversations';
 import {
@@ -74,38 +82,25 @@ function ProjectDetails({ project }: { project: Project }): ReactElement {
   const { update, remove } = useProjectActions(project.id);
   const { base, rebaseOnSave } = useEditBase(project);
   const [draft, setDraft] = useDraft(base, draftOf);
-  const [notice, setNotice] = useState<{ text: string; alert: boolean } | null>(null);
+  const { notice, say, clear, settle } = useWriteNotice();
   const edit = <K extends keyof ProjectDraft>(field: K, value: ProjectDraft[K]): void => {
     setDraft((current) => ({ ...current, [field]: value }));
-    setNotice(null);
+    clear();
   };
 
-  const settleSave = async (saving: Promise<boolean>): Promise<void> => {
-    try {
-      setNotice((await rebaseOnSave(saving)) ? { text: 'Saved.', alert: false } : null);
-    } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : SAVE_FAILURE, alert: true });
-    }
-  };
-  const settleRemove = async (removing: Promise<boolean>): Promise<void> => {
-    try {
-      if (await removing) {
-        router.push(PROJECTS_PATH);
-      }
-    } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : REMOVE_FAILURE, alert: true });
-    }
-  };
+  const settleSave = (saving: Promise<boolean>): Promise<void> => settle(rebaseOnSave(saving), 'Saved.', SAVE_FAILURE);
+  const settleRemove = (removing: Promise<boolean>): Promise<void> =>
+    settle(removing, () => router.push(PROJECTS_PATH), REMOVE_FAILURE);
 
   const submit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
     if (draft.name.trim() === '') {
-      setNotice({ text: 'A project needs a name.', alert: true });
+      say('A project needs a name.');
       return;
     }
     const changes = projectChanges(base, draft);
     if (Object.keys(changes).length === 0) {
-      setNotice({ text: 'Nothing to save.', alert: false });
+      say('Nothing to save.', 'status');
       return;
     }
     void settleSave(update.save(base, changes));
@@ -151,7 +146,7 @@ function ProjectDetails({ project }: { project: Project }): ReactElement {
             variant='outline'
             className='ml-auto'
             onClick={() => {
-              setNotice(null);
+              clear();
               void settleRemove(remove.save(project, {}));
             }}
           >
@@ -173,7 +168,7 @@ function ProjectDetails({ project }: { project: Project }): ReactElement {
           void settleRemove(writing);
         }}
       />
-      <ProblemText tone={notice?.alert === false ? 'status' : 'alert'}>{notice?.text}</ProblemText>
+      <ProblemText {...notice} />
     </div>
   );
 }
