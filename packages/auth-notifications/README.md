@@ -10,7 +10,7 @@ marked read and acknowledged in place. It is the client half of the Zephyrex ser
 pnpm add @zephyrex/auth-notifications
 ```
 
-Peer dependencies: `zephyrex`, `@jgrieve/forms`, `react`, `swr` and `zod`.
+Peer dependencies: `zephyrex`, `@jgrieve/forms`, `react` and `zod`.
 
 ## Use
 

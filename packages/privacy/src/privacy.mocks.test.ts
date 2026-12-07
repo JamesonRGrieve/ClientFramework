@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { fetchFrom } from 'zephyrex/testing/msw';
-import { privacyFixture, privacyHandlers, ROOT } from './privacy.mocks';
+import { privacyFixture, privacyHandlers } from './privacy.mocks';
 
 const BASE = 'http://localhost:1996';
 const HOLDS = `${BASE}/v1/privacy/legal-hold`;
+const ROOT = 'root';
 
 const post = (reason: string): RequestInit => ({
   method: 'POST',

@@ -570,9 +570,6 @@ importers:
       react:
         specifier: ^19.3.0
         version: 19.3.0
-      swr:
-        specifier: ^2.5.1
-        version: 2.5.1(react@19.3.0)
       vitest:
         specifier: ^5.0.2
         version: 5.0.2(@types/node@26.6.3)(@vitest/coverage-v8@5.0.2)(jsdom@30.1.1)(msw@3.0.1(@types/node@26.6.3)(typescript@6.0.3)(vite@7.3.3(@types/node@26.6.3)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.51.2)(yaml@2.9.1)))(vite@7.3.3(@types/node@26.6.3)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.51.2)(yaml@2.9.1))
@@ -732,9 +729,6 @@ importers:
       react:
         specifier: ^19.3.0
         version: 19.3.0
-      swr:
-        specifier: ^2.5.1
-        version: 2.5.1(react@19.3.0)
       vitest:
         specifier: ^5.0.2
         version: 5.0.2(@types/node@26.6.3)(@vitest/coverage-v8@5.0.2)(jsdom@30.1.1)(msw@3.0.1(@types/node@26.6.3)(typescript@6.0.3)(vite@7.3.3(@types/node@26.6.3)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.51.2)(yaml@2.9.1)))(vite@7.3.3(@types/node@26.6.3)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.51.2)(yaml@2.9.1))
@@ -769,9 +763,6 @@ importers:
       react:
         specifier: ^19.3.0
         version: 19.3.0
-      swr:
-        specifier: ^2.5.1
-        version: 2.5.1(react@19.3.0)
       vitest:
         specifier: ^5.0.2
         version: 5.0.2(@types/node@26.6.3)(@vitest/coverage-v8@5.0.2)(jsdom@30.1.1)(msw@3.0.1(@types/node@26.6.3)(typescript@6.0.3)(vite@7.3.3(@types/node@26.6.3)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.51.2)(yaml@2.9.1)))(vite@7.3.3(@types/node@26.6.3)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.51.2)(yaml@2.9.1))
