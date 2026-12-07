@@ -15,7 +15,7 @@ export const PROFILE_ENDPOINT = '/v1/user';
  * Where the user downloads everything the server holds about them. The server has the export but
  * no route yet: until it has one this stays null, and the account page offers no download.
  */
-export const DATA_EXPORT: { readonly endpoint: string | null } = { endpoint: null };
+const DATA_EXPORT: { readonly endpoint: string | null } = { endpoint: null };
 
 const PasswordChangeResponseSchema = z.object({ message: z.string() });
 
@@ -23,7 +23,7 @@ const PasswordChangeResponseSchema = z.object({ message: z.string() });
  * What the server keeps after deleting an account: per eraser, until when (ISO 8601, UTC) or
  * `forever`. Empty when nothing is kept. Only what the server chooses to say is here.
  */
-export const RetainedSchema = z.object({
+const RetainedSchema = z.object({
   retained: z.record(z.string(), z.union([z.literal('forever'), z.iso.datetime({ offset: true, local: true })])),
 });
 
