@@ -110,11 +110,7 @@ export function SubscriptionPage({ params }: { params: Record<string, string> })
   const { data: subscription, error, isLoading, mutate } = useSubscription(subscriptionId);
 
   if (error !== undefined) {
-    return (
-      <div className='p-4'>
-        <LoadProblem what='the subscription' error={error} onRetry={mutate} />
-      </div>
-    );
+    return <LoadProblem className='m-4' what='the subscription' error={error} onRetry={mutate} />;
   }
   if (subscription === undefined || subscription === null) {
     return (

@@ -17,11 +17,7 @@ export function BookPage({ params }: { params: Record<string, string> }): ReactE
   const book = useBook(bookId);
 
   if (book.error !== undefined) {
-    return (
-      <div className='p-4'>
-        <LoadProblem what='the book' error={book.error} onRetry={book.mutate} />
-      </div>
-    );
+    return <LoadProblem className='m-4' what='the book' error={book.error} onRetry={book.mutate} />;
   }
   if (book.data === undefined || book.data === null) {
     return (

@@ -282,11 +282,7 @@ export function ProjectPage({ params }: { params: Record<string, string> }): Rea
   const { data: project, error, isLoading, mutate } = useProject(projectId);
 
   if (error !== undefined) {
-    return (
-      <div className='p-4'>
-        <LoadProblem what='the project' error={error} onRetry={mutate} />
-      </div>
-    );
+    return <LoadProblem className='m-4' what='the project' error={error} onRetry={mutate} />;
   }
   if (project === undefined || project === null) {
     return (
