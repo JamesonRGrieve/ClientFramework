@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { z } from 'zod';
 import type { JsonRecord, JsonValue, Versioned, ZephyrexClient } from './client';
+import { type ListHandle, listsOn } from './listCache';
 
 /** A stored row: its id, its version (sent back as If-Match on every change) and JSON fields. */
 export type RecordRow = Versioned & JsonRecord & { readonly id: string };
@@ -34,6 +35,11 @@ export interface RecordApi<T extends RecordRow, New extends JsonRecord = Partial
  * `{ [resource]: … }`, and the answer, from the server or a lite edition, is the stored row in the
  * same envelope. Use it inside the package's own hooks, with `useGuardedSave` for edits that may
  * conflict and `useWrites` for the busy, failure and undo states; it replaces neither.
+ *
+ * Every `useList` of the same endpoint that is mounted takes the write through: the stored row is
+ * patched into its cached rows (in its sort order), a deleted row leaves them, and nothing is
+ * fetched again. A list whose query the row can't be checked against asks again instead, as does
+ * every list after a failed write. So a hook that writes through this needs no `mutate()` after.
  */
 export function recordApi<T extends RecordRow, New extends JsonRecord = Partial<T>>({
   endpoint,
@@ -50,12 +56,57 @@ export function recordApi<T extends RecordRow, New extends JsonRecord = Partial<
     return row;
   };
   const path = (id: string): string => `${endpoint}/${encodeURIComponent(id)}`;
+  /**
+   * `write`, then `landed` on every list of this resource that is mounted: the stored row goes into
+   * the cached rows, so no list asks the server again. A failed write (StaleWriteError among them)
+   * leaves the lists unsure what is stored, so they ask again instead.
+   */
+  const through = async <R>(
+    client: ZephyrexClient,
+    write: () => Promise<R>,
+    landed: (list: ListHandle, result: R) => void,
+  ): Promise<R> => {
+    const lists = (): ListHandle[] => listsOn(client.url(endpoint));
+    try {
+      const result = await write();
+      for (const list of lists()) {
+        landed(list, result);
+      }
+      return result;
+    } catch (error) {
+      for (const list of lists()) {
+        list.refresh();
+      }
+      throw error;
+    }
+  };
   return {
     path,
-    create: async (client, row) => stored(await client.post(endpoint, { [resource]: row })),
-    update: async (client, seen, changes) => stored(await client.put(path(seen.id), { [resource]: changes }, seen)),
-    remove: async (client, seen): Promise<void> => {
-      await client.delete(path(seen.id), seen);
-    },
+    create: async (client, row) =>
+      through(
+        client,
+        async () => stored(await client.post(endpoint, { [resource]: row })),
+        (list, created) => {
+          list.put(created);
+        },
+      ),
+    update: async (client, seen, changes) =>
+      through(
+        client,
+        async () => stored(await client.put(path(seen.id), { [resource]: changes }, seen)),
+        (list, updated) => {
+          list.put(updated);
+        },
+      ),
+    remove: async (client, seen): Promise<void> =>
+      through(
+        client,
+        async () => {
+          await client.delete(path(seen.id), seen);
+        },
+        (list) => {
+          list.drop(seen.id);
+        },
+      ),
   };
 }
