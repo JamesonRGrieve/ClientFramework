@@ -73,7 +73,7 @@
     "theme:ratchet:update": "node scripts/theme-ratchet.mjs --update",
     "size-limit": "size-limit",
     "lockfile:validate": "node scripts/lockfile-validate.mjs",
-    "check": "run-p --aggregate-output lockfile:validate lint:ratchet typecheck:ratchet symmetry:ratchet js-coverage:ratchet knip:ratchet deps:ratchet type-coverage:ratchet strict:ratchet test:typecheck:ratchet important:ratchet css:ratchet biome:ratchet animation:ratchet theme:ratchet"
+    "check": "pnpm --filter zephyrex compile && run-p --aggregate-output lockfile:validate lint:ratchet typecheck:ratchet symmetry:ratchet js-coverage:ratchet knip:ratchet deps:ratchet type-coverage:ratchet strict:ratchet test:typecheck:ratchet important:ratchet css:ratchet biome:ratchet animation:ratchet theme:ratchet"
   },
   "keywords": [
     "react",
