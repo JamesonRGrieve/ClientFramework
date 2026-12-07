@@ -124,16 +124,15 @@ function ScaleInput({
             className='m-0 grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_4.5rem] items-center gap-2 border-0 p-0 max-sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_3.25rem] max-sm:gap-1.5'
           >
             {scale.poles.map((pole, at) => (
-              <button
+              <ChoiceChip
                 key={pole.letter}
                 id={index === 0 && at === 0 ? id : undefined}
-                type='button'
-                aria-pressed={point.letter === pole.letter}
+                pressed={point.letter === pole.letter}
                 onClick={() => change(index, { ...point, letter: point.letter === pole.letter ? '' : pole.letter })}
-                className={`${CHIP} truncate text-left max-sm:px-2.5 max-sm:text-xs`}
+                className='truncate text-left max-sm:px-2.5 max-sm:text-xs'
               >
                 <span className='font-semibold'>{pole.letter}</span> · {pole.name}
-              </button>
+              </ChoiceChip>
             ))}
             <Input
               type='number'
