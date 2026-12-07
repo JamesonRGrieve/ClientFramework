@@ -3,8 +3,8 @@
 // does: one request per route and one render per region for the data, under SWR's own deduping
 // (TestWrapper turns deduping off, so this renders its own root). A hook that starts refetching,
 // or fans a change out to every reader, fails here.
-import { act, fireEvent, render } from '@testing-library/react';
-import type { ReactElement, ReactNode } from 'react';
+import { act, fireEvent, render, type RenderResult } from '@testing-library/react';
+import { type ReactElement, type ReactNode, useState } from 'react';
 import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -74,6 +74,41 @@ const settle = async (): Promise<void> => {
   });
 };
 
+const pause = async (ms: number): Promise<void> => {
+  await act(async () => {
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, ms + SETTLE_MS);
+    });
+  });
+};
+
+/** SWR's windows, shortened so the cases past them run quickly; the behaviour is the same. */
+const QUICK = { dedupingInterval: 200, focusThrottleInterval: 400 };
+
+function QuickShell({ children }: { children: ReactNode }): ReactElement {
+  return (
+    <SWRConfig value={{ provider: () => new Map(), ...QUICK }}>
+      <ZephyrexApp config={testConfig}>{children}</ZephyrexApp>
+    </SWRConfig>
+  );
+}
+
+/** The routes a region reads (the page adds /v1/provider and the list). */
+const REGION_ROUTES = [
+  '/v1/user',
+  '/v1/team',
+  '/v1/team/t1/user',
+  '/v1/extension',
+  '/v1/user-notifications',
+  '/v1/notifications',
+];
+
+/** Prints what a case cost, for the record of what was measured. */
+const probe = (phase: string, view: RenderResult): void => {
+  expect(view.container).toBeInTheDocument();
+  console.info(`PROBE ${JSON.stringify({ phase, asked: Object.fromEntries(asked), renders: Object.fromEntries(renders) })}`);
+};
+
 describe('the shared hooks, read by every region of a page', () => {
   let signOut: () => void;
 
@@ -117,5 +152,90 @@ describe('the shared hooks, read by every region of a page', () => {
     await settle();
     expect(Object.fromEntries(asked)).toEqual({});
     expect(Object.fromEntries(renders)).toEqual({});
+  });
+
+  it('ask a late region’s routes once each, past the dedupe window, without re-rendering the others', async () => {
+    const view = render(
+      <QuickShell>
+        <Region name='header' />
+        <Page />
+      </QuickShell>,
+    );
+    await settle();
+    await pause(QUICK.dedupingInterval);
+    renders.clear();
+    asked.clear();
+    // A route change: a new region mounts over the cached entries, and SWR revalidates them.
+    view.rerender(
+      <QuickShell>
+        <Region name='header' />
+        <Page />
+        <Region name='late' />
+      </QuickShell>,
+    );
+    await settle();
+    probe('late region', view);
+    expect(Object.fromEntries(asked)).toEqual(Object.fromEntries(REGION_ROUTES.map((path) => [path, 1])));
+    // Measured 2026-12-07 on 58137: the late region renders once, on cached data; the others once
+    // only because the test hands down new elements, and not again when the same data lands.
+    expect(Object.fromEntries(renders)).toEqual({ header: 1, page: 1, 'page-body': 1, late: 1 });
+  });
+
+  it('ask every route once on a focus past the throttle, and re-render nothing when the data is the same', async () => {
+    const view = render(
+      <QuickShell>
+        <Region name='header' />
+        <Region name='sidebar' />
+        <Page />
+      </QuickShell>,
+    );
+    await settle();
+    await pause(QUICK.focusThrottleInterval);
+    renders.clear();
+    asked.clear();
+    fireEvent.focus(window);
+    await settle();
+    probe('focus past throttle', view);
+    expect(Object.fromEntries(asked)).toEqual(Object.fromEntries([...ROUTES.keys()].map((path) => [path, 1])));
+    expect(Object.fromEntries(renders)).toEqual({});
+  });
+
+  it('ask nothing, and render each region once, when the app’s config is handed down again', async () => {
+    const regions = (
+      <>
+        <Region name='header' />
+        <Region name='sidebar' />
+        <Page />
+      </>
+    );
+    // A layout that builds its config inline hands down an equal but new object on each render.
+    function Root(): ReactElement {
+      const [config, setConfig] = useState(testConfig);
+      return (
+        <SWRConfig value={{ provider: () => new Map() }}>
+          <button
+            type='button'
+            onClick={() => {
+              setConfig({ ...testConfig });
+            }}
+          >
+            hand down
+          </button>
+          <ZephyrexApp config={config}>{regions}</ZephyrexApp>
+        </SWRConfig>
+      );
+    }
+    const view = render(<Root />);
+    await settle();
+    renders.clear();
+    asked.clear();
+    fireEvent.click(view.getByRole('button', { name: 'hand down' }));
+    await settle();
+    probe('config handed down', view);
+    // Measured 2026-12-07 on 58137: nothing asked; header, sidebar, page and page-body once each,
+    // since every hook reads the config's context. A config made once at module scope (the
+    // consumer pattern) never hands down a new object.
+    expect(Object.fromEntries(asked)).toEqual({});
+    expect(Object.fromEntries(renders)).toEqual({ header: 1, sidebar: 1, page: 1, 'page-body': 1 });
   });
 });
