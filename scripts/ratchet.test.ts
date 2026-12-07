@@ -192,7 +192,7 @@ function runWithEnv(body: string, env: Record<string, string> = {}): { status: n
   const script = join(dir, 'core-under-test.mjs');
   writeFileSync(
     script,
-    `import { concurrencyFromEnv, requireFreshFrameworkDist, runJsonReport } from '${CORE}';\n${body}\n`,
+    `import { concurrencyFromEnv, requireFreshWorkspaceDists, runJsonReport } from '${CORE}';\n${body}\n`,
   );
   const child = spawnSync(process.execPath, [script], { cwd: dir, env: { ...process.env, ...env }, encoding: 'utf8' });
   return { status: child.status ?? -1, stderr: child.stderr };
@@ -259,39 +259,52 @@ describe('runJsonReport: a tool that wrote no report', () => {
   });
 });
 
-describe('requireFreshFrameworkDist: the extension packages read zephyrex from dist/', () => {
-  const file = (path: string, seconds: number): void => {
+describe('requireFreshWorkspaceDists: package programs read their workspace siblings from dist/', () => {
+  const file = (path: string, seconds: number, text = ''): void => {
     mkdirSync(join(dir, path, '..'), { recursive: true });
-    writeFileSync(join(dir, path), '');
+    writeFileSync(join(dir, path), text);
     utimesSync(join(dir, path), seconds, seconds);
   };
-  const STAMP = 'packages/zephyrex/dist/lib/zephyrex/index.d.ts';
-  const check = () => runWithEnv(`requireFreshFrameworkDist('t');`);
+  /** A workspace package with a compile script, one source file at `source` seconds, and its dist/ stamp at `built` (none if undefined). */
+  const pkg = (name: string, source: number, built?: number): void => {
+    file(`packages/${name}/package.json`, 1000, JSON.stringify({ scripts: { compile: 'node c.mjs' } }));
+    file(`packages/${name}/src/index.ts`, source);
+    if (built !== undefined) {
+      file(`packages/${name}/dist/package.json`, built);
+    }
+  };
+  const check = () => runWithEnv(`requireFreshWorkspaceDists('t');`);
 
-  it('passes outside the framework (no packages/zephyrex/src), and with a dist/ newer than its source', () => {
+  it('passes in an app (no packages/), and when every dist/ is newer than its source', () => {
     expect(check().status).toBe(0);
-    file('packages/zephyrex/src/lib/a.ts', 1000);
-    file(STAMP, 2000);
+    pkg('zephyrex', 1000, 2000);
+    pkg('ai-prompts', 1000, 2000);
     expect(check().status).toBe(0);
   });
 
-  it('ignores tests, stories and __tests__, which the compile leaves out', () => {
-    file(STAMP, 2000);
-    file('packages/zephyrex/src/lib/a.test.ts', 3000);
-    file('packages/zephyrex/src/lib/a.stories.tsx', 3000);
-    file('packages/zephyrex/src/__tests__/b.ts', 3000);
+  it('skips packages that build nothing, and the sources a compile leaves out', () => {
+    file('packages/docs/package.json', 1000, JSON.stringify({ scripts: {} }));
+    file('packages/docs/src/a.ts', 3000);
+    pkg('zephyrex', 1000, 2000);
+    for (const path of ['lib/a.test.ts', 'lib/a.stories.tsx', 'lib/a.mocks.ts', '__tests__/b.ts']) {
+      file(`packages/zephyrex/src/${path}`, 3000);
+    }
     expect(check().status).toBe(0);
   });
 
-  it('fails with status 2, naming the newer source, when dist/ is older or missing', () => {
-    file('packages/zephyrex/src/lib/a.ts', 3000);
-    const missing = check();
-    expect(missing.status).toBe(2);
-    expect(missing.stderr).toContain('packages/zephyrex/dist is missing: compile zephyrex first');
-    file(STAMP, 2000);
-    const stale = check();
-    expect(stale.status).toBe(2);
-    expect(stale.stderr).toContain('older than 1 source file(s): compile zephyrex first');
-    expect(stale.stderr).toContain('newer: packages/zephyrex/src/lib/a.ts');
+  it('fails with status 2, naming each missing or stale package, a sibling as well as zephyrex', () => {
+    pkg('zephyrex', 1000, 2000);
+    pkg('ai-prompts', 1000);
+    pkg('conversations', 3000, 2000);
+    const { status, stderr } = check();
+    expect(status).toBe(2);
+    expect(stderr).toContain(
+      '2 workspace package(s) have a dist/ missing or older than src/: compile them first (pnpm compile:stale)',
+    );
+    expect(stderr).toContain('missing: packages/ai-prompts/dist');
+    expect(stderr).toContain(
+      'stale: packages/conversations (1 newer source file(s), first packages/conversations/src/index.ts)',
+    );
+    expect(stderr).not.toContain('packages/zephyrex');
   });
 });

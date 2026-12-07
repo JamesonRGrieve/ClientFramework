@@ -17,6 +17,7 @@
     "build": "rimraf ./.next && next build --webpack",
     "clean-build": "rimraf ./.next && rimraf ./node_modules && pnpm install && pnpm build && pnpm start",
     "compile": "pnpm -r --workspace-concurrency=Infinity compile",
+    "compile:stale": "node scripts/compile-stale.mjs",
     "verify:dist": "pnpm -r --workspace-concurrency=Infinity verify:dist",
     "start": "next start -p 1109",
     "docker": "docker-compose down && docker-compose pull && docker-compose build && docker-compose up -d",
@@ -73,7 +74,7 @@
     "theme:ratchet:update": "node scripts/theme-ratchet.mjs --update",
     "size-limit": "size-limit",
     "lockfile:validate": "node scripts/lockfile-validate.mjs",
-    "check": "pnpm --filter zephyrex compile && run-p --aggregate-output lockfile:validate lint:ratchet typecheck:ratchet symmetry:ratchet js-coverage:ratchet knip:ratchet deps:ratchet type-coverage:ratchet strict:ratchet test:typecheck:ratchet important:ratchet css:ratchet biome:ratchet animation:ratchet theme:ratchet"
+    "check": "pnpm compile:stale && run-p --aggregate-output lockfile:validate lint:ratchet typecheck:ratchet symmetry:ratchet js-coverage:ratchet knip:ratchet deps:ratchet type-coverage:ratchet strict:ratchet test:typecheck:ratchet important:ratchet css:ratchet biome:ratchet animation:ratchet theme:ratchet"
   },
   "keywords": [
     "react",
