@@ -183,6 +183,12 @@ export const LIST_MAX_ROWS = 1000;
  */
 export interface ReadOptions {
   signal?: AbortSignal;
+  /**
+   * Also read soft-deleted rows, each with `deleted_at` (ROOT only: anyone else gets a 403). Sent as
+   * `?include_deleted=true` only when true. Without it the server leaves `deleted_at` out entirely,
+   * so a schema that reads it marks it optional.
+   */
+  includeDeleted?: boolean;
 }
 
 /** How `list` reads: `maxRows` bounds it (`Infinity` reads every row; use that only on small tables). */
@@ -298,8 +304,13 @@ export class ZephyrexClient {
     return `${this.baseUrl}${path}${query === '' ? '' : `?${query}`}`;
   }
 
-  async get(path: string, params?: Record<string, string>, { signal }: ReadOptions = {}): Promise<JsonValue> {
-    return this.request(this.url(path, params), { method: 'GET', ...(signal === undefined ? {} : { signal }) });
+  async get(
+    path: string,
+    params?: Record<string, string>,
+    { signal, includeDeleted }: ReadOptions = {},
+  ): Promise<JsonValue> {
+    const query = includeDeleted === true ? { ...params, include_deleted: 'true' } : params;
+    return this.request(this.url(path, query), { method: 'GET', ...(signal === undefined ? {} : { signal }) });
   }
 
   async post(path: string, body?: JsonBody): Promise<JsonValue> {
@@ -345,9 +356,12 @@ export class ZephyrexClient {
     key: string,
     itemSchema: z.ZodType<T>,
     params: Record<string, string> = {},
-    { maxRows = LIST_MAX_ROWS, signal }: ListOptions = {},
+    { maxRows = LIST_MAX_ROWS, signal, includeDeleted }: ListOptions = {},
   ): Promise<T[]> {
-    const cancel: ReadOptions = signal === undefined ? {} : { signal };
+    const cancel: ReadOptions = {
+      ...(signal === undefined ? {} : { signal }),
+      ...(includeDeleted === true ? { includeDeleted } : {}),
+    };
     // An offset page advances by what was asked for, as the server counts it, not by what came back.
     const from = async (cursor: string | null, offset: number, read: number): Promise<T[]> => {
       const limit = Math.min(LIST_PAGE_SIZE, maxRows - read);

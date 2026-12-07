@@ -225,6 +225,17 @@ describe('ZephyrexClient', () => {
       ]);
     });
 
+    it('asks for deleted rows on every page only when includeDeleted is true', async () => {
+      const fetchMock = reply(page([{ id: 'a' }], true), page([{ id: 'b' }], false), page([], false));
+      await client().list(ROUTE, 'keys', Row, {}, { includeDeleted: true });
+      await client().list(ROUTE, 'keys', Row, {}, { includeDeleted: false });
+      expect(
+        fetchMock.mock.calls.map(([url]) =>
+          new URL(url instanceof Request ? url.url : url.toString()).searchParams.get('include_deleted'),
+        ),
+      ).toEqual(['true', 'true', null]);
+    });
+
     it('sends every page under the caller’s signal', async () => {
       const fetchMock = reply(page([{ id: 'a' }], true), page([{ id: 'b' }], false));
       const { signal } = new AbortController();
