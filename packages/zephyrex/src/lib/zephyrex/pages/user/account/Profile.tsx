@@ -6,9 +6,10 @@ import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type TimezoneOption, timezoneOptions } from '@jgrieve/forms/lib/timezones';
 import SearchableSelectField from '@jgrieve/forms/SearchableSelectField';
-import SelectField from '@jgrieve/forms/SelectField';
 import { type ReactElement, type SyntheticEvent, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../../../components/ui/card';
+import { LanguagePicker } from '../../../../../components/ui/language-picker';
+import { ApiError } from '../../../client';
 import { type ConflictField, ConflictPanel } from '../../../components/ConflictPanel';
 import { type Conflict, useEditBase } from '../../../useGuardedSave';
 import {
@@ -28,17 +29,6 @@ const FIELD_LABELS: ReadonlyMap<ProfileField, string> = new Map([
   ['timezone', 'Timezone'],
   ['language', 'Language'],
 ]);
-
-/** The languages offered, by their own names. */
-const LANGUAGES: { value: string; label: string }[] = [
-  { value: 'en', label: 'English' },
-  { value: 'fr', label: 'Français' },
-  { value: 'es', label: 'Español' },
-  { value: 'de', label: 'Deutsch' },
-  { value: 'pt', label: 'Português' },
-  { value: 'it', label: 'Italiano' },
-  { value: 'nl', label: 'Nederlands' },
-];
 
 const HOUR_MS = 3_600_000;
 
@@ -67,7 +57,11 @@ type Draft = Record<ProfileField, string>;
 
 type Sending = { over: UserProfile; changes: ProfileChanges };
 
-type SaveStatus = { kind: 'saving' | 'saved' | 'failed'; message: string } | null;
+/** `refused`: the server would not take a value (422), as against failing to save it. */
+type SaveStatus =
+  { kind: 'saving' | 'saved'; message: string } | { kind: 'failed'; message: string; refused: boolean } | null;
+
+const UNPROCESSABLE = 422;
 
 const CONFLICT_FIELDS: readonly ConflictField<UserProfile>[] = PROFILE_FIELDS.map((key) => ({
   key,
@@ -130,6 +124,8 @@ export function Profile({
   // What is waiting to go: the autosaved fields, and the username once its button is pressed.
   const [wanted, setWanted] = useState<{ fields: boolean; username: boolean }>({ fields: false, username: false });
   const [status, setStatus] = useState<SaveStatus>(null);
+  // Why the server refused the language picked, shown beside the picker until another is picked.
+  const [languageProblem, setLanguageProblem] = useState<string | null>(null);
   // The save on its way: the changes and the profile they go over. One at a time.
   const [sending, setSending] = useState<Sending | null>(null);
   // The profile the last save went over; the next waits until the base has moved past it.
@@ -154,7 +150,11 @@ export function Profile({
     try {
       return (await rebaseOnSave(writing)) ? { kind: 'saved', message: done } : null;
     } catch (error) {
-      return { kind: 'failed', message: error instanceof Error ? error.message : 'Your profile could not be saved.' };
+      return {
+        kind: 'failed',
+        message: error instanceof Error ? error.message : 'Your profile could not be saved.',
+        refused: error instanceof ApiError && error.status === UNPROCESSABLE,
+      };
     }
   };
 
@@ -166,7 +166,13 @@ export function Profile({
       onSave(save.over, save.changes),
       save.changes.username === undefined ? 'Saved' : 'Username changed.',
     );
-    setStatus(said);
+    if (said?.kind === 'failed' && said.refused && save.changes.language !== undefined) {
+      // The server would not take the language: say why beside the picker, not at the top.
+      setLanguageProblem(said.message);
+      setStatus(null);
+    } else {
+      setStatus(said);
+    }
     if (said?.kind !== 'saved') {
       setSentOver(null);
     }
@@ -228,17 +234,25 @@ export function Profile({
               />
             </div>
           ))}
-          {/* The select brings its own bottom margin; the grid's gap spaces the rows instead. */}
-          <div className='[&>div]:mb-0'>
-            <SelectField
-              id={`${ids.form}-language`}
-              name='language'
-              label='Language'
-              value={draft.language}
-              items={LANGUAGES}
-              placeholder='Choose a language'
-              onChange={(event) => pick('language', event.target.value)}
+          <div className='flex flex-col gap-2'>
+            {/* The picker is a button, which a label cannot name: it is named by this, as the label's look. */}
+            <span id={`${ids.form}-language`} className='text-sm leading-none font-medium'>
+              Language
+            </span>
+            <LanguagePicker
+              value={draft.language === '' ? null : draft.language}
+              labelledBy={`${ids.form}-language`}
+              onChange={(tag) => {
+                setLanguageProblem(null);
+                // None clears it: the draft's empty value is saved as null.
+                pick('language', tag ?? '');
+              }}
             />
+            {languageProblem !== null && (
+              <p role='alert' className='text-sm text-destructive'>
+                {languageProblem}
+              </p>
+            )}
           </div>
           <div className='col-span-full grid gap-1.5 [&>div:first-child]:mb-0'>
             <SearchableSelectField

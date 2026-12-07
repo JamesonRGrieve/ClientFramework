@@ -4,6 +4,7 @@ import { render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../../../client';
 import { Profile } from './Profile';
 import { detectTimezone, type UserProfile } from './profileModel';
 
@@ -18,6 +19,8 @@ const CHANGE_USERNAME = 'Change username';
 const FIRST_NAME = 'First name';
 const DISPLAY_NAME = 'Display name';
 const USERNAME = 'Username';
+const LANGUAGE = 'Language';
+const HTTP_UNPROCESSABLE = 422;
 const NICKNAME = 'Ada L.';
 /** A version after the profile's own, as a newer save or someone else's write leaves it. */
 const LATER = '2026-10-03T09:05:00.000002';
@@ -142,9 +145,37 @@ describe('Profile', () => {
     }
   });
 
-  it('offers languages by their own names, not a free-text box', () => {
-    const view = renderProfile({ profile: { ...profile, language: 'fr' }, onSave: vi.fn(saved) });
-    expect(view.getByLabelText('Language')).toHaveTextContent('Français');
+  it('saves the language picked as its tag, and clears it to none', async () => {
+    const onSave = vi.fn(saved);
+    const user = userEvent.setup();
+    const view = renderProfile({ onSave });
+    await user.click(view.getByRole('combobox', { name: LANGUAGE }));
+    await user.click(view.getByRole('option', { name: /fr-CA/ }));
+    expect(onSave).toHaveBeenCalledWith(profile, { language: 'fr-CA' });
+
+    view.unmount();
+    const french: UserProfile = { ...profile, language: 'fr', updated_at: LATER };
+    const cleared = vi.fn(saved);
+    const again = renderProfile({ profile: french, onSave: cleared });
+    await user.click(again.getByRole('combobox', { name: LANGUAGE }));
+    await user.click(again.getByRole('option', { name: 'No language' }));
+    expect(cleared).toHaveBeenCalledWith(french, { language: null });
+  });
+
+  it('keeps a stored language the picker does not offer, as it is', () => {
+    const view = renderProfile({ profile: { ...profile, language: 'English_Canada' }, onSave: vi.fn(saved) });
+    expect(view.getByRole('combobox', { name: LANGUAGE })).toHaveTextContent('English_Canada');
+  });
+
+  it('says beside the picker why the server refused a language', async () => {
+    const onSave = vi.fn(async () => Promise.reject(new ApiError(HTTP_UNPROCESSABLE, '{"detail":"language: not a tag"}')));
+    const user = userEvent.setup();
+    const view = renderProfile({ onSave });
+    await user.click(view.getByRole('combobox', { name: LANGUAGE }));
+    await user.click(view.getByRole('option', { name: /fr-CA/ }));
+    expect(await view.findByRole('alert')).toHaveTextContent('language: not a tag');
+    // Only beside the field: the card's status says nothing of it.
+    expect(view.getByRole('status')).toHaveTextContent('');
   });
 
   it('reports the server’s reason when saving fails', async () => {
