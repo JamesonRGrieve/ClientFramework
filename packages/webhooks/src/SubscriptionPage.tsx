@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation.js';
 import type { ReactElement, SyntheticEvent } from 'react';
 import { type ConflictField, GuardedConflict, useDraft, useEditBase, useWriteNotice } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
+import { PageHeader } from 'zephyrex/ui/page-header';
 import { Deliveries } from './Deliveries';
 import { WEBHOOKS_PATH } from './routes';
 import { SubscriptionFields } from './SubscriptionFields';
@@ -125,12 +126,7 @@ export function SubscriptionPage({ params }: { params: Record<string, string> })
 
   return (
     <main className='mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-10'>
-      <div className='grid gap-1'>
-        <Link href={WEBHOOKS_PATH} className='text-sm text-muted-foreground underline'>
-          Webhooks
-        </Link>
-        <h1 className='break-all text-2xl font-semibold'>{subscription.target_url}</h1>
-      </div>
+      <PageHeader title={subscription.target_url} back={{ href: WEBHOOKS_PATH, label: 'Webhooks' }} />
       <Card>
         <CardHeader>
           <CardTitle>Settings</CardTitle>
