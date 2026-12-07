@@ -30,6 +30,7 @@ COPY packages/erp/package.json ./packages/erp/
 COPY packages/genealogy/package.json ./packages/genealogy/
 COPY packages/health/package.json ./packages/health/
 COPY packages/payment/package.json ./packages/payment/
+COPY packages/privacy/package.json ./packages/privacy/
 COPY packages/social/package.json ./packages/social/
 COPY packages/webauthn-consumer/package.json ./packages/webauthn-consumer/
 COPY packages/webhooks/package.json ./packages/webhooks/
