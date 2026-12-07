@@ -36,6 +36,19 @@ describe('PageHeader', () => {
     expect(heading.previousElementSibling).toBe(back);
   });
 
+  it('puts a count beside the title, on its row but outside the heading’s name', () => {
+    const view = render(<PageHeader title={PEOPLE} titleAside={<span>12</span>} />);
+    const heading = view.getByRole('heading', { level: 1, name: PEOPLE });
+    const count = view.getByText('12');
+    expect(heading).not.toContainElement(count);
+    expect(heading.nextElementSibling).toBe(count);
+  });
+
+  it('wraps a long unbroken title (a URL) instead of widening the page', () => {
+    const view = render(<PageHeader title='https://example.com/a/very/long/calendar/feed.ics' />);
+    expect(view.getByRole('heading', { level: 1 })).toHaveClass('[overflow-wrap:anywhere]', 'min-w-0');
+  });
+
   it('gives its h1 the id a section names itself by', () => {
     const view = render(
       <section aria-labelledby='people-title'>
