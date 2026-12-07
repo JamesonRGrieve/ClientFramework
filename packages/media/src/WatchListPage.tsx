@@ -13,7 +13,8 @@ import { Card, CardContent, CardDescription, CardTitle } from 'zephyrex/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from 'zephyrex/ui/dialog';
 import { Input } from 'zephyrex/ui/input';
 import { SkeletonRows } from 'zephyrex/ui/skeleton';
-import { useMediaSearch, usePick, useWatchListActions, useWatchLists, type WatchListActions } from './mediaApi';
+import { TypeAhead } from 'zephyrex/ui/type-ahead';
+import { useMediaSearcher, usePick, useWatchListActions, useWatchLists, type WatchListActions } from './mediaApi';
 import { everyoneOn, type MediaItem, type MediaPerson, type Title, titleLabel, type WatchList } from './mediaModel';
 
 const LINK = 'underline underline-offset-4';
@@ -213,75 +214,42 @@ function Tonight({ list, nameOf }: { list: WatchList; nameOf: NameOf }): ReactNo
 }
 
 function AddTitles({ list, actions }: { list: WatchList; actions: WatchListActions }): ReactNode {
-  const fieldId = useId();
-  const [typed, setTyped] = useState('');
-  const [query, setQuery] = useState<string | null>(null);
-  const found = useMediaSearch(query);
+  const search = useMediaSearcher();
   const write = useWrite();
   const onList = new Set(list.titles.map((title) => title.id));
-  const search = (event: SyntheticEvent): void => {
-    event.preventDefault();
-    setQuery(typed);
-  };
   return (
     <section aria-label='Add films' className='grid gap-3'>
       <search>
-        <form onSubmit={search} className='flex gap-2'>
-          <label htmlFor={fieldId} className='sr-only'>
-            Find a film
-          </label>
-          <div className='relative flex-1'>
-            <svg
-              aria-hidden='true'
-              viewBox='0 0 24 24'
-              className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 fill-none stroke-current stroke-2 text-muted-foreground'
-            >
-              <circle cx='11' cy='11' r='7' />
-              <path d='m20 20-3.5-3.5' />
-            </svg>
-            <Input
-              id={fieldId}
-              type='search'
-              value={typed}
-              onChange={(event) => setTyped(event.target.value)}
-              placeholder='Find a film to add'
-              className='pl-9'
-            />
-          </div>
-          <Button type='submit' variant='outline' disabled={typed.trim() === ''}>
-            Search
-          </Button>
-        </form>
+        <TypeAhead label='Find a film' placeholder='Find a film to add' search={search}>
+          {(results) => (
+            <ul aria-label='Search results' className='grid gap-2 sm:grid-cols-2'>
+              {results.map((item) => (
+                <li key={item.id} className='flex items-center gap-3 rounded-lg border p-2'>
+                  <Poster item={item} size='small' />
+                  <span className='min-w-0 flex-1 text-sm font-medium'>{titleLabel(item)}</span>
+                  {onList.has(item.id) ? (
+                    <span className='text-xs text-muted-foreground'>On the list</span>
+                  ) : (
+                    <Button
+                      type='button'
+                      size='sm'
+                      variant='outline'
+                      disabled={write.busy}
+                      aria-label={`Add ${titleLabel(item)}`}
+                      onClick={() =>
+                        write.run(actions.add(list, item.id), 'The film could not be added.', `${titleLabel(item)} added`)
+                      }
+                    >
+                      Add
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </TypeAhead>
       </search>
-      {found.error !== undefined && <Problem problem={found.error.message} />}
       <Problem problem={write.problem} />
-      {found.data?.length === 0 && <p className='text-sm text-muted-foreground'>Nothing in the catalogue by that name.</p>}
-      {(found.data ?? []).length > 0 && (
-        <ul aria-label='Search results' className='grid gap-2 sm:grid-cols-2'>
-          {(found.data ?? []).map((item) => (
-            <li key={item.id} className='flex items-center gap-3 rounded-lg border p-2'>
-              <Poster item={item} size='small' />
-              <span className='min-w-0 flex-1 text-sm font-medium'>{titleLabel(item)}</span>
-              {onList.has(item.id) ? (
-                <span className='text-xs text-muted-foreground'>On the list</span>
-              ) : (
-                <Button
-                  type='button'
-                  size='sm'
-                  variant='outline'
-                  disabled={write.busy}
-                  aria-label={`Add ${titleLabel(item)}`}
-                  onClick={() =>
-                    write.run(actions.add(list, item.id), 'The film could not be added.', `${titleLabel(item)} added`)
-                  }
-                >
-                  Add
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
     </section>
   );
 }

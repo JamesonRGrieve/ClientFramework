@@ -29,12 +29,11 @@ describe('WatchListPage', () => {
     expect(view.getByText(/not endorsed or certified by TMDB/)).toBeInTheDocument();
   });
 
-  it('finds a film and adds it, wanted by you', async () => {
+  it('finds a film as you type and adds it, wanted by you', async () => {
     const store = mediaFixture();
     const user = userEvent.setup();
     const view = renderMedia(<WatchListPage people={PEOPLE} />, store);
     await user.type(await view.findByLabelText('Find a film'), 'fellowship');
-    await user.click(view.getByRole('button', { name: 'Search' }));
     await user.click(await view.findByRole('button', { name: 'Add The Fellowship of the Ring (2001)' }));
     expect(
       await within(view.getByRole('list', ON_LIST)).findByText('The Fellowship of the Ring (2001)'),
