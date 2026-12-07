@@ -64,6 +64,32 @@ const rulesOf = (configs) => mergeRules(...configs.map((config) => config.rules 
 const nextBase = nextCoreWebVitals.find((config) => config.name === 'next');
 const importTypescript = importPluginLegacy.configs.typescript;
 
+// eslint-import-resolver-typescript's own condition list (3.10.1, lib/index.js), led by
+// zephyrex-source: import/* rules resolve zephyrex to its source, as tsc and vitest do. Through the
+// default conditions they read zephyrex's dist/, so a subpath added since the last compile is
+// "unresolved" until someone compiles (zc-chk2, 2026-12-06: 86 import/no-unresolved warnings for
+// zephyrex/ui/list-status and zephyrex/ui/problem-text against a dist/ from the day before).
+const RESOLVER_CONDITIONS = [
+  'zephyrex-source',
+  'types',
+  'import',
+  'esm2020',
+  'es2020',
+  'es2015',
+  'require',
+  'node',
+  'node-addons',
+  'browser',
+  'default',
+];
+// eslint-config-next keys each resolver by its resolved path.
+const nextResolvers = Object.fromEntries(
+  Object.entries(nextBase.settings['import/resolver']).map(([resolver, options]) => [
+    resolver,
+    resolver.includes('eslint-import-resolver-typescript') ? { ...options, conditionNames: RESOLVER_CONDITIONS } : options,
+  ]),
+);
+
 const presetRules = mergeRules(
   rulesOf(nextCoreWebVitals),
   prettierConfig.rules,
@@ -140,7 +166,7 @@ export default [
       ...nextBase.settings,
       ...importTypescript.settings,
       'import/parsers': { ...nextBase.settings['import/parsers'], ...importTypescript.settings['import/parsers'] },
-      'import/resolver': { ...nextBase.settings['import/resolver'], ...importTypescript.settings['import/resolver'] },
+      'import/resolver': { ...nextResolvers, ...importTypescript.settings['import/resolver'] },
       // Workspace packages resolve into packages/ rather than node_modules; they are dependencies
       // all the same, as they are for any app that installs them.
       'import/external-module-folders': [...importTypescript.settings['import/external-module-folders'], 'packages'],
@@ -476,9 +502,12 @@ export default [
       curly: ['warn', 'all'],
       'prefer-template': 'warn',
       'no-throw-literal': 'warn',
-      // `allowUnsafeDynamicCyclicDependency` lets a deliberate `import()`-based
-      // cycle break stand (e.g. MarkdownBlock <-> CodeBlock recursive rendering).
-      'import/no-cycle': ['warn', { maxDepth: 4, ignoreExternal: true, allowUnsafeDynamicCyclicDependency: true }],
+      // Import cycles are dependency-cruiser's gate (.dependency-cruiser.cjs, no-circular): it has
+      // no depth limit and counts type-only imports, so it finds every cycle this rule found at
+      // maxDepth 4 and more. This rule walked each file's import graph again in every file, and
+      // took 78 to 85 percent of the lint ratchet's time (2026-12-05 trace: 349 of 447 s on
+      // packages/zephyrex, 252 of 297 s on packages/genealogy) without a finding.
+      'import/no-cycle': 'off',
       'import/no-self-import': 'warn',
       // `next` and `react-syntax-highlighter` ship no exports map, so Node's ESM loader (the
       // compiled dist/) needs their subpaths by file name (`next/navigation.js`); everything

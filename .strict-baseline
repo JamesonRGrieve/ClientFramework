@@ -1,5 +1,5 @@
 {
-  "failingFiles": 10,
-  "totalErrors": 36,
-  "strict": false
+  "failingFiles": 0,
+  "totalErrors": 0,
+  "strict": true
 }

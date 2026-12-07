@@ -39,82 +39,102 @@
   "exports": {
     "./biome": "./gates/biome-config.json",
     ".": {
+      "zephyrex-source": "./src/lib/zephyrex/index.js",
       "types": "./dist/lib/zephyrex/index.d.ts",
       "default": "./dist/lib/zephyrex/index.js"
     },
     "./types": {
+      "zephyrex-source": "./src/lib/zephyrex/types.js",
       "types": "./dist/lib/zephyrex/types.d.ts",
       "default": "./dist/lib/zephyrex/types.js"
     },
     "./hooks": {
+      "zephyrex-source": "./src/lib/zephyrex/hooks.js",
       "types": "./dist/lib/zephyrex/hooks.d.ts",
       "default": "./dist/lib/zephyrex/hooks.js"
     },
     "./hooks/api": {
+      "zephyrex-source": "./src/hooks/api/index.js",
       "types": "./dist/hooks/api/index.d.ts",
       "default": "./dist/hooks/api/index.js"
     },
     "./hooks/*": {
+      "zephyrex-source": "./src/hooks/*.js",
       "types": "./dist/hooks/*.d.ts",
       "default": "./dist/hooks/*.js"
     },
     "./log": {
+      "zephyrex-source": "./src/lib/log.js",
       "types": "./dist/lib/log.d.ts",
       "default": "./dist/lib/log.js"
     },
     "./client": {
+      "zephyrex-source": "./src/lib/zephyrex/client.js",
       "types": "./dist/lib/zephyrex/client.d.ts",
       "default": "./dist/lib/zephyrex/client.js"
     },
     "./middleware": {
+      "zephyrex-source": "./src/lib/zephyrex/createMiddleware.js",
       "types": "./dist/lib/zephyrex/createMiddleware.d.ts",
       "default": "./dist/lib/zephyrex/createMiddleware.js"
     },
     "./next-config": {
+      "zephyrex-source": "./src/lib/zephyrex/nextConfig.js",
       "types": "./dist/lib/zephyrex/nextConfig.d.ts",
       "default": "./dist/lib/zephyrex/nextConfig.js"
     },
     "./publicEnv": {
+      "zephyrex-source": "./src/lib/zephyrex/publicEnv.js",
       "types": "./dist/lib/zephyrex/publicEnv.d.ts",
       "default": "./dist/lib/zephyrex/publicEnv.js"
     },
     "./api": {
+      "zephyrex-source": "./src/lib/api/index.js",
       "types": "./dist/lib/api/index.d.ts",
       "default": "./dist/lib/api/index.js"
     },
     "./utils": {
+      "zephyrex-source": "./src/lib/utils.js",
       "types": "./dist/lib/utils.d.ts",
       "default": "./dist/lib/utils.js"
     },
     "./testing": {
+      "zephyrex-source": "./src/testing/index.js",
       "types": "./dist/testing/index.d.ts",
       "default": "./dist/testing/index.js"
     },
     "./testing/setup": {
+      "zephyrex-source": "./src/testing/setup.js",
       "types": "./dist/testing/setup.d.ts",
       "default": "./dist/testing/setup.js"
     },
     "./testing/msw": {
+      "zephyrex-source": "./src/testing/msw.js",
       "types": "./dist/testing/msw.d.ts",
       "default": "./dist/testing/msw.js"
     },
     "./extensions": {
+      "zephyrex-source": "./src/lib/zephyrex/extensions/index.js",
       "types": "./dist/lib/zephyrex/extensions/index.d.ts",
       "default": "./dist/lib/zephyrex/extensions/index.js"
     },
     "./extensions/*": {
+      "zephyrex-source": "./src/lib/zephyrex/extensions/*/index.js",
       "types": "./dist/lib/zephyrex/extensions/*/index.d.ts",
       "default": "./dist/lib/zephyrex/extensions/*/index.js"
     },
     "./pages/*": {
+      "zephyrex-source": "./src/lib/zephyrex/pages/*/index.js",
       "types": "./dist/lib/zephyrex/pages/*/index.d.ts",
       "default": "./dist/lib/zephyrex/pages/*/index.js"
     },
     "./ui/*": {
+      "zephyrex-source": "./src/components/ui/*.js",
       "types": "./dist/components/ui/*.d.ts",
       "default": "./dist/components/ui/*.js"
     },
     "./components/*": {
+      "zephyrex-source": "./src/components/*.js",
       "types": "./dist/components/*.d.ts",
       "default": "./dist/components/*.js"
     },
