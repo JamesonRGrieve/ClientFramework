@@ -8,4 +8,4 @@ export { UserPage, type UserPageProps } from './UserPage';
 export { Account } from './account/Account';
 export { Manage, type ManageProps } from './account/Manage';
 export { Profile } from './account/Profile';
-export { useProfile, type ProfileState } from './account/useProfile';
+export { type ProfileState, type Retained, useProfile } from './account/useProfile';
