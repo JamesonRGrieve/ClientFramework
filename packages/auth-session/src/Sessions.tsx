@@ -5,8 +5,7 @@ import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { type ReactElement, useCallback, useState } from 'react';
-import useSWR from 'swr';
-import { GuardedConflict, useClient, useGuardedSave, writeProblem } from 'zephyrex';
+import { GuardedConflict, useClient, useGuardedSave, useList, writeProblem } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { z } from 'zod';
 
@@ -81,9 +80,7 @@ function SessionRow({
 /** The signed-in user's active sessions, each of which they can sign out. */
 export function Sessions(): ReactElement {
   const client = useClient();
-  const sessions = useSWR<Session[], Error>(client.url(SESSIONS_ENDPOINT), async () =>
-    client.list(SESSIONS_ENDPOINT, 'sessions', SessionSchema),
-  );
+  const sessions = useList(SESSIONS_ENDPOINT, 'sessions', SessionSchema);
   const active = (sessions.data ?? []).filter((session) => session.is_active && session.revoked !== true);
   const { mutate: refreshSessions } = sessions;
   const [problem, setProblem] = useState<string | null>(null);

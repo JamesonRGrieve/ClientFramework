@@ -3,7 +3,15 @@
 
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse } from 'swr';
-import { ApiError, type GuardedSave, serverInstant, useClient, useGuardedSave, type ZephyrexClient } from 'zephyrex';
+import {
+  ApiError,
+  type GuardedSave,
+  serverInstant,
+  useClient,
+  useGuardedSave,
+  useList,
+  type ZephyrexClient,
+} from 'zephyrex';
 import { PersonSchema } from 'zephyrex/pages/team';
 import { z } from 'zod';
 
@@ -84,12 +92,9 @@ const sentAt = ({ created_at: created }: Pick<Message, 'created_at'>): number =>
 
 /** Every conversation the user is in, the most recently changed first. */
 export function useConversations(): SWRResponse<Conversation[], Error> {
-  const client = useClient();
-  return useSWR<Conversation[], Error>(client.url(CONVERSATION_ENDPOINT), async () =>
-    (await client.list(CONVERSATION_ENDPOINT, 'conversations', ConversationSchema)).sort(
-      (a, b) => changedAt(b) - changedAt(a),
-    ),
-  );
+  return useList(CONVERSATION_ENDPOINT, 'conversations', ConversationSchema, {
+    sort: (a, b) => changedAt(b) - changedAt(a),
+  });
 }
 
 /** One conversation, or `null` when it doesn't exist or the user isn't in it (the server answers 404 for both). */
@@ -112,23 +117,17 @@ export function useConversation(id: string): SWRResponse<Conversation | null, Er
  * user as the viewer may see them.
  */
 export function useParticipants(conversationId?: string): SWRResponse<Participant[], Error> {
-  const client = useClient();
   const params = conversationId === undefined ? WITH_USER : { conversation_id: conversationId, ...WITH_USER };
-  return useSWR<Participant[], Error>(client.url(PARTICIPANT_ENDPOINT, params), async () =>
-    client.list(PARTICIPANT_ENDPOINT, 'conversation_users', ParticipantSchema, params),
-  );
+  return useList(PARTICIPANT_ENDPOINT, 'conversation_users', ParticipantSchema, { params });
 }
 
 /** A conversation's messages, oldest first, with their authors; asked again every few seconds. */
 export function useMessages(conversationId: string): SWRResponse<Message[], Error> {
-  const client = useClient();
-  const params = { conversation_id: conversationId, ...WITH_USER };
-  return useSWR<Message[], Error>(
-    client.url(MESSAGE_ENDPOINT, params),
-    async () =>
-      (await client.list(MESSAGE_ENDPOINT, 'messages', MessageSchema, params)).sort((a, b) => sentAt(a) - sentAt(b)),
-    { refreshInterval: MESSAGE_REFRESH_MS },
-  );
+  return useList(MESSAGE_ENDPOINT, 'messages', MessageSchema, {
+    params: { conversation_id: conversationId, ...WITH_USER },
+    sort: (a, b) => sentAt(a) - sentAt(b),
+    swr: { refreshInterval: MESSAGE_REFRESH_MS },
+  });
 }
 
 /** Starts a group chat owned by the user; resolves to what the server stored. */

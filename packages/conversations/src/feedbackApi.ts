@@ -2,8 +2,8 @@
 'use client';
 
 import { useCallback } from 'react';
-import useSWR, { type SWRResponse } from 'swr';
-import { type GuardedSave, useClient, useGuardedSave, useUser, type ZephyrexClient } from 'zephyrex';
+import type { SWRResponse } from 'swr';
+import { type GuardedSave, useClient, useGuardedSave, useList, useUser, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 
 export const FEEDBACK_ENDPOINT = '/v1/feedback';
@@ -28,12 +28,11 @@ const feedbackPath = (id: string): string => `${FEEDBACK_ENDPOINT}/${encodeURICo
 
 /** The feedback the signed-in user has given, on any message; nothing is asked before they are known. */
 export function useMyFeedback(): SWRResponse<Feedback[], Error> {
-  const client = useClient();
   const { data: user } = useUser();
-  const params = { user_id: user?.id ?? '' };
-  return useSWR<Feedback[], Error>(user === undefined ? null : client.url(FEEDBACK_ENDPOINT, params), async () =>
-    client.list(FEEDBACK_ENDPOINT, 'feedbacks', FeedbackSchema, params),
-  );
+  return useList(FEEDBACK_ENDPOINT, 'feedbacks', FeedbackSchema, {
+    params: { user_id: user?.id ?? '' },
+    enabled: user !== undefined,
+  });
 }
 
 /** Rates a message as the user, with no note. */

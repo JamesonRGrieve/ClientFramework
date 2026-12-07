@@ -3,7 +3,7 @@
 
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse } from 'swr';
-import { type GuardedSave, serverInstant, useClient, useGuardedSave, type ZephyrexClient } from 'zephyrex';
+import { type GuardedSave, serverInstant, useClient, useGuardedSave, useList, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 
 export const TRIGGER_ENDPOINT = '/v1/invocation-trigger';
@@ -125,22 +125,16 @@ const newestFirst = (a: Turn, b: Turn): number =>
 
 /** The agent's triggers. */
 export function useTriggers(agentId: string): SWRResponse<Trigger[], Error> {
-  const client = useClient();
-  const params = { agent_id: agentId };
-  return useSWR<Trigger[], Error>(client.url(TRIGGER_ENDPOINT, params), async () =>
-    client.list(TRIGGER_ENDPOINT, 'invocation_triggers', TriggerSchema, params),
-  );
+  return useList(TRIGGER_ENDPOINT, 'invocation_triggers', TriggerSchema, { params: { agent_id: agentId } });
 }
 
 /** The agent's turns, newest first, read again every few seconds while they run. */
 export function useTurns(agentId: string): SWRResponse<Turn[], Error> {
-  const client = useClient();
-  const params = { agent_id: agentId };
-  return useSWR<Turn[], Error>(
-    client.url(INSTANCE_ENDPOINT, params),
-    async () => (await client.list(INSTANCE_ENDPOINT, 'invocation_instances', TurnSchema, params)).sort(newestFirst),
-    { refreshInterval: TURN_REFRESH_MS },
-  );
+  return useList(INSTANCE_ENDPOINT, 'invocation_instances', TurnSchema, {
+    params: { agent_id: agentId },
+    sort: newestFirst,
+    swr: { refreshInterval: TURN_REFRESH_MS },
+  });
 }
 
 /** A turn's activities as trees. */

@@ -2,7 +2,7 @@
 'use client';
 
 import useSWR, { type SWRResponse } from 'swr';
-import { useClient, type ZephyrexClient } from 'zephyrex';
+import { useClient, useList, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 import { type Gift, GiftSchema, type GiftStatus, ShopLinkSchema } from './giftsModel';
 
@@ -11,8 +11,7 @@ const SHOP_LINK = '/v1/gifts/shop-link';
 
 /** The signed-in user's own gift ideas. */
 export function useGifts(): SWRResponse<Gift[], Error> {
-  const client = useClient();
-  return useSWR<Gift[], Error>(client.url(GIFT_ENDPOINT), async () => client.list(GIFT_ENDPOINT, 'gifts', GiftSchema));
+  return useList(GIFT_ENDPOINT, 'gifts', GiftSchema);
 }
 
 /** A search at the shop for `query`, carrying the operator's tag; nothing until there is a query. */

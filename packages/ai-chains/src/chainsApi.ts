@@ -3,7 +3,15 @@
 
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse } from 'swr';
-import { ApiError, type GuardedSave, serverInstant, useClient, useGuardedSave, type ZephyrexClient } from 'zephyrex';
+import {
+  ApiError,
+  type GuardedSave,
+  serverInstant,
+  useClient,
+  useGuardedSave,
+  useList,
+  type ZephyrexClient,
+} from 'zephyrex';
 import { z } from 'zod';
 
 export const CHAIN_ENDPOINT = '/v1/chain';
@@ -127,10 +135,7 @@ const byRunOrder = (a: ChainStep, b: ChainStep): number => a.position - b.positi
 
 /** The chains the user can see, favourites first. */
 export function useChains(): SWRResponse<Chain[], Error> {
-  const client = useClient();
-  return useSWR<Chain[], Error>(client.url(CHAIN_ENDPOINT), async () =>
-    (await client.list(CHAIN_ENDPOINT, 'chains', ChainSchema)).sort(byFavouriteThenName),
-  );
+  return useList(CHAIN_ENDPOINT, 'chains', ChainSchema, { sort: byFavouriteThenName });
 }
 
 /** One chain, or `null` when it doesn't exist or isn't the user's to see (the server answers 404 for both). */
@@ -150,36 +155,24 @@ export function useChain(id: string): SWRResponse<Chain | null, Error> {
 
 /** The chain's steps in the order they run. */
 export function useChainSteps(chainId: string): SWRResponse<ChainStep[], Error> {
-  const client = useClient();
-  const params = { chain_id: chainId };
-  return useSWR<ChainStep[], Error>(client.url(CHAIN_STEP_ENDPOINT, params), async () =>
-    (await client.list(CHAIN_STEP_ENDPOINT, 'chain_steps', ChainStepSchema, params)).sort(byRunOrder),
-  );
+  return useList(CHAIN_STEP_ENDPOINT, 'chain_steps', ChainStepSchema, { params: { chain_id: chainId }, sort: byRunOrder });
 }
 
 /** The chain's runs, newest first, read again every few seconds while one may still be running. */
 export function useChainRuns(chainId: string): SWRResponse<ChainRun[], Error> {
-  const client = useClient();
-  const params = { chain_id: chainId };
-  return useSWR<ChainRun[], Error>(
-    client.url(CHAIN_RUN_ENDPOINT, params),
-    async () =>
-      (await client.list(CHAIN_RUN_ENDPOINT, 'chain_runs', ChainRunSchema, params)).sort(
-        (a, b) => createdAt(b) - createdAt(a),
-      ),
-    { refreshInterval: RUN_REFRESH_MS },
-  );
+  return useList(CHAIN_RUN_ENDPOINT, 'chain_runs', ChainRunSchema, {
+    params: { chain_id: chainId },
+    sort: (a, b) => createdAt(b) - createdAt(a),
+    swr: { refreshInterval: RUN_REFRESH_MS },
+  });
 }
 
 /** The steps a run executed, in the order they ran. */
 export function useStepResults(runId: string): SWRResponse<StepResult[], Error> {
-  const client = useClient();
-  const params = { chain_run_id: runId };
-  return useSWR<StepResult[], Error>(client.url(STEP_RESULT_ENDPOINT, params), async () =>
-    (await client.list(STEP_RESULT_ENDPOINT, 'chain_step_results', StepResultSchema, params)).sort(
-      (a, b) => a.sequence - b.sequence,
-    ),
-  );
+  return useList(STEP_RESULT_ENDPOINT, 'chain_step_results', StepResultSchema, {
+    params: { chain_run_id: runId },
+    sort: (a, b) => a.sequence - b.sequence,
+  });
 }
 
 /** What a new chain is made from; its bounds are the server's defaults until raised. */

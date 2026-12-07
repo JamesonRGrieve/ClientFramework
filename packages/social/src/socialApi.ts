@@ -2,7 +2,7 @@
 'use client';
 
 import useSWR, { type SWRResponse } from 'swr';
-import { ApiError, useClient } from 'zephyrex';
+import { ApiError, useClient, useList } from 'zephyrex';
 import { z } from 'zod';
 
 export const SOCIAL_PUBLICATION_ENDPOINT = '/v1/social_publication';
@@ -37,10 +37,7 @@ const byNewest = (a: SocialPublication, b: SocialPublication): number => b.publi
 
 /** Every post the signed-in user can see (from the accounts they can see), newest first. */
 export function useSocialPublications(): SWRResponse<SocialPublication[], Error> {
-  const client = useClient();
-  return useSWR<SocialPublication[], Error>(client.url(SOCIAL_PUBLICATION_ENDPOINT), async () =>
-    (await client.list(SOCIAL_PUBLICATION_ENDPOINT, 'social_publications', SocialPublicationSchema)).sort(byNewest),
-  );
+  return useList(SOCIAL_PUBLICATION_ENDPOINT, 'social_publications', SocialPublicationSchema, { sort: byNewest });
 }
 
 /** One post, or `null` when it doesn't exist or isn't the user's to see (the server answers 404 for both). */
