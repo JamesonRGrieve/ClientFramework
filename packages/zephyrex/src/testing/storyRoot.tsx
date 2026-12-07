@@ -1,6 +1,6 @@
 'use client';
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { ComponentType, ReactElement, ReactNode } from 'react';
+import { type ComponentType, type ReactElement, type ReactNode, useEffect, useState } from 'react';
 import { SWRConfig } from 'swr';
 import { ZephyrexProvider } from '../lib/zephyrex/ZephyrexProvider';
 import type { ZephyrexConfig } from '../lib/zephyrex/types';
@@ -35,3 +35,36 @@ export const withSignedIn = (Story: ComponentType): ReactElement => {
   withSession();
   return <Story />;
 };
+
+/**
+ * A Storybook decorator for a signed-out story: the session's CSRF cookie cleared, as signing out
+ * leaves the browser, so a cookie an earlier story set doesn't sign this one in.
+ */
+export const withSignedOut = (Story: ComponentType): ReactElement => {
+  withSession()();
+  return <Story />;
+};
+
+/**
+ * An async server page (TeamPage, UserPage) rendered in a story: `page` is called once, and what it
+ * resolves to shows when it settles, "Loading…" until then.
+ */
+export function ServerPage({ page }: { page: () => Promise<ReactNode> }): ReactNode {
+  // The first page given: a story passes a new arrow each render, and the page is asked for once.
+  const [load] = useState(() => page);
+  const [rendered, setRendered] = useState<{ node: ReactNode } | null>(null);
+  useEffect(() => {
+    let live = true;
+    const settle = async (): Promise<void> => {
+      const node = await load();
+      if (live) {
+        setRendered({ node });
+      }
+    };
+    void settle();
+    return () => {
+      live = false;
+    };
+  }, [load]);
+  return rendered === null ? <p className='p-4 text-sm text-muted-foreground'>Loading…</p> : rendered.node;
+}

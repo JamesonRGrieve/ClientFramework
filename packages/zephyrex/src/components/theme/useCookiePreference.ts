@@ -29,8 +29,8 @@ export function useCookiePreference({
   defaults,
   initialValue,
   target = 'body',
-  normalize = (v) => v,
-  shouldAddClass = () => true,
+  normalize = (v: string): string => v,
+  shouldAddClass = (): boolean => true,
 }: CookiePreferenceOptions): CookiePreferenceResult {
   const [options] = useState(() => Array.from(new Set([...defaults])));
 
