@@ -508,6 +508,10 @@ export default [
       // took 78 to 85 percent of the lint ratchet's time (2026-12-05 trace: 349 of 447 s on
       // packages/zephyrex, 252 of 297 s on packages/genealogy) without a finding.
       'import/no-cycle': 'off',
+      // tsc already checks every name read through a namespace import, and typescript-eslint
+      // advises this rule off for TypeScript. It was 381 of the 685 s ESLint spent in rules over
+      // the tree, without a finding (2026-12-07, zc-lintprof).
+      'import/namespace': 'off',
       'import/no-self-import': 'warn',
       // `next` and `react-syntax-highlighter` ship no exports map, so Node's ESM loader (the
       // compiled dist/) needs their subpaths by file name (`next/navigation.js`); everything

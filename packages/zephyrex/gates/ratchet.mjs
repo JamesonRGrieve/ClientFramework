@@ -9,9 +9,9 @@
  * strict metric broke), 2 the measurement or the baseline could not be read.
  */
 import { execSync } from 'node:child_process';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { isAbsolute, relative, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 
 const UPDATE = process.argv.slice(2).includes('--update');
 
@@ -34,12 +34,22 @@ export function runTool(command, options) {
 /** runTool, with how the tool ended: its exit status, the signal that killed it, whether it was silent. */
 function exec(command, { stderr = true, maxBuffer = 256 * 1024 * 1024 } = {}) {
   try {
-    const printed = execSync(command, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer, shell: '/bin/bash' });
+    const printed = execSync(command, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      maxBuffer,
+      shell: '/bin/bash',
+    });
     return { printed, status: 0, signal: null, silent: printed === '' };
   } catch (error) {
     const out = error.stdout?.toString() ?? '';
     const err = error.stderr?.toString() ?? '';
-    return { printed: `${out}${stderr ? err : ''}`, status: error.status ?? null, signal: error.signal ?? null, silent: `${out}${err}`.trim() === '' };
+    return {
+      printed: `${out}${stderr ? err : ''}`,
+      status: error.status ?? null,
+      signal: error.signal ?? null,
+      silent: `${out}${err}`.trim() === '',
+    };
   }
 }
 
@@ -84,7 +94,20 @@ export function runJsonReport(name, command) {
         2,
       );
     }
-    fail(name, [`FAIL: the tool wrote no report (it crashed). End of its output:`, printed.slice(-2000)], 2);
+    // A worker past V8's heap limit (ERR_WORKER_OUT_OF_MEMORY) is not the cgroup's OOM killer:
+    // memory is free, one heap is full. ESLint then exits 2 without a report.
+    const heap = /JS heap out of memory|ERR_WORKER_OUT_OF_MEMORY/.test(printed);
+    fail(
+      name,
+      [
+        heap
+          ? `FAIL: the tool wrote no report: a worker reached V8's heap limit (memory was not the cgroup's). Lint: fewer packages per run (LINT_BATCH=4).`
+          : 'FAIL: the tool wrote no report (it crashed).',
+        'End of its output:',
+        printed.slice(-2000),
+      ],
+      2,
+    );
   }
   const raw = readFileSync(out, 'utf8');
   rmSync(out);
@@ -93,6 +116,42 @@ export function runJsonReport(name, command) {
     return JSON.parse(raw.slice(Math.max(0, raw.search(/[[{]/))));
   } catch (error) {
     return fail(name, ['could not parse the tool JSON report:', error.message, raw.slice(0, 1000)], 2);
+  }
+}
+
+/**
+ * In the framework's own workspace, fails the ratchet with status 2 when packages/zephyrex/dist is
+ * older than the source it compiles from. Each extension package's program reads zephyrex from its
+ * declarations (tsconfig.package.json), so a stale dist/ leaves the newest exports unresolved and
+ * moves the lint and type-coverage counts (2026-12-07, zc-chk3: lint 130 -> 298 on a two-day-old
+ * dist/). `pnpm check` compiles zephyrex first; this catches the ratchet run on its own. An app,
+ * with no packages/zephyrex/src, is not checked.
+ */
+export function requireFreshFrameworkDist(name, root = '.') {
+  const src = join(root, 'packages/zephyrex/src');
+  if (!existsSync(src)) {
+    return;
+  }
+  const stamp = join(root, 'packages/zephyrex/dist/lib/zephyrex/index.d.ts');
+  const built = existsSync(stamp) ? statSync(stamp).mtimeMs : 0;
+  // What the compile reads (tsconfig.compile.json): no tests, stories or docs.
+  const compiled = (file) => /\.(tsx?|css)$/.test(file) && !/\.(test|stories)\.tsx?$/.test(file);
+  const stale = readdirSync(src, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && compiled(entry.name) && !entry.parentPath.includes('__tests__'))
+    .map((entry) => join(entry.parentPath, entry.name))
+    .filter((file) => statSync(file).mtimeMs > built);
+  if (stale.length > 0) {
+    fail(
+      name,
+      [
+        built === 0
+          ? 'FAIL: packages/zephyrex/dist is missing: compile zephyrex first (pnpm --filter zephyrex compile).'
+          : `FAIL: packages/zephyrex/dist is older than ${stale.length} source file(s): compile zephyrex first (pnpm --filter zephyrex compile).`,
+        'The extension packages read zephyrex from dist/, so a stale one moves this count.',
+        ...stale.slice(0, 5).map((file) => `  newer: ${relative(root, file)}`),
+      ],
+      2,
+    );
   }
 }
 
