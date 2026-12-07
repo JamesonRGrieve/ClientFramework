@@ -27,6 +27,7 @@ COPY packages/auth-session/package.json ./packages/auth-session/
 COPY packages/book/package.json ./packages/book/
 COPY packages/conversations/package.json ./packages/conversations/
 COPY packages/ecommerce/package.json ./packages/ecommerce/
+COPY packages/entitlements/package.json ./packages/entitlements/
 COPY packages/erp/package.json ./packages/erp/
 COPY packages/genealogy/package.json ./packages/genealogy/
 COPY packages/health/package.json ./packages/health/
