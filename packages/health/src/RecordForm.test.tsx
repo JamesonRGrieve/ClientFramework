@@ -43,6 +43,32 @@ describe('RecordForm', () => {
     expect(onSubmit).toHaveBeenCalledOnce();
   });
 
+  it('shows a named scale as one tap per value, in the tones the app gives it', async () => {
+    const onEdit = vi.fn<(key: string, value: string) => void>();
+    const user = userEvent.setup();
+    const view = render(
+      <RecordForm
+        type={checkInType}
+        draft={checkInType.draftOf(null)}
+        label='New check-in'
+        tones={{ mood: { 1: 'red', 5: 'green' } }}
+        onEdit={onEdit}
+        onSubmit={vi.fn()}
+      >
+        <button type='submit'>Record</button>
+      </RecordForm>,
+    );
+    const mood = view.getByRole('radiogroup', { name: 'Mood' });
+    expect(within(mood).getAllByRole('radio')).toHaveLength(5);
+    // Only the toned values carry a bar; Awful's is red.
+    expect(mood.querySelectorAll('[data-tone-bar]')).toHaveLength(2);
+    expect(within(mood).getByRole('radio', { name: /Awful/ }).closest('label')?.style.getPropertyValue('--tone')).toBe(
+      'red',
+    );
+    await user.click(within(mood).getByRole('radio', { name: /Great/ }));
+    expect(onEdit).toHaveBeenLastCalledWith('mood', '5');
+  });
+
   it('offers one-tap times beside the picker, and the suggestions before the box', async () => {
     const onEdit = vi.fn<(key: string, value: string) => void>();
     const user = userEvent.setup();

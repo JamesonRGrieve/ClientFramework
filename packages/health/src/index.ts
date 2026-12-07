@@ -20,4 +20,4 @@ export {
 export type { Activity, CheckIn, Meal, Sleep, Weight } from './healthModel';
 export { activityType, checkInType, mealType, RECORD_TYPES, sleepType, weightType } from './recordTypes';
 export type { HealthRow, RecordType } from './records';
-export type { Suggestion, Suggestions } from './RecordForm';
+export type { FieldTones, Suggestion, Suggestions } from './RecordForm';

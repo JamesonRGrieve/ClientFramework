@@ -7,6 +7,7 @@ import { chipGroup } from 'zephyrex/hooks/chipKeys';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { type ReactElement, type ReactNode, type SyntheticEvent, useId } from 'react';
+import { Scale } from 'zephyrex/ui/scale';
 import { Textarea } from 'zephyrex/ui/textarea';
 import { type Draft, type FieldSpec, fieldProblem, quickTimes } from './fields';
 import type { HealthRow, RecordType } from './records';
@@ -20,53 +21,12 @@ export function draftProblem<T extends HealthRow>(type: RecordType<T>, draft: Dr
   return fieldProblem(type.fields, draft) ?? type.problemOf?.(draft) ?? null;
 }
 
-/**
- * A whole number from a short range, each value named (a mood: Awful … Great): one tap, the words
- * visible, the number kept underneath. Radios, so arrow keys and the label work as usual.
- */
-function Scale({
-  id,
-  labels,
-  min,
-  value,
-  onChange,
-}: {
-  id: string;
-  labels: readonly string[];
-  min: number;
-  value: string;
-  onChange: (value: string) => void;
-}): ReactElement {
-  return (
-    <div role='radiogroup' aria-labelledby={`${id}-label`} className='grid grid-cols-5 gap-1.5'>
-      {labels.map((word, index) => {
-        const option = String(min + index);
-        return (
-          <label
-            key={option}
-            className='flex cursor-pointer flex-col items-center gap-1 rounded-lg border px-1 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:checked]:text-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring'
-          >
-            <input
-              type='radio'
-              className='sr-only'
-              name={id}
-              value={option}
-              checked={value === option}
-              onChange={() => onChange(option)}
-            />
-            <span className='text-base font-semibold tabular-nums text-foreground'>{option}</span>
-            {word}
-          </label>
-        );
-      })}
-    </div>
-  );
-}
-
 /** A one-tap value for a text field: its text, or a person, shown with their avatar (coloured by id or tone). */
 export type Suggestion = string | { value: string; id?: string | undefined; tone?: number | undefined };
 /** Per field key, the values a text field offers one tap each (e.g. the people in your tree). */
 export type Suggestions = Readonly<Record<string, readonly Suggestion[]>>;
+/** Per field key, a CSS colour per whole value of a scale (a mood red through green, as the app's history shows it). */
+export type FieldTones = Readonly<Record<string, Readonly<Record<number, string>>>>;
 const suggestionText = (suggestion: Suggestion): string => (typeof suggestion === 'string' ? suggestion : suggestion.value);
 
 const SUGGESTION =
@@ -80,6 +40,7 @@ function FieldInput<T>({
   value,
   onChange,
   suggestions = [],
+  tones,
 }: {
   field: FieldSpec<T>;
   id: string;
@@ -87,6 +48,8 @@ function FieldInput<T>({
   onChange: (value: string) => void;
   /** Values a single-line text field offers one tap each (e.g. the people in your tree). */
   suggestions?: readonly Suggestion[] | undefined;
+  /** A scale's colour per whole value. */
+  tones?: Readonly<Record<number, string>> | undefined;
 }): ReactElement {
   const required = field.required === true;
   switch (field.input) {
@@ -119,7 +82,17 @@ function FieldInput<T>({
       );
     case 'number':
       if (field.labels?.length === field.max - field.min + 1) {
-        return <Scale id={id} labels={field.labels} min={field.min} value={value} onChange={onChange} />;
+        return (
+          <Scale
+            name={id}
+            labelledBy={`${id}-label`}
+            labels={field.labels}
+            min={field.min}
+            value={value}
+            onChange={onChange}
+            tones={tones}
+          />
+        );
       }
       return (
         <Input
@@ -217,6 +190,7 @@ export function RecordForm<T extends HealthRow>({
   label,
   children,
   suggestions = {},
+  tones = {},
   stacked = false,
 }: {
   type: RecordType<T>;
@@ -229,6 +203,8 @@ export function RecordForm<T extends HealthRow>({
   children: ReactNode;
   /** Per field key, values a text field offers one tap each. */
   suggestions?: Suggestions | undefined;
+  /** Per field key, a scale's colour per whole value. */
+  tones?: FieldTones | undefined;
   /** One field per row, for a narrow column. */
   stacked?: boolean;
 }): ReactElement {
@@ -254,6 +230,7 @@ export function RecordForm<T extends HealthRow>({
               value={draft[field.key] ?? ''}
               onChange={(value) => onEdit(field.key, value)}
               suggestions={suggestions[field.key]}
+              tones={tones[field.key]}
             />
           </div>
         ))}
