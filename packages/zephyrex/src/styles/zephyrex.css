@@ -26,13 +26,10 @@
   --color-ring: hsl(var(--ring));
   --color-background: hsl(var(--background));
   --color-foreground: hsl(var(--foreground));
-
   --color-primary: hsl(var(--primary));
   --color-primary-foreground: hsl(var(--primary-foreground));
-
   --color-secondary: hsl(var(--secondary));
   --color-secondary-foreground: hsl(var(--secondary-foreground));
-
   --color-destructive: hsl(var(--destructive));
   --color-destructive-foreground: hsl(var(--destructive-foreground));
   --color-person-1: hsl(var(--person-1));
@@ -44,28 +41,20 @@
   --color-person-7: hsl(var(--person-7));
   --color-person-8: hsl(var(--person-8));
   --color-person-foreground: hsl(var(--person-foreground));
-
   --color-muted: hsl(var(--muted));
   --color-muted-foreground: hsl(var(--muted-foreground));
-
   --color-accent: hsl(var(--accent));
   --color-accent-foreground: hsl(var(--accent-foreground));
-
   --color-success: hsl(var(--success));
   --color-success-foreground: hsl(var(--success-foreground));
-
   --color-warning: hsl(var(--warning));
   --color-warning-foreground: hsl(var(--warning-foreground));
-
   --color-info: hsl(var(--info));
   --color-info-foreground: hsl(var(--info-foreground));
-
   --color-popover: hsl(var(--popover));
   --color-popover-foreground: hsl(var(--popover-foreground));
-
   --color-card: hsl(var(--card));
   --color-card-foreground: hsl(var(--card-foreground));
-
   --color-sidebar: hsl(var(--sidebar-background));
   --color-sidebar-foreground: hsl(var(--sidebar-foreground));
   --color-sidebar-primary: hsl(var(--sidebar-primary));
@@ -74,11 +63,9 @@
   --color-sidebar-accent-foreground: hsl(var(--sidebar-accent-foreground));
   --color-sidebar-border: hsl(var(--sidebar-border));
   --color-sidebar-ring: hsl(var(--sidebar-ring));
-
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
-
   --animate-accordion-down: accordion-down 0.2s ease-out;
   --animate-accordion-up: accordion-up 0.2s ease-out;
 
@@ -90,8 +77,8 @@
 
   /* Custom-scrollbar tokens. Centralised so the body / track / thumb rules
      stay in lockstep and remain customisable per downstream theme. */
-  --scrollbar-thumb: rgba(80, 80, 120, 0.5);
-  --scrollbar-thumb-hover: rgba(80, 80, 120, 0.7);
+  --scrollbar-thumb: rgb(80 80 120 / 50%);
+  --scrollbar-thumb-hover: rgb(80 80 120 / 70%);
   --scrollbar-width: 8px;
   --scrollbar-radius: 6px;
   --container-padding-inline: 2rem;
@@ -101,14 +88,17 @@
     from {
       height: 0;
     }
+
     to {
       height: var(--radix-accordion-content-height);
     }
   }
+
   @keyframes accordion-up {
     from {
       height: var(--radix-accordion-content-height);
     }
+
     to {
       height: 0;
     }
@@ -186,9 +176,11 @@
 @utility container {
   margin-inline: auto;
   padding-inline: var(--container-padding-inline);
+
   @media (width >= --theme(--breakpoint-sm)) {
     max-width: none;
   }
+
   @media (width >= 1400px) {
     max-width: var(--container-max-width);
   }
@@ -220,75 +212,39 @@
   }
 }
 
-@utility icons {
-  & .icon-btn {
+/*
+  The appearance setting (useAppearance) puts `icons` or `labels` on the page: icon buttons show their
+  icon alone, or a filled button with its label beside the icon. Plain rules in the utilities layer
+  (each selector once), so they ship whether or not an app's own source names the classes.
+*/
+@layer utilities {
+  .icons .icon-btn {
     @apply p-2 bg-transparent hover:bg-accent hover:text-accent-foreground;
   }
-  & .icon-btn .label {
+
+  .icons .icon-btn .label {
     @apply hidden;
   }
-  & .icon-btn .icon {
-    @apply h-4 w-4;
-  }
-  & .icon-btn:disabled {
-    @apply opacity-50 pointer-events-none bg-transparent;
-  }
-}
-@utility icon-btn {
-  .icons & {
-    @apply p-2 bg-transparent hover:bg-accent hover:text-accent-foreground;
-  }
-  .icons & .label {
-    @apply hidden;
-  }
-  .icons & .icon {
-    @apply h-4 w-4;
-  }
-  .icons &:disabled {
+
+  .icons .icon-btn:disabled {
     @apply opacity-50 pointer-events-none bg-transparent;
   }
 
-  .labels & {
+  .labels .icon-btn {
     @apply p-2 bg-primary text-primary-foreground hover:bg-primary/90;
   }
-  .labels & .label {
+
+  .labels .icon-btn .label {
     @apply inline-block ml-2;
   }
-  .labels & .icon {
-    @apply h-4 w-4;
-  }
-  .labels &:disabled {
+
+  .labels .icon-btn:disabled {
     @apply opacity-50 pointer-events-none;
   }
-}
-@utility label {
-  .icons .icon-btn & {
-    @apply hidden;
-  }
-  .labels .icon-btn & {
-    @apply inline-block ml-2;
-  }
-}
-@utility icon {
-  .icons .icon-btn & {
+
+  .icons .icon-btn .icon,
+  .labels .icon-btn .icon {
     @apply h-4 w-4;
-  }
-  .labels .icon-btn & {
-    @apply h-4 w-4;
-  }
-}
-@utility labels {
-  & .icon-btn {
-    @apply p-2 bg-primary text-primary-foreground hover:bg-primary/90;
-  }
-  & .icon-btn .label {
-    @apply inline-block ml-2;
-  }
-  & .icon-btn .icon {
-    @apply h-4 w-4;
-  }
-  & .icon-btn:disabled {
-    @apply opacity-50 pointer-events-none;
   }
 }
 
@@ -297,6 +253,7 @@
   .colorblind {
     color-scheme: light;
   }
+
   .dark,
   .colorblind-dark {
     color-scheme: dark;
@@ -426,6 +383,7 @@
     --card-foreground: 0 0% 10%;
     --popover: 0 0% 95%;
     --popover-foreground: 0 0% 4%;
+
     /* 40%, not the dark theme's 57.8%: the light page needs 3:1 for a primary control and 4.5:1 for white text on it. */
     --primary: 0 0% 40%;
     --primary-foreground: 0 0% 100%;
@@ -486,18 +444,22 @@
     --ring: 0 0% 57.8%;
   }
 }
+
 @layer base {
   * {
     @apply border-border;
   }
+
   body {
     @apply bg-background text-foreground;
+
     min-height: 100vh;
     display: flex;
     flex-direction: column;
     scrollbar-width: thin;
     scrollbar-color: var(--scrollbar-thumb) transparent;
   }
+
   .mobile-sidebar {
     padding-bottom: env(safe-area-inset-bottom);
     padding-top: env(safe-area-inset-top);
@@ -539,9 +501,11 @@ body.scrolling ::-webkit-scrollbar {
   border-radius: var(--scrollbar-radius);
   transition: background 0.3s;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: var(--scrollbar-thumb-hover);
 }
+
 ::-webkit-scrollbar-track {
   background: transparent;
 }
