@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
-import { type ConflictField, ConflictPanel, useClient, useDraft, useEditBase, writeProblem } from 'zephyrex';
+import { type ConflictField, GuardedConflict, useClient, useDraft, useEditBase, writeProblem } from 'zephyrex';
 import { variablesIn, variablesWithoutArguments } from './promptModel';
 import { type Argument, createArgument, type Prompt, useArgumentActions, useArguments } from './promptsApi';
 
@@ -73,27 +74,20 @@ function ArgumentRow({ argument, used }: { argument: Argument; used: boolean }):
           Delete
         </Button>
       </form>
-      {update.conflict !== null && (
-        <ConflictPanel
-          conflict={update.conflict}
-          fields={CONFLICT_FIELDS}
-          onResolve={(merged) => {
-            void settle(update.resolve(merged));
-          }}
-          onDiscard={update.discard}
-        />
-      )}
-      {remove.conflict !== null && (
-        <ConflictPanel
-          conflict={remove.conflict}
-          fields={[]}
-          applyLabel='Delete anyway'
-          onResolve={(merged) => {
-            void settle(remove.resolve(merged));
-          }}
-          onDiscard={remove.discard}
-        />
-      )}
+      <GuardedConflict
+        action={update}
+        fields={CONFLICT_FIELDS}
+        onResolve={(writing) => {
+          void settle(writing);
+        }}
+      />
+      <GuardedConflict
+        action={remove}
+        applyLabel='Delete anyway'
+        onResolve={(writing) => {
+          void settle(writing);
+        }}
+      />
       <ProblemText>{problem}</ProblemText>
     </li>
   );
@@ -125,11 +119,7 @@ export function PromptArguments({ prompt }: { prompt: Prompt }): ReactElement {
 
   return (
     <div className='grid gap-4'>
-      {error !== undefined && (
-        <p role='alert' className='text-sm text-destructive'>
-          The arguments could not be loaded: {error.message}
-        </p>
-      )}
+      {error !== undefined && <LoadProblem what='the arguments' error={error} onRetry={refreshArguments} />}
       {error === undefined && args.length === 0 && (
         <ListStatus loading={isLoading}>No arguments: every variable is required.</ListStatus>
       )}

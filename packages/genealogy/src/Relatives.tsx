@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { PersonAvatar } from 'zephyrex/ui/person-avatar';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { chipGroup } from 'zephyrex/hooks/chipKeys';
+import { ChoiceChip } from 'zephyrex/ui/choice-chip';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { SkeletonRows } from 'zephyrex/ui/skeleton';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -11,7 +13,7 @@ import { Label } from '@jgrieve/forms/components/ui/label';
 import Link from 'next/link.js';
 import { type ReactElement, type SyntheticEvent, useCallback, useId, useState } from 'react';
 import { useSWRConfig } from 'swr';
-import { ConflictPanel, useClient, useGuardedSave, useUser, writeProblem } from 'zephyrex';
+import { GuardedConflict, useClient, useGuardedSave, useUser, writeProblem } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from 'zephyrex/ui/dialog';
 import {
@@ -29,7 +31,7 @@ import {
   SIBLING_KINDS,
   useRelationships,
 } from './genealogyApi';
-import { personInitials, personName } from './people';
+import { personName } from './people';
 import { PersonPicker } from './PersonPicker';
 import type { AppTie } from './options';
 import {
@@ -42,11 +44,7 @@ import {
 } from './relationships';
 import { personPath } from './routes';
 import { useGenealogyOptions } from './OptionsProvider';
-import { usePersonColor } from './usePersonColor';
-
-/** A one-tap choice; pressed when chosen. */
-const CHIP =
-  'rounded-full border px-3 py-1 text-sm text-muted-foreground transition-colors hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-foreground';
+import { usePersonTone } from './usePersonColor';
 
 const ROLE_CHOICES: { value: RelativeRole; label: string }[] = [
   { value: 'parent', label: 'Parent' },
@@ -137,7 +135,7 @@ export function AddRelative({
   people: Person[];
   onAdded: () => Promise<void>;
 }): ReactElement {
-  const colorOf = usePersonColor();
+  const toneOf = usePersonTone();
   const ids = { role: useId(), relative: useId(), newName: useId(), detail: useId(), since: useId() };
   const client = useClient();
   const { data: user } = useUser();
@@ -198,7 +196,7 @@ export function AddRelative({
             onChange={setRelativeId}
             placeholder='Choose someone…'
             extra={{ value: SOMEONE_NEW, label: 'Someone new…' }}
-            colorOf={colorOf}
+            toneOf={toneOf}
           />
         </div>
         {relativeId === SOMEONE_NEW && (
@@ -211,20 +209,18 @@ export function AddRelative({
           <legend id={ids.role} className='mb-1.5 text-sm font-medium'>
             {yours ? 'Is your' : `Is ${personName(person)}’s`}
           </legend>
-          <div className='flex flex-wrap gap-1.5' ref={chipGroup}>
+          <div role='radiogroup' aria-labelledby={ids.role} className='flex flex-wrap gap-1.5' ref={chipGroup}>
             {choices.map((choice) => (
-              <button
+              <ChoiceChip
                 key={choice.value}
-                type='button'
-                aria-pressed={role === choice.value}
+                checked={role === choice.value}
                 onClick={() => {
                   setRole(choice.value);
                   setDetail('');
                 }}
-                className={CHIP}
               >
                 {choice.label}
-              </button>
+              </ChoiceChip>
             ))}
           </div>
         </fieldset>
@@ -233,17 +229,16 @@ export function AddRelative({
             <legend id={ids.detail} className='mb-1.5 text-sm font-medium'>
               {chosen?.detailLabel}
             </legend>
-            <div className='flex flex-wrap gap-1.5' ref={chipGroup}>
+            <div role='radiogroup' aria-labelledby={ids.detail} className='flex flex-wrap gap-1.5' ref={chipGroup}>
               {['', ...details].map((value) => (
-                <button
+                <ChoiceChip
                   key={value === '' ? 'none' : value}
-                  type='button'
-                  aria-pressed={detail === value}
+                  checked={detail === value}
                   onClick={() => setDetail(value)}
-                  className={`${CHIP} first-letter:uppercase`}
+                  className='first-letter:uppercase'
                 >
                   {value === '' ? 'Not recorded' : humanize(value)}
-                </button>
+                </ChoiceChip>
               ))}
             </div>
           </fieldset>
@@ -279,7 +274,7 @@ function RelativeRow({
   /** Refreshes the relationships once the line's rows are gone. */
   onRemoved: () => Promise<void>;
 }): ReactElement {
-  const colorOf = usePersonColor();
+  const toneOf = usePersonTone();
   const client = useClient();
   const [problem, setProblem] = useState<string | null>(null);
   // The rows still to delete after the one a conflict stopped on.
@@ -311,12 +306,12 @@ function RelativeRow({
     <li className='group grid gap-1 px-4 py-2.5 text-sm'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <span className='flex min-w-0 items-center gap-3'>
-          <span
-            aria-hidden='true'
-            className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${colorOf(relative?.id ?? line.relativeId)}`}
-          >
-            {personInitials(relative)}
-          </span>
+          <PersonAvatar
+            size='md'
+            id={relative?.id ?? line.relativeId}
+            name={personName(relative)}
+            tone={toneOf(relative?.id ?? line.relativeId)}
+          />
           <span className='grid min-w-0'>
             {relative === undefined ? (
               <span className='font-medium'>{name}</span>
@@ -343,23 +338,19 @@ function RelativeRow({
           Remove
         </Button>
       </div>
-      {remove.conflict !== null && (
-        <ConflictPanel
-          conflict={remove.conflict}
-          fields={[]}
-          applyLabel='Remove anyway'
-          onResolve={(merged) => {
-            run(
-              (async (): Promise<void> => {
-                if (await remove.resolve(merged)) {
-                  await removeRows(rest);
-                }
-              })(),
-            );
-          }}
-          onDiscard={remove.discard}
-        />
-      )}
+      <GuardedConflict
+        action={remove}
+        applyLabel='Remove anyway'
+        onResolve={(writing) => {
+          run(
+            (async (): Promise<void> => {
+              if (await writing) {
+                await removeRows(rest);
+              }
+            })(),
+          );
+        }}
+      />
       <ProblemText>{problem}</ProblemText>
     </li>
   );

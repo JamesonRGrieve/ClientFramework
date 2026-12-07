@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { useConversations } from '@zephyrex/conversations';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -9,7 +10,15 @@ import { Label } from '@jgrieve/forms/components/ui/label';
 import Link from 'next/link.js';
 import { useRouter } from 'next/navigation.js';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
-import { type ConflictField, ConflictPanel, useClient, useDraft, useEditBase, writeProblem } from 'zephyrex';
+import {
+  type ConflictField,
+  GuardedConflict,
+  useClient,
+  useDraft,
+  useEditBase,
+  useWriteNotice,
+  writeProblem,
+} from 'zephyrex';
 import { Card, CardContent, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { conversationName } from './AgentConversations';
 import {
@@ -73,38 +82,25 @@ function ProjectDetails({ project }: { project: Project }): ReactElement {
   const { update, remove } = useProjectActions(project.id);
   const { base, rebaseOnSave } = useEditBase(project);
   const [draft, setDraft] = useDraft(base, draftOf);
-  const [notice, setNotice] = useState<{ text: string; alert: boolean } | null>(null);
+  const { notice, say, clear, settle } = useWriteNotice();
   const edit = <K extends keyof ProjectDraft>(field: K, value: ProjectDraft[K]): void => {
     setDraft((current) => ({ ...current, [field]: value }));
-    setNotice(null);
+    clear();
   };
 
-  const settleSave = async (saving: Promise<boolean>): Promise<void> => {
-    try {
-      setNotice((await rebaseOnSave(saving)) ? { text: 'Saved.', alert: false } : null);
-    } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : SAVE_FAILURE, alert: true });
-    }
-  };
-  const settleRemove = async (removing: Promise<boolean>): Promise<void> => {
-    try {
-      if (await removing) {
-        router.push(PROJECTS_PATH);
-      }
-    } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : REMOVE_FAILURE, alert: true });
-    }
-  };
+  const settleSave = (saving: Promise<boolean>): Promise<void> => settle(rebaseOnSave(saving), 'Saved.', SAVE_FAILURE);
+  const settleRemove = (removing: Promise<boolean>): Promise<void> =>
+    settle(removing, () => router.push(PROJECTS_PATH), REMOVE_FAILURE);
 
   const submit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
     if (draft.name.trim() === '') {
-      setNotice({ text: 'A project needs a name.', alert: true });
+      say('A project needs a name.');
       return;
     }
     const changes = projectChanges(base, draft);
     if (Object.keys(changes).length === 0) {
-      setNotice({ text: 'Nothing to save.', alert: false });
+      say('Nothing to save.', 'status');
       return;
     }
     void settleSave(update.save(base, changes));
@@ -150,7 +146,7 @@ function ProjectDetails({ project }: { project: Project }): ReactElement {
             variant='outline'
             className='ml-auto'
             onClick={() => {
-              setNotice(null);
+              clear();
               void settleRemove(remove.save(project, {}));
             }}
           >
@@ -158,28 +154,21 @@ function ProjectDetails({ project }: { project: Project }): ReactElement {
           </Button>
         </div>
       </form>
-      {update.conflict !== null && (
-        <ConflictPanel
-          conflict={update.conflict}
-          fields={CONFLICT_FIELDS}
-          onResolve={(merged) => {
-            void settleSave(update.resolve(merged));
-          }}
-          onDiscard={update.discard}
-        />
-      )}
-      {remove.conflict !== null && (
-        <ConflictPanel
-          conflict={remove.conflict}
-          fields={[]}
-          applyLabel='Delete anyway'
-          onResolve={(merged) => {
-            void settleRemove(remove.resolve(merged));
-          }}
-          onDiscard={remove.discard}
-        />
-      )}
-      <ProblemText tone={notice?.alert === false ? 'status' : 'alert'}>{notice?.text}</ProblemText>
+      <GuardedConflict
+        action={update}
+        fields={CONFLICT_FIELDS}
+        onResolve={(writing) => {
+          void settleSave(writing);
+        }}
+      />
+      <GuardedConflict
+        action={remove}
+        applyLabel='Delete anyway'
+        onResolve={(writing) => {
+          void settleRemove(writing);
+        }}
+      />
+      <ProblemText {...notice} />
     </div>
   );
 }
@@ -238,15 +227,11 @@ function ProjectConversations({ projectId }: { projectId: string }): ReactElemen
           ))}
         </ul>
       )}
-      {unfile.conflict !== null && (
-        <ConflictPanel
-          conflict={unfile.conflict}
-          fields={[]}
-          applyLabel='Unfile anyway'
-          onResolve={(merged) => settle(unfile.resolve(merged), 'It could not be unfiled.')}
-          onDiscard={unfile.discard}
-        />
-      )}
+      <GuardedConflict
+        action={unfile}
+        applyLabel='Unfile anyway'
+        onResolve={(writing) => settle(writing, 'It could not be unfiled.')}
+      />
       <form aria-label='File it here' className='flex flex-wrap items-end gap-2' noValidate onSubmit={submit}>
         <div className='grid flex-1 gap-1'>
           <Label htmlFor={id}>File a conversation</Label>
@@ -293,13 +278,13 @@ function ProjectContext({ projectId }: { projectId: string }): ReactElement {
 /** One project: its conversations, the prompts in their context, and its details. */
 export function ProjectPage({ params }: { params: Record<string, string> }): ReactElement {
   const projectId = params['projectId'] ?? '';
-  const { data: project, error, isLoading } = useProject(projectId);
+  const { data: project, error, isLoading, mutate } = useProject(projectId);
 
   if (error !== undefined) {
     return (
-      <p role='alert' className='p-4 text-sm text-destructive'>
-        The project could not be loaded: {error.message}
-      </p>
+      <div className='p-4'>
+        <LoadProblem what='the project' error={error} onRetry={mutate} />
+      </div>
     );
   }
   if (project === undefined || project === null) {

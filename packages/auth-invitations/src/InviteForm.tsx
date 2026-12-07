@@ -4,6 +4,7 @@ import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
+import { useWriteNotice } from 'zephyrex';
 import { type Role, roleLabel } from 'zephyrex/pages/team';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { MAX_INVITE_EMAILS, parseInviteEmails } from './teamInvitationsModel';
@@ -24,14 +25,14 @@ export function InviteForm({ teamId, roles, onInvited }: InviteFormProps): React
   const [emails, setEmails] = useState('');
   const [chosenRole, setChosenRole] = useState('');
   const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<{ text: string; alert: boolean } | null>(null);
+  const { notice, say } = useWriteNotice();
   const role = roles.some(({ id }) => id === chosenRole) ? chosenRole : (roles[0]?.id ?? '');
 
   const submit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const parsed = parseInviteEmails(emails);
     if ('problem' in parsed) {
-      setNotice({ text: parsed.problem, alert: true });
+      say(parsed.problem);
       return;
     }
     setPending(true);
@@ -39,10 +40,10 @@ export function InviteForm({ teamId, roles, onInvited }: InviteFormProps): React
       try {
         await invite(teamId, role, parsed.emails);
         setEmails('');
-        setNotice({ text: `Invited ${parsed.emails.join(', ')}.`, alert: false });
+        say(`Invited ${parsed.emails.join(', ')}.`, 'status');
         await onInvited();
       } catch (error) {
-        setNotice({ text: error instanceof Error ? error.message : 'The invitation could not be sent.', alert: true });
+        say(error instanceof Error ? error.message : 'The invitation could not be sent.');
       } finally {
         setPending(false);
       }
@@ -87,7 +88,7 @@ export function InviteForm({ teamId, roles, onInvited }: InviteFormProps): React
           <Button type='submit' disabled={pending || role === ''}>
             Send invitations
           </Button>
-          <ProblemText tone={notice?.alert === false ? 'status' : 'alert'}>{notice?.text}</ProblemText>
+          <ProblemText {...notice} />
         </form>
       </CardContent>
     </Card>

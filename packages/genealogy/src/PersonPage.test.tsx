@@ -76,8 +76,8 @@ describe('PersonPage', () => {
     await userEvent.setup().click(await view.findByRole('button', { name: 'Add connection' }));
     const dialog = await view.findByRole('dialog');
     expect(
-      within(within(dialog).getByRole('group', { name: 'Is Ada Lovelace’s' })).getByRole('button', { name: 'Partner' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+      within(within(dialog).getByRole('group', { name: 'Is Ada Lovelace’s' })).getByRole('radio', { name: 'Partner' }),
+    ).toHaveAttribute('aria-checked', 'true');
   });
 
   it("shows the app's panels after the details, given the person", async () => {

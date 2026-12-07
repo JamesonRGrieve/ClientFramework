@@ -1,5 +1,6 @@
 'use client';
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -7,7 +8,7 @@ import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, type SyntheticEvent, useCallback, useId, useState } from 'react';
 import useSWR from 'swr';
-import { ConflictPanel, useClient, useGuardedSave, writeProblem } from 'zephyrex';
+import { GuardedConflict, useClient, useGuardedSave, writeProblem } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { CopyButton } from 'zephyrex/ui/copy-button';
 import { z } from 'zod';
@@ -202,22 +203,14 @@ export function ApiKeys(): ReactElement {
           <Button type='submit'>Issue key</Button>
         </form>
         <ProblemText>{problem}</ProblemText>
-        {revoke.conflict !== null && (
-          <ConflictPanel
-            conflict={revoke.conflict}
-            fields={[]}
-            applyLabel='Revoke anyway'
-            onResolve={(merged) => {
-              void settleRevoke(revoke.resolve(merged)).then(setProblem);
-            }}
-            onDiscard={revoke.discard}
-          />
-        )}
-        {keys.error !== undefined && (
-          <p role='alert' className='text-sm text-destructive'>
-            Your keys could not be loaded: {keys.error.message}
-          </p>
-        )}
+        <GuardedConflict
+          action={revoke}
+          applyLabel='Revoke anyway'
+          onResolve={(writing) => {
+            void settleRevoke(writing).then(setProblem);
+          }}
+        />
+        {keys.error !== undefined && <LoadProblem what='your keys' error={keys.error} onRetry={keys.mutate} />}
         {keys.error === undefined && live.length === 0 && (
           <ListStatus loading={keys.isLoading}>You have no API keys.</ListStatus>
         )}

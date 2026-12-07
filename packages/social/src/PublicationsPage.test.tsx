@@ -69,6 +69,8 @@ describe('PublicationsPage', () => {
         <PublicationsPage />
       </TestWrapper>,
     );
-    expect(await view.findByRole('alert')).toHaveTextContent('The posts could not be loaded: Server unavailable');
+    const alert = await view.findByRole('alert');
+    expect(alert).toHaveTextContent('The posts could not be loaded.');
+    expect(alert).toHaveTextContent('Server unavailable');
   });
 });

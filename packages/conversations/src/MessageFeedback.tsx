@@ -4,7 +4,7 @@
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { type ReactElement, useState } from 'react';
-import { type ConflictField, ConflictPanel, useClient, writeProblem } from 'zephyrex';
+import { type ConflictField, GuardedConflict, useClient, writeProblem } from 'zephyrex';
 import { type Feedback, rateMessage, useFeedbackActions, useMyFeedback } from './feedbackApi';
 
 const RATING_FAILURE = 'Your rating could not be saved.';
@@ -65,27 +65,20 @@ export function MessageFeedback({ messageId }: { messageId: string }): ReactElem
           </Button>
         ))}
       </fieldset>
-      {update.conflict !== null && (
-        <ConflictPanel
-          conflict={update.conflict}
-          fields={CONFLICT_FIELDS}
-          onResolve={(merged) => {
-            void settle(update.resolve(merged));
-          }}
-          onDiscard={update.discard}
-        />
-      )}
-      {remove.conflict !== null && (
-        <ConflictPanel
-          conflict={remove.conflict}
-          fields={[]}
-          applyLabel='Withdraw anyway'
-          onResolve={(merged) => {
-            void settle(remove.resolve(merged));
-          }}
-          onDiscard={remove.discard}
-        />
-      )}
+      <GuardedConflict
+        action={update}
+        fields={CONFLICT_FIELDS}
+        onResolve={(writing) => {
+          void settle(writing);
+        }}
+      />
+      <GuardedConflict
+        action={remove}
+        applyLabel='Withdraw anyway'
+        onResolve={(writing) => {
+          void settle(writing);
+        }}
+      />
       <ProblemText>{problem}</ProblemText>
     </div>
   );

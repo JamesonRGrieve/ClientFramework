@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -8,7 +9,7 @@ import { Label } from '@jgrieve/forms/components/ui/label';
 import Link from 'next/link.js';
 import { type ReactElement, useId, useState } from 'react';
 import { useSWRConfig } from 'swr';
-import { type ProviderInstance, useClient } from 'zephyrex';
+import { type ProviderInstance, useClient, useWriteNotice } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { statusLabel } from './display';
 import { ORDERS_PATH, PRODUCTS_PATH, RETURNS_PATH } from './routes';
@@ -31,7 +32,7 @@ function StoreRow({ store, days }: { store: ProviderInstance; days: ReportPeriod
   const client = useClient();
   const { mutate } = useSWRConfig();
   const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<{ text: string; alert: boolean } | null>(null);
+  const { notice, say } = useWriteNotice();
 
   const sync = async (): Promise<void> => {
     setPending(true);
@@ -39,9 +40,9 @@ function StoreRow({ store, days }: { store: ProviderInstance; days: ReportPeriod
       const result = await syncStore(client, store.id, days);
       // Everything read from the mirror may have changed.
       await mutate(() => true);
-      setNotice({ text: `Synced: ${syncSummary(result)}.`, alert: false });
+      say(`Synced: ${syncSummary(result)}.`, 'status');
     } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : `${store.name} could not be synced.`, alert: true });
+      say(error instanceof Error ? error.message : `${store.name} could not be synced.`);
     } finally {
       setPending(false);
     }
@@ -62,12 +63,7 @@ function StoreRow({ store, days }: { store: ProviderInstance; days: ReportPeriod
           Sync {store.name}
         </Button>
       </div>
-      <ProblemText
-        tone={notice?.alert === false ? 'status' : 'alert'}
-        className={notice?.alert === false ? 'text-muted-foreground' : ''}
-      >
-        {notice?.text}
-      </ProblemText>
+      <ProblemText {...notice} className={notice.tone === 'status' ? 'text-muted-foreground' : ''} />
     </li>
   );
 }
@@ -78,7 +74,7 @@ export function StorePage(): ReactElement {
   const [days, setDays] = useState<ReportPeriod>(DEFAULT_PERIOD);
   const [storeId, setStoreId] = useState<string | null>(null);
   const { stores, isLoading } = useStores();
-  const { data: report, error: reportFailure } = useSalesReport(days, storeId);
+  const { data: report, error: reportFailure, mutate: retryReport } = useSalesReport(days, storeId);
   const revenue = Object.entries(report?.revenue ?? {});
 
   return (
@@ -129,9 +125,7 @@ export function StorePage(): ReactElement {
             {stores.length > 1 && <StoreFilter stores={stores} value={storeId} onChange={setStoreId} />}
           </div>
           {reportFailure !== undefined && (
-            <p role='alert' className='text-sm text-destructive'>
-              The sales report could not be loaded: {reportFailure.message}
-            </p>
+            <LoadProblem what='the sales report' error={reportFailure} onRetry={retryReport} />
           )}
           {report !== undefined && (
             <dl className='grid gap-4 sm:grid-cols-2'>

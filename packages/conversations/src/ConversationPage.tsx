@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import { ProblemText } from 'zephyrex/ui/problem-text';
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import Link from 'next/link.js';
 import type { ReactElement } from 'react';
 import { useUser } from 'zephyrex';
@@ -17,14 +17,14 @@ import { CONVERSATIONS_PATH } from './routes';
 /** One conversation: its messages, who is in it, and (for a group chat) its details. */
 export function ConversationPage({ params }: { params: Record<string, string> }): ReactElement {
   const conversationId = params['conversationId'] ?? '';
-  const { data: conversation, error, isLoading } = useConversation(conversationId);
+  const { data: conversation, error, isLoading, mutate } = useConversation(conversationId);
   const { data: seats = [] } = useParticipants(conversationId);
   const { data: user } = useUser();
 
   if (error !== undefined) {
     return (
       <div className='p-4'>
-        <ProblemText>{`The conversation could not be loaded: ${error.message}`}</ProblemText>
+        <LoadProblem what='the conversation' error={error} onRetry={mutate} />
       </div>
     );
   }

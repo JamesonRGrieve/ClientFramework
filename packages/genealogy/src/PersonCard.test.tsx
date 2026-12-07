@@ -64,8 +64,8 @@ describe('PersonCard', () => {
     const form = within(allergies).getByRole('form', { name: 'Add to Allergies' });
     // The field chips open on the first field not yet filled.
     expect(
-      within(within(form).getByRole('group', { name: 'Field' })).getByRole('button', { name: 'Medical' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+      within(within(form).getByRole('radiogroup', { name: 'Field' })).getByRole('radio', { name: 'Medical' }),
+    ).toHaveAttribute('aria-checked', 'true');
     await user.type(within(form).getByLabelText('Value'), 'penicillin');
     await user.click(within(form).getByRole('button', { name: 'Add' }));
     expect(await within(allergies).findByText('penicillin')).toBeInTheDocument();

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { type ReactElement, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from 'zephyrex/ui/card';
@@ -32,7 +33,7 @@ function ReturnRow({ storeReturn }: { storeReturn: StoreReturn }): ReactElement 
 
 /** Every return the user's stores hold. */
 export function ReturnsPage(): ReactElement {
-  const { data: returns = [], error, isLoading } = useReturns();
+  const { data: returns = [], error, isLoading, mutate } = useReturns();
   const { stores } = useStores();
   const [storeId, setStoreId] = useState<string | null>(null);
   const shown = fromStore(returns, storeId);
@@ -46,11 +47,7 @@ export function ReturnsPage(): ReactElement {
         </CardHeader>
         <CardContent className='grid gap-4'>
           {stores.length > 1 && <StoreFilter stores={stores} value={storeId} onChange={setStoreId} />}
-          {error !== undefined && (
-            <p role='alert' className='text-sm text-destructive'>
-              The returns could not be loaded: {error.message}
-            </p>
-          )}
+          {error !== undefined && <LoadProblem what='the returns' error={error} onRetry={mutate} />}
           {error === undefined && shown.length === 0 && <ListStatus loading={isLoading}>No returns yet.</ListStatus>}
           {shown.length > 0 && (
             <ul aria-label='Returns' className='divide-y rounded-md border'>

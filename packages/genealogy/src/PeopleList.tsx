@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { PersonAvatar } from 'zephyrex/ui/person-avatar';
 import { Search } from 'lucide-react';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import Link from 'next/link.js';
@@ -24,12 +25,12 @@ import {
   useRelationships,
 } from './genealogyApi';
 import { relationshipLines } from './relationships';
-import { lifeSpan, personInitials, personName } from './people';
+import { lifeSpan, personName } from './people';
 import { PersonForm } from './PersonForm';
 import { personPath } from './routes';
 import { StartWithYou } from './StartWithYou';
 import { useGenealogyOptions } from './OptionsProvider';
-import { usePersonColor } from './usePersonColor';
+import { usePersonTone } from './usePersonColor';
 
 /** Above this many people the list gets a search box. */
 const SEARCH_FROM = 6;
@@ -39,19 +40,6 @@ const FAMILY_KINDS: ReadonlySet<string> = new Set([ANCESTRY, SIBLING_OF]);
 
 /** A row's quiet second line. */
 const SUBLINE = 'block truncate text-xs font-normal text-muted-foreground';
-
-/** Someone's face in the list: their initials on their own colour. */
-function PersonInitials({ person }: { person: Person }): ReactElement {
-  const colorOf = usePersonColor();
-  return (
-    <span
-      aria-hidden='true'
-      className={`inline-flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${colorOf(person.id)}`}
-    >
-      {personInitials(person)}
-    </span>
-  );
-}
 
 /** Adding someone: the person form in a dialog, then straight to them. */
 function AddPerson({ onAdded }: { onAdded: () => Promise<unknown> }): ReactElement {
@@ -171,6 +159,7 @@ function TiesOrNone({
  * second heading inside.
  */
 export function PeopleList({ title }: { title?: string } = {}): ReactElement {
+  const toneOf = usePersonTone();
   const options = useGenealogyOptions();
   const persons = usePersons();
   const me = useUser().data?.id;
@@ -279,7 +268,7 @@ export function PeopleList({ title }: { title?: string } = {}): ReactElement {
                     <tr key={person.id} className='group hover:bg-muted/50'>
                       <td className='px-4 py-2'>
                         <Link href={personPath(person.id)} className='flex items-center gap-3 font-medium'>
-                          <PersonInitials person={person} />
+                          <PersonAvatar size='md' id={person.id} name={personName(person)} tone={toneOf(person.id)} />
                           <span className='min-w-0'>
                             <span className='block truncate group-hover:underline'>{personName(person)}</span>
                             {person.description !== null && person.description !== '' && (

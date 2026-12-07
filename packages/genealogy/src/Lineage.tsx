@@ -1,20 +1,34 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
-import { chipGroup } from 'zephyrex/hooks/chipKeys';
+import { type Segment, SegmentedControl } from 'zephyrex/ui/segmented-control';
 import Link from 'next/link.js';
-import { type ReactElement, useState } from 'react';
+import { type ReactElement, useId, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { ANCESTRY_ROLES, type LineageDirection, type Person, useLineage } from './genealogyApi';
 import { byGeneration, generationTitle, lifeSpan, personName } from './people';
 import { personPath } from './routes';
 
 const MOST_GENERATIONS_OFFERED = 5;
-const GENERATION_CHOICES = Array.from({ length: MOST_GENERATIONS_OFFERED }, (_, index) => index + 1);
+/** The generations choice that sets no limit. */
+const ALL = 'all';
+const GENERATION_SEGMENTS: readonly Segment<string>[] = [
+  { value: ALL, label: 'All' },
+  ...Array.from({ length: MOST_GENERATIONS_OFFERED }, (_, index) => ({
+    value: String(index + 1),
+    label: String(index + 1),
+  })),
+];
+const DIRECTIONS: readonly Segment<LineageDirection>[] = [
+  { value: 'ancestors', label: 'Ancestors' },
+  { value: 'descendants', label: 'Descendants' },
+];
 
 /** A person's family tree up (ancestors) or down (descendants), generation by generation. */
 export function Lineage({ person, people }: { person: Person; people: Person[] }): ReactElement {
+  const ids = { direction: useId(), generations: useId() };
   const [direction, setDirection] = useState<LineageDirection>('ancestors');
   const [generations, setGenerations] = useState<number | undefined>(undefined);
   const [roles, setRoles] = useState<string[]>([]);
@@ -31,36 +45,21 @@ export function Lineage({ person, people }: { person: Person; people: Person[] }
       <CardContent className='grid gap-4'>
         <div className='flex flex-wrap items-end gap-3'>
           <fieldset className='grid min-w-0 gap-1.5'>
-            <legend className='mb-1.5 text-sm font-medium'>Show</legend>
-            <div className='inline-flex w-fit rounded-full border p-0.5' ref={chipGroup}>
-              {(['ancestors', 'descendants'] as const).map((choice) => (
-                <button
-                  key={choice}
-                  type='button'
-                  aria-pressed={direction === choice}
-                  onClick={() => setDirection(choice)}
-                  className='rounded-full px-3 py-1 text-sm text-muted-foreground transition-colors aria-pressed:bg-primary aria-pressed:text-primary-foreground'
-                >
-                  {choice === 'ancestors' ? 'Ancestors' : 'Descendants'}
-                </button>
-              ))}
-            </div>
+            <legend id={ids.direction} className='mb-1.5 text-sm font-medium'>
+              Show
+            </legend>
+            <SegmentedControl labelledBy={ids.direction} options={DIRECTIONS} value={direction} onChange={setDirection} />
           </fieldset>
           <fieldset className='grid min-w-0 gap-1.5'>
-            <legend className='mb-1.5 text-sm font-medium'>Generations</legend>
-            <div className='inline-flex w-fit rounded-full border p-0.5' ref={chipGroup}>
-              {[undefined, ...GENERATION_CHOICES].map((count) => (
-                <button
-                  key={count ?? 'all'}
-                  type='button'
-                  aria-pressed={generations === count}
-                  onClick={() => setGenerations(count)}
-                  className='min-w-8 rounded-full px-2.5 py-1 text-sm tabular-nums text-muted-foreground transition-colors aria-pressed:bg-primary aria-pressed:text-primary-foreground'
-                >
-                  {count ?? 'All'}
-                </button>
-              ))}
-            </div>
+            <legend id={ids.generations} className='mb-1.5 text-sm font-medium'>
+              Generations
+            </legend>
+            <SegmentedControl
+              labelledBy={ids.generations}
+              options={GENERATION_SEGMENTS}
+              value={generations === undefined ? ALL : String(generations)}
+              onChange={(choice) => setGenerations(choice === ALL ? undefined : Number(choice))}
+            />
           </fieldset>
           <fieldset className='flex flex-wrap gap-3 text-sm'>
             <legend className='mb-1 text-sm font-medium'>Through parents who are (all when none is ticked)</legend>
@@ -80,9 +79,7 @@ export function Lineage({ person, people }: { person: Person; people: Person[] }
           </fieldset>
         </div>
         {lineage.error !== undefined && (
-          <p role='alert' className='text-sm text-destructive'>
-            The family tree could not be loaded: {lineage.error.message}
-          </p>
+          <LoadProblem what='the family tree' error={lineage.error} onRetry={lineage.mutate} />
         )}
         {lineage.error === undefined && groups.length === 0 && (
           <ListStatus loading={lineage.isLoading}>{`No ${direction} are recorded for ${personName(person)}.`}</ListStatus>

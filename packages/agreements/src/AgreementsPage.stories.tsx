@@ -25,12 +25,15 @@ export default meta;
 
 type Story = StoryObj<typeof AgreementsPage>;
 
+/** How long the cards may take: a story run first pays for the browser's cold start. */
+const LOADED_WITHIN = { timeout: 10_000 };
+
 /** One agreement in effect, one waiting on someone and due for a revisit. */
 export const InUse: Story = {
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByRole('status', { name: 'Where Us stands' })).toHaveTextContent(
-      'Everyone has confirmed this version.',
-    );
+    await expect(
+      await within(canvasElement).findByRole('status', { name: 'Where Us stands' }, LOADED_WITHIN),
+    ).toHaveTextContent('Everyone has confirmed this version.');
   },
 };
 

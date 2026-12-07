@@ -1,13 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
-import { type ConflictField, ConflictPanel, useClient, useDraft, useEditBase, writeProblem } from 'zephyrex';
+import {
+  type ConflictField,
+  GuardedConflict,
+  useClient,
+  useDraft,
+  useEditBase,
+  useWriteNotice,
+  writeProblem,
+} from 'zephyrex';
 import { Textarea } from 'zephyrex/ui/textarea';
 import { type Chapter, createChapter, MAX_TITLE_LENGTH, useChapterActions, useChapters } from './bookApi';
 
@@ -50,19 +59,13 @@ function ChapterEditor({ chapter, onClose }: { chapter: Chapter; onClose: () => 
   const { base, rebaseOnSave } = useEditBase(chapter);
   const [draft, setDraft] = useDraft(base, draftOf);
   const { title, content } = draft;
-  const [notice, setNotice] = useState<{ text: string; alert: boolean } | null>(null);
+  const { notice, say, clear, settle } = useWriteNotice();
   const edit = (field: keyof ChapterDraft, value: string): void => {
     setDraft((current) => ({ ...current, [field]: value }));
-    setNotice(null);
+    clear();
   };
 
-  const settleSave = async (saving: Promise<boolean>): Promise<void> => {
-    try {
-      setNotice((await rebaseOnSave(saving)) ? { text: 'Saved.', alert: false } : null);
-    } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : SAVE_FAILURE, alert: true });
-    }
-  };
+  const settleSave = (saving: Promise<boolean>): Promise<void> => settle(rebaseOnSave(saving), 'Saved.', SAVE_FAILURE);
 
   const settleRemove = async (removing: Promise<boolean>): Promise<void> => {
     try {
@@ -70,19 +73,19 @@ function ChapterEditor({ chapter, onClose }: { chapter: Chapter; onClose: () => 
         onClose();
       }
     } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : REMOVE_FAILURE, alert: true });
+      say(error instanceof Error ? error.message : REMOVE_FAILURE);
     }
   };
 
   const submit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
     if (title.trim() === '') {
-      setNotice({ text: 'Give the chapter a title.', alert: true });
+      say('Give the chapter a title.');
       return;
     }
     const changes = chapterChanges(base, title, content);
     if (Object.keys(changes).length === 0) {
-      setNotice({ text: 'Nothing to save.', alert: false });
+      say('Nothing to save.', 'status');
       return;
     }
     void settleSave(update.save(base, changes));
@@ -127,28 +130,21 @@ function ChapterEditor({ chapter, onClose }: { chapter: Chapter; onClose: () => 
           </Button>
         </div>
       </form>
-      {update.conflict !== null && (
-        <ConflictPanel
-          conflict={update.conflict}
-          fields={CONFLICT_FIELDS}
-          onResolve={(merged) => {
-            void settleSave(update.resolve(merged));
-          }}
-          onDiscard={update.discard}
-        />
-      )}
-      {remove.conflict !== null && (
-        <ConflictPanel
-          conflict={remove.conflict}
-          fields={[]}
-          applyLabel='Delete anyway'
-          onResolve={(merged) => {
-            void settleRemove(remove.resolve(merged));
-          }}
-          onDiscard={remove.discard}
-        />
-      )}
-      <ProblemText tone={notice?.alert === false ? 'status' : 'alert'}>{notice?.text}</ProblemText>
+      <GuardedConflict
+        action={update}
+        fields={CONFLICT_FIELDS}
+        onResolve={(writing) => {
+          void settleSave(writing);
+        }}
+      />
+      <GuardedConflict
+        action={remove}
+        applyLabel='Delete anyway'
+        onResolve={(writing) => {
+          void settleRemove(writing);
+        }}
+      />
+      <ProblemText {...notice} />
     </section>
   );
 }
@@ -205,11 +201,7 @@ export function Chapters({ bookId }: { bookId: string }): ReactElement {
 
   return (
     <div className='grid gap-4'>
-      {chapters.error !== undefined && (
-        <p role='alert' className='text-sm text-destructive'>
-          The chapters could not be loaded: {chapters.error.message}
-        </p>
-      )}
+      {chapters.error !== undefined && <LoadProblem what='the chapters' error={chapters.error} onRetry={chapters.mutate} />}
       {chapters.error === undefined && all.length === 0 && (
         <ListStatus loading={chapters.isLoading}>No chapters yet.</ListStatus>
       )}

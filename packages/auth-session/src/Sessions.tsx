@@ -1,11 +1,12 @@
 'use client';
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { type ReactElement, useCallback, useState } from 'react';
 import useSWR from 'swr';
-import { ConflictPanel, useClient, useGuardedSave, writeProblem } from 'zephyrex';
+import { GuardedConflict, useClient, useGuardedSave, writeProblem } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { z } from 'zod';
 
@@ -109,22 +110,16 @@ export function Sessions(): ReactElement {
         <CardDescription>Where your account is signed in. Signing out this browser ends this visit too.</CardDescription>
       </CardHeader>
       <CardContent>
-        {revoke.conflict !== null && (
-          <ConflictPanel
-            conflict={revoke.conflict}
-            fields={[]}
-            applyLabel='Sign out anyway'
-            onResolve={(merged) => {
-              void settle(revoke.resolve(merged)).then(setProblem);
-            }}
-            onDiscard={revoke.discard}
-          />
-        )}
+        <GuardedConflict
+          action={revoke}
+          applyLabel='Sign out anyway'
+          onResolve={(writing) => {
+            void settle(writing).then(setProblem);
+          }}
+        />
         <ProblemText>{problem}</ProblemText>
         {sessions.error !== undefined && (
-          <p role='alert' className='text-sm text-destructive'>
-            Your sessions could not be loaded: {sessions.error.message}
-          </p>
+          <LoadProblem what='your sessions' error={sessions.error} onRetry={sessions.mutate} />
         )}
         {sessions.error === undefined && active.length === 0 && (
           <ListStatus loading={sessions.isLoading}>No active sessions.</ListStatus>

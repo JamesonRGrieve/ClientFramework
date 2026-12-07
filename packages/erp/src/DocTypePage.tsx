@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -62,15 +63,11 @@ function NewDocument({ docType }: { docType: DocType }): ReactElement {
 /** A page of `docType`'s documents, newest first, with the previous and next pages. */
 function DocumentList({ docType }: { docType: DocType }): ReactElement {
   const [start, setStart] = useState(0);
-  const { data: page, error, isLoading } = useDocuments(docType, start);
+  const { data: page, error, isLoading, mutate } = useDocuments(docType, start);
   const items = page?.items ?? [];
 
   if (error !== undefined) {
-    return (
-      <p role='alert' className='text-sm text-destructive'>
-        The documents could not be loaded: {error.message}
-      </p>
-    );
+    return <LoadProblem what='the documents' error={error} onRetry={mutate} />;
   }
   return (
     <div className='grid gap-3'>

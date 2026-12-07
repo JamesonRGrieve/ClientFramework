@@ -2,23 +2,14 @@
 'use client';
 
 import { LoadProblem } from 'zephyrex/ui/load-problem';
+import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { type ReactElement, type ReactNode, useState } from 'react';
-import { ConflictPanel, serverInstant, useClient, useDraft, useEditBase, writeProblem } from 'zephyrex';
+import { GuardedConflict, serverInstant, useClient, useDraft, useEditBase, useWriteNotice } from 'zephyrex';
 import { SkeletonRows } from 'zephyrex/ui/skeleton';
 import { createRecord, useRecordActions, useRecords } from './healthApi';
-import { RecordForm, draftProblem } from './RecordForm';
+import { RecordForm, draftProblem, type Suggestions } from './RecordForm';
 import { changesFrom, conflictFields, type HealthRow, type RecordType } from './records';
-
-type Notice = { text: string; alert: boolean } | null;
-
-function NoticeLine({ notice }: { notice: Notice }): ReactElement | null {
-  return notice === null ? null : (
-    <p role={notice.alert ? 'alert' : 'status'} className={notice.alert ? 'text-sm text-destructive' : 'text-sm'}>
-      {notice.text}
-    </p>
-  );
-}
 
 /** How a record's time shows in the list: short, with the full instant on hover. */
 const WHEN: Intl.DateTimeFormatOptions = {
@@ -39,42 +30,27 @@ function RecordEditor<T extends HealthRow>({
   type: RecordType<T>;
   row: T;
   onClose: () => void;
-  suggestions?: Readonly<Record<string, readonly string[]>> | undefined;
+  suggestions?: Suggestions | undefined;
 }): ReactElement {
   const { update, remove } = useRecordActions(type);
   const { base, rebaseOnSave } = useEditBase(row);
   const [draft, setDraft] = useDraft(base, type.draftOf);
-  const [notice, setNotice] = useState<Notice>(null);
+  const { notice, say, clear, settle } = useWriteNotice();
   const failure = `The ${type.title.toLowerCase()} could not be saved.`;
 
-  const settleSave = async (saving: Promise<boolean>): Promise<void> => {
-    try {
-      setNotice((await rebaseOnSave(saving)) ? { text: 'Saved.', alert: false } : null);
-    } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : failure, alert: true });
-    }
-  };
-  const settleRemove = async (removing: Promise<boolean>): Promise<void> => {
-    const problem = await writeProblem(
-      (async (): Promise<void> => {
-        if (await removing) {
-          onClose();
-        }
-      })(),
-      `The ${type.title.toLowerCase()} could not be deleted.`,
-    );
-    setNotice(problem === null ? null : { text: problem, alert: true });
-  };
+  const settleSave = (saving: Promise<boolean>): Promise<void> => settle(rebaseOnSave(saving), 'Saved.', failure);
+  const settleRemove = (removing: Promise<boolean>): Promise<void> =>
+    settle(removing, onClose, `The ${type.title.toLowerCase()} could not be deleted.`);
 
   const submit = (): void => {
     const problem = draftProblem(type, draft);
     if (problem !== null) {
-      setNotice({ text: problem, alert: true });
+      say(problem);
       return;
     }
     const changes = changesFrom(type, base, draft);
     if (Object.keys(changes).length === 0) {
-      setNotice({ text: 'Nothing to save.', alert: false });
+      say('Nothing to save.', 'status');
       return;
     }
     void settleSave(update.save(base, changes));
@@ -89,7 +65,7 @@ function RecordEditor<T extends HealthRow>({
         suggestions={suggestions}
         onEdit={(key, value) => {
           setDraft((current) => ({ ...current, [key]: value }));
-          setNotice(null);
+          clear();
         }}
         onSubmit={submit}
       >
@@ -108,28 +84,21 @@ function RecordEditor<T extends HealthRow>({
           Delete
         </Button>
       </RecordForm>
-      {update.conflict !== null && (
-        <ConflictPanel
-          conflict={update.conflict}
-          fields={conflictFields(type)}
-          onResolve={(merged) => {
-            void settleSave(update.resolve(merged));
-          }}
-          onDiscard={update.discard}
-        />
-      )}
-      {remove.conflict !== null && (
-        <ConflictPanel
-          conflict={remove.conflict}
-          fields={[]}
-          applyLabel='Delete anyway'
-          onResolve={(merged) => {
-            void settleRemove(remove.resolve(merged));
-          }}
-          onDiscard={remove.discard}
-        />
-      )}
-      <NoticeLine notice={notice} />
+      <GuardedConflict
+        action={update}
+        fields={conflictFields(type)}
+        onResolve={(writing) => {
+          void settleSave(writing);
+        }}
+      />
+      <GuardedConflict
+        action={remove}
+        applyLabel='Delete anyway'
+        onResolve={(writing) => {
+          void settleRemove(writing);
+        }}
+      />
+      <ProblemText {...notice} />
     </section>
   );
 }
@@ -141,29 +110,27 @@ function NewRecordForm<T extends HealthRow>({
   stacked = false,
 }: {
   type: RecordType<T>;
-  suggestions?: Readonly<Record<string, readonly string[]>> | undefined;
+  suggestions?: Suggestions | undefined;
   stacked?: boolean;
 }): ReactElement {
   const client = useClient();
   const { mutate: refresh } = useRecords(type);
   const [draft, setDraft] = useState(() => type.draftOf(null));
-  const [notice, setNotice] = useState<Notice>(null);
+  const { notice, say, clear, settle } = useWriteNotice();
 
   const submit = (): void => {
     const problem = draftProblem(type, draft);
     if (problem !== null) {
-      setNotice({ text: problem, alert: true });
+      say(problem);
       return;
     }
-    const adding = (async (): Promise<void> => {
+    const adding = (async (): Promise<boolean> => {
       await createRecord(client, type, changesFrom(type, null, draft));
       await refresh();
       setDraft(type.draftOf(null));
+      return true;
     })();
-    void (async (): Promise<void> => {
-      const failed = await writeProblem(adding, `The ${type.title.toLowerCase()} could not be recorded.`);
-      setNotice(failed === null ? { text: 'Recorded.', alert: false } : { text: failed, alert: true });
-    })();
+    void settle(adding, 'Recorded.', `The ${type.title.toLowerCase()} could not be recorded.`);
   };
 
   return (
@@ -176,13 +143,13 @@ function NewRecordForm<T extends HealthRow>({
         stacked={stacked}
         onEdit={(key, value) => {
           setDraft((current) => ({ ...current, [key]: value }));
-          setNotice(null);
+          clear();
         }}
         onSubmit={submit}
       >
         <Button type='submit'>Record {type.title.toLowerCase()}</Button>
       </RecordForm>
-      <NoticeLine notice={notice} />
+      <ProblemText {...notice} />
     </section>
   );
 }
@@ -196,7 +163,7 @@ export function RecordsPanel<T extends HealthRow>({
 }: {
   type: RecordType<T>;
   /** Per field key, values a text field offers one tap each (e.g. the people in your tree). */
-  suggestions?: Readonly<Record<string, readonly string[]>> | undefined;
+  suggestions?: Suggestions | undefined;
   /** `split`: on a wide screen the form and the history sit side by side, the history headed. */
   layout?: 'stack' | 'split';
   /** Something shown before each record in the history, such as a mood marker. */
