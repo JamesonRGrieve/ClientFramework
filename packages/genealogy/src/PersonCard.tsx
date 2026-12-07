@@ -6,6 +6,7 @@ import { ChoiceChip } from 'zephyrex/ui/choice-chip';
 import { CopyButton } from 'zephyrex/ui/copy-button';
 import { chipGroup } from 'zephyrex/hooks/chipKeys';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
+import { SizeKeyInput } from 'zephyrex/ui/size-key-input';
 import { SkeletonRows } from 'zephyrex/ui/skeleton';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
@@ -55,6 +56,11 @@ export interface CardSection {
 
 /** Where a fact the catalogue does not name is kept. */
 const OTHER: CardSection = { name: 'other', title: 'Other', fields: [] };
+
+/** The section whose facts are sizes, added through the size-key input. */
+const SIZES = 'sizes';
+/** Sizes that are numbers, which ask for a number keypad on phones. */
+const NUMERIC_SIZES: ReadonlySet<string> = new Set(['ring', 'shoe']);
 
 /** A one-tap choice; pressed when chosen. */
 /** Up to this many short choices show as a grid of codes rather than a list. */
@@ -246,12 +252,24 @@ function AddFact({
   // Every section keeps its form behind a button, so an empty card reads as a list of what it can hold.
   const [open, setOpen] = useState(startOpen);
   const first = section.fields.find((candidate) => !used.includes(candidate.label)) ?? section.fields.at(0);
-  const [label, setLabel] = useState(first?.label ?? '');
+  const sizes = section.name === SIZES;
+  // The size-key input shows and matches its fields' labels as headings ("Ring"); the catalogue's own is stored.
+  const [label, setLabel] = useState(first === undefined ? '' : sizes ? humanize(first.label) : first.label);
   const [value, setValue] = useState('');
   const [unit, setUnit] = useState(first?.units.at(0) ?? '');
   const [problem, setProblem] = useState<string | null>(null);
-  const field = section.fields.find((candidate) => candidate.label === label);
+  const wanted = label.trim().toLowerCase();
+  const field = section.fields.find(
+    (candidate) => candidate.label === label || (sizes && humanize(candidate.label).toLowerCase() === wanted),
+  );
   const units = field?.units ?? [];
+  const sizeFields = sizes
+    ? section.fields.map((option) => ({
+        label: humanize(option.label),
+        units: option.units,
+        numeric: NUMERIC_SIZES.has(option.label.toLowerCase()),
+      }))
+    : [];
 
   const submit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -263,9 +281,10 @@ function AddFact({
       const failed = await writeProblem(
         genealogyApi.createAttribute(client, personId, {
           category: section.name,
-          label: label.trim(),
+          label: field?.label ?? label.trim(),
           value: value.trim(),
-          unit: units.length === 0 ? null : unit,
+          // A size the catalogue does not name keeps the unit typed for it.
+          unit: sizes ? (unit.trim() === '' ? null : unit.trim()) : units.length === 0 ? null : unit,
         }),
         'The field could not be added.',
       );
@@ -284,6 +303,27 @@ function AddFact({
           + Add to {section.title.toLowerCase()}
         </Button>
       </div>
+    );
+  }
+  if (sizes) {
+    return (
+      <form onSubmit={submit} aria-label={`Add to ${section.title}`} className='grid gap-2 border-t pt-3'>
+        <SizeKeyInput
+          fields={sizeFields}
+          value={{ label, value, unit }}
+          onChange={(next) => {
+            setLabel(next.label);
+            setValue(next.value);
+            setUnit(next.unit);
+          }}
+        />
+        <div>
+          <Button type='submit' variant='secondary'>
+            Add
+          </Button>
+        </div>
+        <ProblemText>{problem}</ProblemText>
+      </form>
     );
   }
   return (
