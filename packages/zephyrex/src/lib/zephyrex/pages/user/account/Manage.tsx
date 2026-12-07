@@ -4,16 +4,18 @@ import { Button } from '@jgrieve/forms/components/ui/button';
 import { usePasswordPolicy } from '@zephyrex/auth/hooks/usePasswordPolicy';
 import Link from 'next/link.js';
 import { useRouter } from 'next/navigation.js';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
+import { buttonVariants } from '../../../../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../../../components/ui/card';
 import { ProblemText } from '../../../../../components/ui/problem-text';
 import { useTeams } from '../../../hooks';
 import { DEFAULT_AUTH_PATH } from '../../../authPath';
 import { useZephyrexConfig } from '../../../ZephyrexProvider';
 import { Account } from './Account';
+import { AccountDeleted } from './AccountDeleted';
 import { DeleteAccount } from './DeleteAccount';
 import { Profile } from './Profile';
-import { useProfile } from './useProfile';
+import { type Retained, useProfile } from './useProfile';
 
 export type ManageProps = {
   /** The page's heading; none when omitted. */
@@ -51,31 +53,65 @@ function Teams(): ReactNode {
   );
 }
 
-/** The signed-in user's account page: profile, password, the extensions' sections, teams, and deleting the account. */
+/** A copy of everything the server holds about the user, offered beside deleting the account. */
+function DownloadData({ url }: { url: string }): ReactNode {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle level={2}>Your data</CardTitle>
+        <CardDescription>A copy of everything this app keeps about you.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <a href={url} download className={buttonVariants({ variant: 'outline' })}>
+          Download my data
+        </a>
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * The signed-in user's account page: profile, password, the extensions' sections, teams, a copy of
+ * their data (once the server offers one) and deleting the account, then what the server kept.
+ */
 export function Manage({ heading, returnPath = '/', sections }: ManageProps): ReactNode {
   const router = useRouter();
   const { config } = useZephyrexConfig();
   // Email sign-in is by password unless the app turns it off.
   const passwords = config.auth?.authModes?.basic ?? true;
-  const { profile, error, isLoading, update, conflict, resolve, discard, changePassword, deleteAccount } = useProfile();
+  const { profile, error, isLoading, update, conflict, resolve, discard, changePassword, deleteAccount, exportUrl } =
+    useProfile();
   const authPath = config.auth?.authPath ?? DEFAULT_AUTH_PATH;
-  const { data: passwordPolicy } = usePasswordPolicy(config.server.baseUrl, passwords);
+  // What the server kept once the account was deleted; the page shows only that from then on.
+  const [retained, setRetained] = useState<Retained | null>(null);
+  // The policy is for the password form, which goes with the account: nothing is fetched after.
+  const { data: passwordPolicy } = usePasswordPolicy(config.server.baseUrl, passwords && retained === null);
 
   return (
     <main className='mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-10'>
       {/* On a phone the way back sits above the page's title; from 640px up they share a row. */}
       <div className='flex flex-col-reverse items-start gap-3 sm:flex-row sm:items-center sm:justify-between'>
         {heading !== undefined && heading !== '' && <h1 className='text-3xl font-semibold text-balance'>{heading}</h1>}
-        <Button
-          variant='outline'
-          onClick={() => {
-            router.push(returnPath);
-          }}
-        >
-          Back to {config.app.name}
-        </Button>
+        {retained === null && (
+          <Button
+            variant='outline'
+            onClick={() => {
+              router.push(returnPath);
+            }}
+          >
+            Back to {config.app.name}
+          </Button>
+        )}
       </div>
-      {isLoading ? (
+      {retained !== null ? (
+        <AccountDeleted
+          retained={retained}
+          onSignOut={() => {
+            // The session belongs to an account that is gone: sign out, which ends at the start.
+            router.push(`${authPath}/logout`);
+          }}
+        />
+      ) : isLoading ? (
         <p className='text-sm text-muted-foreground'>Loading your account…</p>
       ) : error !== undefined || profile === undefined ? (
         <ProblemText>{`Your account could not be loaded${error === undefined ? '.' : `: ${error.message}`}`}</ProblemText>
@@ -85,12 +121,11 @@ export function Manage({ heading, returnPath = '/', sections }: ManageProps): Re
           {passwords && <Account onChangePassword={changePassword} passwordPolicy={passwordPolicy} />}
           {sections}
           <Teams />
+          {exportUrl !== null && <DownloadData url={exportUrl} />}
           <DeleteAccount
             note={config.auth?.deletionNote}
             onDelete={async () => {
-              await deleteAccount();
-              // The session belongs to an account that is gone: sign out, which ends at the start.
-              router.push(`${authPath}/logout`);
+              setRetained(await deleteAccount());
             }}
           />
         </>

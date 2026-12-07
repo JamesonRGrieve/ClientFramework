@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { render, within } from '@testing-library/react';
+import { act, fireEvent, render, within } from '@testing-library/react';
+import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { Manage } from './Manage';
 import { detectTimezone } from './profileModel';
@@ -11,14 +12,18 @@ const HTTP_UNAUTHORIZED = 401;
 const PROFILE = { id: 'u1', email: 'ada@example.com', first_name: 'Ada', last_name: 'Lovelace', timezone: 'Europe/London' };
 
 const YOUR_TEAMS = 'Your teams';
+const DELETED = 'Your account is deleted';
+/** Long enough for a refetch a focus set off to have been sent. */
+const SETTLE_MS = 50;
 
 type FetchMock = Mock<(url: string, init?: RequestInit) => Promise<Response>>;
 
+/** Answers by path, or by method and path (`DELETE /v1/user`) where those differ. */
 const serve = (routes: Record<string, { status?: number; body: object }>): FetchMock => {
   const byPath = new Map(Object.entries(routes));
-  const fetchMock: FetchMock = vi.fn(async (url: string) => {
+  const fetchMock: FetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const [path = ''] = url.replace(testConfig.server.baseUrl, '').split('?');
-    const route = byPath.get(path);
+    const route = byPath.get(`${init?.method ?? 'GET'} ${path}`) ?? byPath.get(path);
     return Promise.resolve(new Response(JSON.stringify(route?.body ?? {}), { status: route?.status ?? HTTP_OK }));
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -59,11 +64,17 @@ describe('Manage', () => {
     expect(within(teams).getByRole('link', { name: 'Analytical Engines' })).toHaveAttribute('href', '/team/t1');
     expect(view.getByRole('form', { name: 'Change password' })).toBeInTheDocument();
     expect(view.getByText('Two-factor authentication')).toBeInTheDocument();
+    // No export route on the server yet, so no dead download button.
+    expect(view.queryByRole('link', { name: 'Download my data' })).toBeNull();
   });
 
-  it('deletes the account over the version it loaded, then signs out', async () => {
+  it('deletes the account over the version it loaded, says what the server kept, then signs out', async () => {
     const VERSION = '2026-01-01T00:00:00';
-    const fetchMock = serve({ ...ACCOUNT, '/v1/user': { body: { user: { ...PROFILE, created_at: VERSION } } } });
+    const fetchMock = serve({
+      ...ACCOUNT,
+      '/v1/user': { body: { user: { ...PROFILE, created_at: VERSION } } },
+      'DELETE /v1/user': { body: { retained: { billing: '2033-12-31T00:00:00Z' } } },
+    });
     const { default: userEvent } = await import('@testing-library/user-event');
     const user = userEvent.setup();
     const { useRouter } = await import('next/navigation.js');
@@ -79,11 +90,57 @@ describe('Manage', () => {
     expect(await view.findByText('Your tree goes; the notes others keep stay theirs.')).toBeInTheDocument();
     await user.type(view.getByLabelText('Type “delete” to confirm'), 'delete');
     await user.click(view.getByRole('button', { name: 'Delete my account' }));
-    await vi.waitFor(() => {
-      expect(push).toHaveBeenCalledWith('/user/logout');
-    });
+    // The page becomes the deletion's outcome: what is kept, and only the way out.
+    expect(await view.findByRole('heading', { name: DELETED })).toBeInTheDocument();
+    expect(within(view.getByRole('list', { name: 'What is kept' })).getByText('Billing')).toBeInTheDocument();
+    expect(view.queryByRole('button', { name: `Back to ${testConfig.app.name}` })).toBeNull();
+    expect(push).not.toHaveBeenCalled();
+    await user.click(view.getByRole('button', { name: 'Sign out' }));
+    expect(push).toHaveBeenCalledWith('/user/logout');
     const deletion = fetchMock.mock.calls.find(([, init]) => init?.method === 'DELETE');
     expect(new Headers(deletion?.[1]?.headers).get('If-Match')).toBe(`"${VERSION}"`);
+  });
+
+  it('asks the server nothing once the account is deleted, and keeps the outcome up when the window regains focus', async () => {
+    const fetchMock = serve({
+      ...ACCOUNT,
+      // A version to delete over: without one the delete is refused before it is sent.
+      '/v1/user': { body: { user: { ...PROFILE, created_at: '2026-01-01T00:00:00' } } },
+      'DELETE /v1/user': { body: { retained: {} } },
+    });
+    const { default: userEvent } = await import('@testing-library/user-event');
+    const user = userEvent.setup();
+    // No deduping or focus throttle, so a focus refetches at once if anything is still asking.
+    const view = render(
+      <TestWrapper>
+        <SWRConfig value={{ dedupingInterval: 0, focusThrottleInterval: 0 }}>
+          <Manage />
+        </SWRConfig>
+      </TestWrapper>,
+    );
+    expect(await view.findByRole('list', { name: YOUR_TEAMS })).toBeInTheDocument();
+    const profileReads = (): number =>
+      fetchMock.mock.calls.filter(([url, init]) => (init?.method ?? 'GET') === 'GET' && url.endsWith('/v1/user')).length;
+    // While the account exists, a focus does refresh it: the check after deletion can fail.
+    const read = profileReads();
+    fireEvent.focus(window);
+    await vi.waitFor(() => {
+      expect(profileReads()).toBeGreaterThan(read);
+    });
+
+    await user.type(view.getByLabelText('Type “delete” to confirm'), 'delete');
+    await user.click(view.getByRole('button', { name: 'Delete my account' }));
+    expect(await view.findByRole('heading', { name: DELETED })).toBeInTheDocument();
+    const asked = fetchMock.mock.calls.length;
+    fireEvent.focus(window);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await act(async () => {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, SETTLE_MS);
+      });
+    });
+    expect(fetchMock.mock.calls.length).toBe(asked);
+    expect(view.getByRole('heading', { name: DELETED })).toBeInTheDocument();
   });
 
   it('leaves out the password section when the app signs in without passwords', async () => {

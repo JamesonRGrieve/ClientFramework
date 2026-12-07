@@ -125,6 +125,47 @@ describe('useProfile', () => {
     expect(result.current.profile).toEqual(current);
   });
 
+  it('DELETEs the account, guarded by the profile as loaded, and returns what the server keeps', async () => {
+    const retained = { billing: '2033-12-31T00:00:00Z', audit_log: 'forever' };
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) =>
+      Promise.resolve(init.method === 'DELETE' ? json({ retained }) : json({ user })),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const { result } = renderHook(() => useProfile(), { wrapper });
+    await waitFor(() => {
+      expect(result.current.profile).toEqual(user);
+    });
+    await expect(result.current.deleteAccount()).resolves.toEqual(retained);
+    expect(ifMatchOf(fetchMock.mock.calls.find(([, init]) => init.method === 'DELETE')?.[1])).toBe(`"${LOADED}"`);
+  });
+
+  it('reads an empty retained map as nothing kept, and refuses one it cannot read', async () => {
+    let answer: object = { retained: {} };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: RequestInit) => Promise.resolve(json(init.method === 'DELETE' ? answer : { user }))),
+    );
+    const { result } = renderHook(() => useProfile(), { wrapper });
+    await waitFor(() => {
+      expect(result.current.profile).toEqual(user);
+    });
+    await expect(result.current.deleteAccount()).resolves.toEqual({});
+    answer = { retained: { billing: 'next year' } };
+    await expect(result.current.deleteAccount()).rejects.toThrow();
+  });
+
+  it('offers no data download while the server has no export route', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.resolve(json({ user }))),
+    );
+    const { result } = renderHook(() => useProfile(), { wrapper });
+    await waitFor(() => {
+      expect(result.current.profile).toEqual(user);
+    });
+    expect(result.current.exportUrl).toBeNull();
+  });
+
   it('exposes a failed load as an error', async () => {
     vi.stubGlobal(
       'fetch',

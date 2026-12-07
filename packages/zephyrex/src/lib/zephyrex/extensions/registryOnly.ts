@@ -100,9 +100,9 @@ export const socialExtension = entry(
   'Posting to X, Facebook, Instagram, Threads, TikTok and Postiz, and the record of what was published',
 );
 
-// Money: payment's pricing table waits for the federated checkout; billing is internal cost
-// accounting with no client surface.
+// Money: payment's pricing table waits for the federated checkout.
 export const paymentExtension = entry('payment', 'Payments', 'Payments through Stripe, Square, PayPal, Helcim or Moneris');
+// Billing: internal cost accounting; @zephyrex/billing extends this with the read-only cost_summary report.
 export const billingExtension = entry('billing', 'Billing', 'Cost models, daily cost summaries and per-tenant cost audit');
 
 // Identity protocols, each a consumer (sign in through another system) or a provider (this server

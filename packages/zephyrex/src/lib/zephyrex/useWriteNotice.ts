@@ -2,6 +2,7 @@
 'use client';
 
 import { useCallback, useMemo, useState } from 'react';
+import { isAbortError } from './client';
 import type { NoticeTone } from '@/components/ui/problem-text';
 
 export interface WriteNotice {
@@ -38,6 +39,10 @@ export function useWriteNotice(): WriteNotice {
       try {
         written = await writing;
       } catch (error) {
+        // A write its caller cancelled did not fail: there is nothing to tell the user.
+        if (isAbortError(error)) {
+          return;
+        }
         say(error instanceof Error && error.message !== '' ? error.message : failure);
         return;
       }
