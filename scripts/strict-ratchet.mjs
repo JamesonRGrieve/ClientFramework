@@ -6,7 +6,9 @@
  * failingFiles may not rise; at 0 the ratchet graduates to strict, and from then on any failing
  * file fails it, `--update` or not.
  */
-import { ratchet, runTool, tscErrorLines } from '../packages/zephyrex/gates/ratchet.mjs';
+import { ratchet, requireFreshWorkspaceDists, runTool, tscErrorLines } from '../packages/zephyrex/gates/ratchet.mjs';
+
+requireFreshWorkspaceDists('strict');
 
 // tsc diagnostic format: path/to/file.ts(line,col): error TSxxxx: message
 const fileOf = (line) => /^([^()]+\.(?:ts|tsx|js|jsx))\(\d+,\d+\):/.exec(line)?.[1];

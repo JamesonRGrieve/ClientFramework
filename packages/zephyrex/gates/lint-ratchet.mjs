@@ -22,7 +22,7 @@
  * edit in another file would change is served stale: a gate's count must come from a cold run.
  */
 import { globSync } from 'node:fs';
-import { concurrencyFromEnv, fail, finding, ratchet, requireFreshFrameworkDist, runJsonReport } from './ratchet.mjs';
+import { concurrencyFromEnv, fail, finding, ratchet, requireFreshWorkspaceDists, runJsonReport } from './ratchet.mjs';
 
 const concurrency = concurrencyFromEnv('lint', 'LINT_CONCURRENCY', '2');
 const cache =
@@ -48,7 +48,7 @@ const targets =
     : [...batches, `. ${packages.length > 0 ? "--ignore-pattern 'packages/**'" : ''}`];
 // A targeted lint (LINT_TARGET) is a light check and may run between compiles; the whole tree may not.
 if (process.env.LINT_TARGET === undefined) {
-  requireFreshFrameworkDist('lint');
+  requireFreshWorkspaceDists('lint');
 }
 
 const results = targets.flatMap((target) =>

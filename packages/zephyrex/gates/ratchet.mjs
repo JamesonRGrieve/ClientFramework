@@ -119,36 +119,69 @@ export function runJsonReport(name, command) {
   }
 }
 
-/**
- * In the framework's own workspace, fails the ratchet with status 2 when packages/zephyrex/dist is
- * older than the source it compiles from. Each extension package's program reads zephyrex from its
- * declarations (tsconfig.package.json), so a stale dist/ leaves the newest exports unresolved and
- * moves the lint and type-coverage counts (2026-12-07, zc-chk3: lint 130 -> 298 on a two-day-old
- * dist/). `pnpm check` compiles zephyrex first; this catches the ratchet run on its own. An app,
- * with no packages/zephyrex/src, is not checked.
- */
-export function requireFreshFrameworkDist(name, root = '.') {
-  const src = join(root, 'packages/zephyrex/src');
-  if (!existsSync(src)) {
-    return;
+/** Whether a workspace package builds a dist/: its package.json has a compile script. */
+function compiles(dir) {
+  try {
+    return JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).scripts?.compile !== undefined;
+  } catch {
+    return false;
   }
-  const stamp = join(root, 'packages/zephyrex/dist/lib/zephyrex/index.d.ts');
-  const built = existsSync(stamp) ? statSync(stamp).mtimeMs : 0;
-  // What the compile reads (tsconfig.compile.json): no tests, stories or docs.
-  const compiled = (file) => /\.(tsx?|css)$/.test(file) && !/\.(test|stories)\.tsx?$/.test(file);
-  const stale = readdirSync(src, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && compiled(entry.name) && !entry.parentPath.includes('__tests__'))
-    .map((entry) => join(entry.parentPath, entry.name))
-    .filter((file) => statSync(file).mtimeMs > built);
+}
+
+/**
+ * The workspace packages (packages/*, with a src/ and a compile script) whose dist/ is missing or
+ * older than a source file it compiles from, each as `{ dir, built, newer }`: `built` is 0 for a
+ * missing dist/, `newer` the newer source files. finish-dist writes dist/package.json after tsc, so
+ * its mtime stamps the whole build. An app, with no packages/, has none.
+ */
+export function staleWorkspaceDists(root = '.') {
+  const packages = join(root, 'packages');
+  if (!existsSync(packages)) {
+    return [];
+  }
+  // What a compile reads (tsconfig.compile.json, tsconfig.package.compile.json): no tests,
+  // stories, mock servers or docs.
+  const compiled = (file) => /\.(tsx?|css)$/.test(file) && !/\.(test|stories|mocks)\.tsx?$/.test(file);
+  return readdirSync(packages, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => join(packages, entry.name))
+    .filter((dir) => existsSync(join(dir, 'src')) && compiles(dir))
+    .map((dir) => {
+      const stamp = join(dir, 'dist/package.json');
+      const built = existsSync(stamp) ? statSync(stamp).mtimeMs : 0;
+      const newer = readdirSync(join(dir, 'src'), { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile() && compiled(entry.name) && !entry.parentPath.includes('__tests__'))
+        .map((entry) => join(entry.parentPath, entry.name))
+        .filter((file) => statSync(file).mtimeMs > built);
+      return { dir: relative(root, dir), built, newer: newer.map((file) => relative(root, file)) };
+    })
+    .filter((pkg) => pkg.built === 0 || pkg.newer.length > 0);
+}
+
+/**
+ * Fails the ratchet with status 2 when any workspace package's dist/ is missing or stale. Each
+ * package program reads its workspace siblings, zephyrex among them, from their declarations
+ * (tsconfig.package.json), so a stale dist/ leaves exports unresolved and moves the lint,
+ * type-coverage and tsc counts with no error of its own (2026-12-07: zc-chk3 lint 130 -> 298 on a
+ * two-day-old zephyrex dist/; zc-merge6 lint 130 -> 224 and 22 tsc errors with four packages'
+ * dist/ missing). `pnpm check` compiles the stale ones first; this catches a ratchet run on its own.
+ */
+export function requireFreshWorkspaceDists(name, root = '.') {
+  const stale = staleWorkspaceDists(root);
   if (stale.length > 0) {
     fail(
       name,
       [
-        built === 0
-          ? 'FAIL: packages/zephyrex/dist is missing: compile zephyrex first (pnpm --filter zephyrex compile).'
-          : `FAIL: packages/zephyrex/dist is older than ${stale.length} source file(s): compile zephyrex first (pnpm --filter zephyrex compile).`,
-        'The extension packages read zephyrex from dist/, so a stale one moves this count.',
-        ...stale.slice(0, 5).map((file) => `  newer: ${relative(root, file)}`),
+        `FAIL: ${stale.length} workspace package(s) have a dist/ missing or older than src/: compile them first (pnpm compile:stale).`,
+        'Package programs read their workspace siblings from dist/, so a stale one moves this count.',
+        ...stale
+          .slice(0, 10)
+          .map((pkg) =>
+            pkg.built === 0
+              ? `  missing: ${pkg.dir}/dist`
+              : `  stale: ${pkg.dir} (${pkg.newer.length} newer source file(s), first ${pkg.newer[0]})`,
+          ),
+        ...(stale.length > 10 ? [`  and ${stale.length - 10} more`] : []),
       ],
       2,
     );
