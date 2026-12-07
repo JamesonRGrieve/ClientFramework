@@ -63,6 +63,14 @@ describe('useWriteNotice', () => {
     expect(result.current.notice.notice).toEqual({ children: 'Name is taken', tone: 'alert' });
   });
 
+  it('says nothing of a write its caller cancelled', async () => {
+    const cancelled = new AbortController();
+    cancelled.abort();
+    const { result } = renderHook(() => useWriteNotice());
+    await act(async () => result.current.settle(Promise.reject(cancelled.signal.reason), SAVED, FAILURE));
+    expect(result.current.notice).toEqual({ children: null, tone: 'alert' });
+  });
+
   it('falls back to the failure text when the error says nothing', async () => {
     const { result } = renderHook(() => useWriteNotice());
     await act(async () => result.current.settle(Promise.reject(new Error('')), SAVED, FAILURE));

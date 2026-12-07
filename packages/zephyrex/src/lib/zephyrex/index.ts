@@ -18,9 +18,10 @@ export {
   RateLimitError,
   StaleWriteError,
   etagOf,
+  isAbortError,
   LIST_MAX_ROWS,
 } from './client';
-export type { ZephyrexClientConfig, JsonValue, JsonBody, JsonRecord, ListOptions, Versioned } from './client';
+export type { ZephyrexClientConfig, JsonValue, JsonBody, JsonRecord, ListOptions, ReadOptions, Versioned } from './client';
 
 // Data Hooks
 export {

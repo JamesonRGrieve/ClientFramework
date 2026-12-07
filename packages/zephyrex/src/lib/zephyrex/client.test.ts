@@ -7,6 +7,7 @@ import { z } from 'zod';
 import {
   ApiError,
   etagOf,
+  isAbortError,
   LIST_MAX_ROWS,
   LIST_PAGE_SIZE,
   parseRetryAfter,
@@ -185,6 +186,23 @@ describe('ZephyrexClient', () => {
     });
   });
 
+  it('hands the signal to fetch, and a cancelled read rejects with the AbortError, not an ApiError', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async (_input, init) => {
+      init?.signal?.throwIfAborted();
+      return Promise.resolve(new Response('{"teams":[]}', { status: HTTP_OK }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const cancel = new AbortController();
+    await client().get('/v1/team', { q: 'ada' }, { signal: cancel.signal });
+    expect(fetchMock.mock.calls[0]?.[1]?.signal).toBe(cancel.signal);
+
+    cancel.abort();
+    const cancelled = client().get('/v1/team', undefined, { signal: cancel.signal });
+    await expect(cancelled).rejects.toSatisfy(isAbortError);
+    await expect(cancelled).rejects.not.toBeInstanceOf(ApiError);
+    expect(isAbortError(new ApiError(HTTP_NOT_FOUND, NOT_FOUND_BODY))).toBe(false);
+  });
+
   it('raises ApiError with the status and body on failure', async () => {
     reply(new Response(NOT_FOUND_BODY, { status: HTTP_NOT_FOUND }));
     await expect(client().get('/v1/team/missing')).rejects.toEqual(new ApiError(HTTP_NOT_FOUND, NOT_FOUND_BODY));
@@ -205,6 +223,13 @@ describe('ZephyrexClient', () => {
         `${BASE}${ROUTE}?team_id=t1&cursor=&limit=${LIST_PAGE_SIZE}`,
         `${BASE}${ROUTE}?team_id=t1&offset=${LIST_PAGE_SIZE}&limit=${LIST_PAGE_SIZE}`,
       ]);
+    });
+
+    it('sends every page under the caller’s signal', async () => {
+      const fetchMock = reply(page([{ id: 'a' }], true), page([{ id: 'b' }], false));
+      const { signal } = new AbortController();
+      await client().list(ROUTE, 'keys', Row, {}, { signal });
+      expect(fetchMock.mock.calls.map(([, init]) => init?.signal)).toEqual([signal, signal]);
     });
 
     it('stops at an unpaginated answer or an empty page', async () => {
@@ -295,6 +320,20 @@ describe('ZephyrexClient', () => {
       await vi.advanceTimersByTimeAsync(RETRY_AFTER_SECONDS * MS);
       await expect(pending).resolves.toEqual({ ok: true });
       expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('stops waiting to retry once the signal aborts, without asking again', async () => {
+      const fetchMock = reply(
+        new Response('slow down', { status: HTTP_TOO_MANY, headers: { 'Retry-After': String(RETRY_AFTER_SECONDS) } }),
+      );
+      const cancel = new AbortController();
+      const pending = client().get('/v1/team', undefined, { signal: cancel.signal });
+      await vi.advanceTimersByTimeAsync(MS);
+      // It rejects only once aborted, and this awaits it in the same turn: never unhandled.
+      cancel.abort();
+      await expect(pending).rejects.toSatisfy(isAbortError);
+      await vi.runAllTimersAsync();
+      expect(fetchMock).toHaveBeenCalledOnce();
     });
 
     it('gives up with RateLimitError after the last retry', async () => {
