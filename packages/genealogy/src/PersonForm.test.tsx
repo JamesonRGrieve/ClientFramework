@@ -1,10 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { render, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render, type RenderResult, within } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { PersonForm } from './PersonForm';
 
 const GENDER_WORDS = 'Gender, in their words';
+const YEAR_FIELD = 'Year (if known)';
+
+/** Fills the birthday's parts: the month's number, the day and the year ('' for none). */
+async function enterBirthday(
+  user: UserEvent,
+  view: RenderResult,
+  [month, day, year]: [string, string, string],
+): Promise<void> {
+  await user.selectOptions(view.getByLabelText('Month'), month);
+  await user.type(view.getByLabelText('Day'), day);
+  if (year !== '') {
+    await user.type(view.getByLabelText(YEAR_FIELD), year);
+  }
+}
 
 describe('PersonForm', () => {
   it('saves the details as the server takes them, blanks as null', async () => {
@@ -12,7 +26,7 @@ describe('PersonForm', () => {
     const user = userEvent.setup();
     const view = render(<PersonForm submitLabel='Add person' onSave={onSave} />);
     await user.type(view.getByLabelText('Name'), '  Medora Leigh ');
-    await user.type(view.getByLabelText('Born'), '1814-04-15');
+    await enterBirthday(user, view, ['4', '15', '1814']);
     await user.click(view.getByRole('button', { name: 'Add person' }));
     expect(onSave).toHaveBeenCalledWith({
       name: 'Medora Leigh',
@@ -21,6 +35,19 @@ describe('PersonForm', () => {
       gender: null,
       description: null,
     });
+  });
+
+  it('asks for the year of birth, which the server needs, and saves nothing until it is given', async () => {
+    const onSave = vi.fn(async () => Promise.resolve(null));
+    const user = userEvent.setup();
+    const view = render(<PersonForm submitLabel='Save' onSave={onSave} />);
+    await enterBirthday(user, view, ['3', '14', '']);
+    await user.click(view.getByRole('button', { name: 'Save' }));
+    expect(view.getByRole('alert')).toHaveTextContent('Add the year they were born.');
+    expect(onSave).not.toHaveBeenCalled();
+    await user.type(view.getByLabelText(YEAR_FIELD), '1990');
+    await user.click(view.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ birth_date: '1990-03-14' }));
   });
 
   it('starts from the person being edited', () => {
@@ -32,7 +59,10 @@ describe('PersonForm', () => {
       />,
     );
     expect(view.getByLabelText('Name')).toHaveValue('Ada');
-    expect(view.getByLabelText('Born')).toHaveValue('1815-12-10');
+    const born = within(view.getByRole('group', { name: 'Born' }));
+    expect(born.getByLabelText('Month')).toHaveValue('12');
+    expect(born.getByLabelText('Day')).toHaveValue(10);
+    expect(born.getByLabelText(YEAR_FIELD)).toHaveValue('1815');
     expect(within(view.getByRole('radiogroup', { name: 'Gender' })).getByRole('radio', { name: 'Female' })).toHaveAttribute(
       'aria-checked',
       'true',
@@ -79,7 +109,7 @@ describe('PersonForm', () => {
     const onSave = vi.fn(async () => Promise.resolve('Name is too long'));
     const user = userEvent.setup();
     const view = render(<PersonForm submitLabel='Save' onSave={onSave} />);
-    await user.type(view.getByLabelText('Born'), '1900-01-01');
+    await enterBirthday(user, view, ['1', '1', '1900']);
     await user.type(view.getByLabelText('Died'), '1899-01-01');
     await user.click(view.getByRole('button', { name: 'Save' }));
     expect(view.getByRole('alert')).toHaveTextContent('before the date of birth');

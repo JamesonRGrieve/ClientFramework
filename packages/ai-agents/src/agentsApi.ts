@@ -3,7 +3,15 @@
 
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse } from 'swr';
-import { ApiError, type GuardedSave, useClient, useGuardedSave, type Versioned, type ZephyrexClient } from 'zephyrex';
+import {
+  ApiError,
+  type GuardedSave,
+  useClient,
+  useGuardedSave,
+  useList,
+  type Versioned,
+  type ZephyrexClient,
+} from 'zephyrex';
 import { z } from 'zod';
 
 export const AGENT_ENDPOINT = '/v1/agent';
@@ -100,10 +108,7 @@ const byFavouriteThenName = (a: Agent, b: Agent): number =>
 
 /** The agents the user can see, favourites first. */
 export function useAgents(): SWRResponse<Agent[], Error> {
-  const client = useClient();
-  return useSWR<Agent[], Error>(client.url(AGENT_ENDPOINT), async () =>
-    (await client.list(AGENT_ENDPOINT, 'agents', AgentSchema)).sort(byFavouriteThenName),
-  );
+  return useList(AGENT_ENDPOINT, 'agents', AgentSchema, { sort: byFavouriteThenName });
 }
 
 /** One agent, or `null` when it doesn't exist or isn't the user's to see (the server answers 404 for both). */
@@ -123,25 +128,17 @@ export function useAgent(id: string): SWRResponse<Agent | null, Error> {
 
 /** Every ability the server offers, by name. */
 export function useAbilities(): SWRResponse<Ability[], Error> {
-  const client = useClient();
-  return useSWR<Ability[], Error>(client.url(ABILITY_ENDPOINT), async () =>
-    (await client.list(ABILITY_ENDPOINT, 'abilities', AbilitySchema)).sort((a, b) => a.name.localeCompare(b.name)),
-  );
+  return useList(ABILITY_ENDPOINT, 'abilities', AbilitySchema, { sort: (a, b) => a.name.localeCompare(b.name) });
 }
 
 /** The rotations the user can see, by name. */
 export function useRotations(): SWRResponse<Rotation[], Error> {
-  const client = useClient();
-  return useSWR<Rotation[], Error>(client.url(ROTATION_ENDPOINT), async () =>
-    (await client.list(ROTATION_ENDPOINT, 'rotations', RotationSchema)).sort((a, b) => a.name.localeCompare(b.name)),
-  );
+  return useList(ROTATION_ENDPOINT, 'rotations', RotationSchema, { sort: (a, b) => a.name.localeCompare(b.name) });
 }
 
 /** Rows of `endpoint` (listed under `key`) belonging to agent `agentId`. */
 function useAgentRows<T>(endpoint: string, key: string, schema: z.ZodType<T>, agentId: string): SWRResponse<T[], Error> {
-  const client = useClient();
-  const params = { agent_id: agentId };
-  return useSWR<T[], Error>(client.url(endpoint, params), async () => client.list(endpoint, key, schema, params));
+  return useList(endpoint, key, schema, { params: { agent_id: agentId } });
 }
 
 /** The agent's ability grants. */

@@ -3,7 +3,15 @@
 
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse } from 'swr';
-import { ApiError, type GuardedSave, serverInstant, useClient, useGuardedSave, type ZephyrexClient } from 'zephyrex';
+import {
+  ApiError,
+  type GuardedSave,
+  serverInstant,
+  useClient,
+  useGuardedSave,
+  useList,
+  type ZephyrexClient,
+} from 'zephyrex';
 import { z } from 'zod';
 
 export const SUBSCRIPTION_ENDPOINT = '/v1/webhook-subscription';
@@ -74,10 +82,7 @@ const newestFirst = (a: Delivery, b: Delivery): number => queuedAt(b) - queuedAt
 
 /** The user's subscriptions. */
 export function useSubscriptions(): SWRResponse<Subscription[], Error> {
-  const client = useClient();
-  return useSWR<Subscription[], Error>(client.url(SUBSCRIPTION_ENDPOINT), async () =>
-    client.list(SUBSCRIPTION_ENDPOINT, 'webhook_subscriptions', SubscriptionSchema),
-  );
+  return useList(SUBSCRIPTION_ENDPOINT, 'webhook_subscriptions', SubscriptionSchema);
 }
 
 /** One subscription, or `null` when it doesn't exist or isn't the user's (the server answers 404 for both). */
@@ -97,13 +102,11 @@ export function useSubscription(id: string): SWRResponse<Subscription | null, Er
 
 /** A subscription's deliveries, newest first, read again every few seconds. */
 export function useDeliveries(subscriptionId: string): SWRResponse<Delivery[], Error> {
-  const client = useClient();
-  const params = { webhook_subscription_id: subscriptionId };
-  return useSWR<Delivery[], Error>(
-    client.url(DELIVERY_ENDPOINT, params),
-    async () => (await client.list(DELIVERY_ENDPOINT, 'webhook_deliveries', DeliverySchema, params)).sort(newestFirst),
-    { refreshInterval: DELIVERY_REFRESH_MS },
-  );
+  return useList(DELIVERY_ENDPOINT, 'webhook_deliveries', DeliverySchema, {
+    params: { webhook_subscription_id: subscriptionId },
+    sort: newestFirst,
+    swr: { refreshInterval: DELIVERY_REFRESH_MS },
+  });
 }
 
 /** Subscribes the user; resolves to what the server stored (without the secret). */

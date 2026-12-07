@@ -2,8 +2,8 @@
 'use client';
 
 import { useCallback } from 'react';
-import useSWR, { type SWRResponse } from 'swr';
-import { type GuardedSave, serverInstant, useClient, useGuardedSave, type ZephyrexClient } from 'zephyrex';
+import type { SWRResponse } from 'swr';
+import { type GuardedSave, serverInstant, useClient, useGuardedSave, useList, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 
 export const MEMORY_ENDPOINT = '/v1/memory';
@@ -53,11 +53,10 @@ export interface NewMemory {
 
 /** An agent's memories, newest first. */
 export function useMemories(agentId: string): SWRResponse<Memory[], Error> {
-  const client = useClient();
-  const params = { agent_id: agentId };
-  return useSWR<Memory[], Error>(client.url(MEMORY_ENDPOINT, params), async () =>
-    (await client.list(MEMORY_ENDPOINT, 'memories', MemorySchema, params)).sort((a, b) => keptAt(b) - keptAt(a)),
-  );
+  return useList(MEMORY_ENDPOINT, 'memories', MemorySchema, {
+    params: { agent_id: agentId },
+    sort: (a, b) => keptAt(b) - keptAt(a),
+  });
 }
 
 /**

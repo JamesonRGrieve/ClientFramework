@@ -3,7 +3,7 @@
 
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse } from 'swr';
-import { ApiError, type GuardedSave, useClient, useGuardedSave, type ZephyrexClient } from 'zephyrex';
+import { ApiError, type GuardedSave, useClient, useGuardedSave, useList, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 
 export const PROMPT_ENDPOINT = '/v1/prompt';
@@ -62,10 +62,7 @@ const byFavouriteThenName = (a: Prompt, b: Prompt): number =>
 
 /** The prompts the user can see, favourites first. */
 export function usePrompts(): SWRResponse<Prompt[], Error> {
-  const client = useClient();
-  return useSWR<Prompt[], Error>(client.url(PROMPT_ENDPOINT), async () =>
-    (await client.list(PROMPT_ENDPOINT, 'prompts', PromptSchema)).sort(byFavouriteThenName),
-  );
+  return useList(PROMPT_ENDPOINT, 'prompts', PromptSchema, { sort: byFavouriteThenName });
 }
 
 /** One prompt, or `null` when it doesn't exist or isn't the user's to see (the server answers 404 for both). */
@@ -85,13 +82,10 @@ export function usePrompt(id: string): SWRResponse<Prompt | null, Error> {
 
 /** A prompt's arguments, by name. */
 export function useArguments(promptId: string): SWRResponse<Argument[], Error> {
-  const client = useClient();
-  const params = { prompt_id: promptId };
-  return useSWR<Argument[], Error>(client.url(ARGUMENT_ENDPOINT, params), async () =>
-    (await client.list(ARGUMENT_ENDPOINT, 'prompt_arguments', ArgumentSchema, params)).sort((a, b) =>
-      (a.name ?? '').localeCompare(b.name ?? ''),
-    ),
-  );
+  return useList(ARGUMENT_ENDPOINT, 'prompt_arguments', ArgumentSchema, {
+    params: { prompt_id: promptId },
+    sort: (a, b) => (a.name ?? '').localeCompare(b.name ?? ''),
+  });
 }
 
 /** Stores a prompt as the user's; resolves to what the server stored. */

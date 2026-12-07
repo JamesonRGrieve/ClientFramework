@@ -3,7 +3,7 @@
 
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse } from 'swr';
-import { ApiError, type GuardedSave, useClient, useGuardedSave, type ZephyrexClient } from 'zephyrex';
+import { ApiError, type GuardedSave, useClient, useGuardedSave, useList, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 
 export const PROJECT_ENDPOINT = '/v1/project';
@@ -51,10 +51,7 @@ const path = (endpoint: string, id: string): string => `${endpoint}/${encodeURIC
 
 /** The projects the user can see, by name. */
 export function useProjects(): SWRResponse<Project[], Error> {
-  const client = useClient();
-  return useSWR<Project[], Error>(client.url(PROJECT_ENDPOINT), async () =>
-    (await client.list(PROJECT_ENDPOINT, 'projects', ProjectSchema)).sort((a, b) => a.name.localeCompare(b.name)),
-  );
+  return useList(PROJECT_ENDPOINT, 'projects', ProjectSchema, { sort: (a, b) => a.name.localeCompare(b.name) });
 }
 
 /** One project, or `null` when it doesn't exist or isn't the user's to see (the server answers 404 for both). */
@@ -74,20 +71,16 @@ export function useProject(id: string): SWRResponse<Project | null, Error> {
 
 /** The project's context prompts. */
 export function useProjectContextPrompts(projectId: string): SWRResponse<ProjectContextPrompt[], Error> {
-  const client = useClient();
-  const params = { project_id: projectId };
-  return useSWR<ProjectContextPrompt[], Error>(client.url(PROJECT_CONTEXT_PROMPT_ENDPOINT, params), async () =>
-    client.list(PROJECT_CONTEXT_PROMPT_ENDPOINT, 'project_context_prompts', ProjectContextPromptSchema, params),
-  );
+  return useList(PROJECT_CONTEXT_PROMPT_ENDPOINT, 'project_context_prompts', ProjectContextPromptSchema, {
+    params: { project_id: projectId },
+  });
 }
 
 /** The conversations filed in the project. */
 export function useProjectConversations(projectId: string): SWRResponse<ProjectConversation[], Error> {
-  const client = useClient();
-  const params = { project_id: projectId };
-  return useSWR<ProjectConversation[], Error>(client.url(PROJECT_CONVERSATION_ENDPOINT, params), async () =>
-    client.list(PROJECT_CONVERSATION_ENDPOINT, 'project_conversations', ProjectConversationSchema, params),
-  );
+  return useList(PROJECT_CONVERSATION_ENDPOINT, 'project_conversations', ProjectConversationSchema, {
+    params: { project_id: projectId },
+  });
 }
 
 /** What a new project is made from: a name, and the project it sits in, if any. */

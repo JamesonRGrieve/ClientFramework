@@ -6,6 +6,7 @@ import {
   type ProviderInstance,
   scopeProviderInstances,
   useClient,
+  useList,
   useProviderExtensionLinks,
   useProviderInstances,
   useProviders,
@@ -130,26 +131,17 @@ const newestBy =
 
 /** Every order the user's stores hold, newest first. */
 export function useOrders(): SWRResponse<Order[], Error> {
-  const client = useClient();
-  return useSWR<Order[], Error>(client.url(ORDER_ENDPOINT), async () =>
-    (await client.list(ORDER_ENDPOINT, 'store_orders', OrderSchema)).sort(newestBy(({ order_date: at }) => at)),
-  );
+  return useList(ORDER_ENDPOINT, 'store_orders', OrderSchema, { sort: newestBy(({ order_date: at }) => at) });
 }
 
 /** Every product the user's stores list. */
 export function useProducts(): SWRResponse<Product[], Error> {
-  const client = useClient();
-  return useSWR<Product[], Error>(client.url(PRODUCT_ENDPOINT), async () =>
-    client.list(PRODUCT_ENDPOINT, 'store_products', ProductSchema),
-  );
+  return useList(PRODUCT_ENDPOINT, 'store_products', ProductSchema);
 }
 
 /** Every return the user's stores hold, newest read first. */
 export function useReturns(): SWRResponse<StoreReturn[], Error> {
-  const client = useClient();
-  return useSWR<StoreReturn[], Error>(client.url(RETURN_ENDPOINT), async () =>
-    (await client.list(RETURN_ENDPOINT, 'store_returns', ReturnSchema)).sort(newestBy(({ synced_at: at }) => at)),
-  );
+  return useList(RETURN_ENDPOINT, 'store_returns', ReturnSchema, { sort: newestBy(({ synced_at: at }) => at) });
 }
 
 /** Sales over the last `days` days, across the user's stores or one of them. */

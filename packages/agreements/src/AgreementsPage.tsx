@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { PageHeader } from 'zephyrex/ui/page-header';
 import { ChoiceChip } from 'zephyrex/ui/choice-chip';
 import { chipGroup } from 'zephyrex/hooks/chipKeys';
 import {
@@ -742,34 +743,34 @@ export function AgreementsPage({
     userId === me ? 'You' : (people.find((person) => person.userId === userId)?.name ?? 'Someone');
   return (
     <div className='grid gap-6'>
-      <div className='flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between'>
-        <div className='grid gap-1'>
-          <h1 className='text-2xl font-semibold tracking-tight text-balance sm:text-3xl'>Agreements</h1>
-          <p className='max-w-prose text-muted-foreground'>{intro}</p>
-        </div>
-        {(agreements.data?.length ?? 0) > 0 && (
-          <Dialog open={starting} onOpenChange={setStarting}>
-            <DialogTrigger asChild>
-              <Button type='button'>Start an agreement</Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Start an agreement</DialogTitle>
-                <DialogDescription>Only the people in it ever see it.</DialogDescription>
-              </DialogHeader>
-              {wrapStart(
-                <StartAgreement
-                  people={people}
-                  onStarted={async () => {
-                    setStarting(false);
-                    await refresh();
-                  }}
-                />,
-              )}
-            </DialogContent>
-          </Dialog>
-        )}
-      </div>
+      <PageHeader
+        title='Agreements'
+        description={intro}
+        actions={
+          (agreements.data?.length ?? 0) > 0 ? (
+            <Dialog open={starting} onOpenChange={setStarting}>
+              <DialogTrigger asChild>
+                <Button type='button'>Start an agreement</Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Start an agreement</DialogTitle>
+                  <DialogDescription>Only the people in it ever see it.</DialogDescription>
+                </DialogHeader>
+                {wrapStart(
+                  <StartAgreement
+                    people={people}
+                    onStarted={async () => {
+                      setStarting(false);
+                      await refresh();
+                    }}
+                  />,
+                )}
+              </DialogContent>
+            </Dialog>
+          ) : undefined
+        }
+      />
       {agreements.error === undefined && agreements.data === undefined && (
         <SkeletonRows rows={3} label='Loading your agreements' />
       )}

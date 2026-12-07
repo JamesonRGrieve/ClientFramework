@@ -8,7 +8,7 @@ import { type ReactElement, type ReactNode, useState } from 'react';
 import { GuardedConflict, serverInstant, useClient, useDraft, useEditBase, useWriteNotice } from 'zephyrex';
 import { SkeletonRows } from 'zephyrex/ui/skeleton';
 import { createRecord, useRecordActions, useRecords } from './healthApi';
-import { RecordForm, draftProblem, type Suggestions } from './RecordForm';
+import { type FieldTones, RecordForm, draftProblem, type Suggestions } from './RecordForm';
 import { changesFrom, conflictFields, type HealthRow, type RecordType } from './records';
 
 /** How a record's time shows in the list: short, with the full instant on hover. */
@@ -26,11 +26,13 @@ function RecordEditor<T extends HealthRow>({
   row,
   onClose,
   suggestions,
+  tones,
 }: {
   type: RecordType<T>;
   row: T;
   onClose: () => void;
   suggestions?: Suggestions | undefined;
+  tones?: FieldTones | undefined;
 }): ReactElement {
   const { update, remove } = useRecordActions(type);
   const { base, rebaseOnSave } = useEditBase(row);
@@ -63,6 +65,7 @@ function RecordEditor<T extends HealthRow>({
         draft={draft}
         label={`Edit ${type.title.toLowerCase()}`}
         suggestions={suggestions}
+        tones={tones}
         onEdit={(key, value) => {
           setDraft((current) => ({ ...current, [key]: value }));
           clear();
@@ -107,10 +110,12 @@ function RecordEditor<T extends HealthRow>({
 function NewRecordForm<T extends HealthRow>({
   type,
   suggestions,
+  tones,
   stacked = false,
 }: {
   type: RecordType<T>;
   suggestions?: Suggestions | undefined;
+  tones?: FieldTones | undefined;
   stacked?: boolean;
 }): ReactElement {
   const client = useClient();
@@ -140,6 +145,7 @@ function NewRecordForm<T extends HealthRow>({
         draft={draft}
         label={`New ${type.title.toLowerCase()}`}
         suggestions={suggestions}
+        tones={tones}
         stacked={stacked}
         onEdit={(key, value) => {
           setDraft((current) => ({ ...current, [key]: value }));
@@ -158,12 +164,15 @@ function NewRecordForm<T extends HealthRow>({
 export function RecordsPanel<T extends HealthRow>({
   type,
   suggestions,
+  tones,
   layout = 'stack',
   lead,
 }: {
   type: RecordType<T>;
   /** Per field key, values a text field offers one tap each (e.g. the people in your tree). */
   suggestions?: Suggestions | undefined;
+  /** Per field key, a scale's colour per whole value (a mood red through green, as `lead` colours the history). */
+  tones?: FieldTones | undefined;
   /** `split`: on a wide screen the form and the history sit side by side, the history headed. */
   layout?: 'stack' | 'split';
   /** Something shown before each record in the history, such as a mood marker. */
@@ -176,7 +185,7 @@ export function RecordsPanel<T extends HealthRow>({
 
   return (
     <div className={layout === 'split' ? 'grid items-start gap-6 lg:grid-cols-2 lg:gap-10' : 'grid gap-6'}>
-      <NewRecordForm type={type} suggestions={suggestions} stacked={layout === 'split'} />
+      <NewRecordForm type={type} suggestions={suggestions} tones={tones} stacked={layout === 'split'} />
       <div className='grid content-start gap-4'>
         {layout === 'split' && (
           <h2 className='text-sm font-semibold uppercase tracking-wide text-muted-foreground'>
@@ -224,7 +233,14 @@ export function RecordsPanel<T extends HealthRow>({
           </ul>
         )}
         {open !== undefined && (
-          <RecordEditor key={open.id} type={type} row={open} onClose={() => setOpenId(null)} suggestions={suggestions} />
+          <RecordEditor
+            key={open.id}
+            type={type}
+            row={open}
+            onClose={() => setOpenId(null)}
+            suggestions={suggestions}
+            tones={tones}
+          />
         )}
       </div>
     </div>

@@ -2,7 +2,7 @@
 'use client';
 
 import useSWR, { type SWRResponse } from 'swr';
-import { useClient, type ZephyrexClient } from 'zephyrex';
+import { useClient, useList, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 
 export const PERSON_ENDPOINT = '/v1/person';
@@ -256,10 +256,7 @@ const tieParams = ({ kinds, includeEnded, depth }: NetworkOptions): Record<strin
 
 /** Every person the signed-in user has recorded. */
 export function usePersons(): SWRResponse<Person[], Error> {
-  const client = useClient();
-  return useSWR<Person[], Error>(client.url(PERSON_ENDPOINT), async () =>
-    client.list(PERSON_ENDPOINT, 'persons', PersonSchema),
-  );
+  return useList(PERSON_ENDPOINT, 'persons', PersonSchema);
 }
 
 /** Which end of its relationships a person is: the subject (`person_id`) or the object (`target_person_id`). */
@@ -267,11 +264,8 @@ export type RelationshipEnd = 'person_id' | 'target_person_id';
 
 /** Every relationship with `personId` at `end`. */
 export function useRelationships(personId: string, end: RelationshipEnd): SWRResponse<Relationship[], Error> {
-  const client = useClient();
   const params = { [end]: personId };
-  return useSWR<Relationship[], Error>(client.url(RELATIONSHIP_ENDPOINT, params), async () =>
-    client.list(RELATIONSHIP_ENDPOINT, 'relationships', RelationshipSchema, params),
-  );
+  return useList(RELATIONSHIP_ENDPOINT, 'relationships', RelationshipSchema, { params });
 }
 
 /** `personId`'s ancestors or descendants. */

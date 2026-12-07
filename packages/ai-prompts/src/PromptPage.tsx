@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { PageHeader } from 'zephyrex/ui/page-header';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import Link from 'next/link.js';
 import type { ReactElement } from 'react';
@@ -36,12 +37,10 @@ export function PromptPage({ params }: { params: Record<string, string> }): Reac
 
   return (
     <main className='mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-10'>
-      <div className='grid gap-1'>
-        <Link href={PROMPTS_PATH} className='text-sm text-muted-foreground underline'>
-          Prompts
-        </Link>
-        <h1 className='text-3xl font-semibold'>{(prompt.name ?? '') === '' ? 'Untitled prompt' : prompt.name}</h1>
-      </div>
+      <PageHeader
+        title={prompt.name === null || prompt.name === undefined || prompt.name === '' ? 'Untitled prompt' : prompt.name}
+        back={{ href: PROMPTS_PATH, label: 'Prompts' }}
+      />
       <Card>
         <CardHeader>
           <CardTitle>Prompt</CardTitle>

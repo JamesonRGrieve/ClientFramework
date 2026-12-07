@@ -6,10 +6,11 @@ import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
+import { BirthdayInput } from 'zephyrex/ui/birthday-input';
 import { ChoiceChip } from 'zephyrex/ui/choice-chip';
 import { Textarea } from 'zephyrex/ui/textarea';
 import type { Person, PersonFields } from './genealogyApi';
-import { dateField, dateInput } from './people';
+import { dateField, dateInput, missingYear } from './people';
 import { useGenealogyOptions } from './OptionsProvider';
 
 const EMPTY: Pick<Person, 'name' | 'birth_date' | 'death_date' | 'gender' | 'description'> = {
@@ -99,7 +100,12 @@ export function PersonForm({
   const [stored, setStored] = useState(() => JSON.stringify(fieldsOf()));
 
   const commit = (fields: PersonFields): void => {
-    if (birth !== '' && death !== '' && death < birth) {
+    if (missingYear(birth)) {
+      setProblem('Add the year they were born.');
+      return;
+    }
+    // Compared only with the year of birth known: a year-less --MM-DD has nothing to compare.
+    if (birth !== '' && !birth.startsWith('--') && death !== '' && death < birth) {
       setProblem('The date of death is before the date of birth.');
       return;
     }
@@ -135,14 +141,20 @@ export function PersonForm({
           <Input id={ids.name} value={name} onChange={(event) => setName(event.target.value)} onBlur={leave} />
         </div>
         <div className='grid gap-1'>
-          <Label htmlFor={ids.birth}>{options.lineage ? 'Born' : 'Birthday'}</Label>
-          <Input
-            id={ids.birth}
-            type='date'
-            value={birth}
-            onChange={(event) => setBirth(event.target.value)}
-            onBlur={leave}
-          />
+          <span id={ids.birth} className='text-sm font-medium'>
+            {options.lineage ? 'Born' : 'Birthday'}
+          </span>
+          {/* Saved as the whole birthday is left, not as focus moves between its parts. */}
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: it only watches focus leave the birthday group inside it, which is the labelled control. */}
+          <div
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) {
+                leave?.();
+              }
+            }}
+          >
+            <BirthdayInput labelledBy={ids.birth} value={birth} onChange={setBirth} />
+          </div>
         </div>
         {options.lineage && (
           <div className='grid gap-1'>

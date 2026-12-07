@@ -7,6 +7,7 @@ import { type ReactNode, type SyntheticEvent, useId, useState } from 'react';
 import { useClient, writeProblem } from 'zephyrex';
 import { deferWithUndo, notify } from 'zephyrex/hooks/useToast';
 import { useHidden } from 'zephyrex/hooks/useWrites';
+import { PageHeader } from 'zephyrex/ui/page-header';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { Button } from 'zephyrex/ui/button';
 import { InlineText } from 'zephyrex/ui/inline-text';
@@ -587,10 +588,7 @@ export function GiftsPage({ people = [], ideas = [], ideasLoading = false }: Gif
   }
   return (
     <div className='grid gap-6'>
-      <div className='grid gap-1'>
-        <h1 className='text-2xl font-semibold tracking-tight text-balance sm:text-3xl'>Gifts</h1>
-        <p className='text-muted-foreground'>Ideas for the people in your life. Only you ever see this list.</p>
-      </div>
+      <PageHeader title='Gifts' description='Ideas for the people in your life. Only you ever see this list.' />
       <div
         className={
           ideasLoading || ideas.length > 0 ? 'grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]' : 'grid gap-6'

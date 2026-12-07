@@ -29,13 +29,25 @@ export function useWatchLists(): SWRResponse<WatchList[], Error> {
   );
 }
 
+const SearchResultsSchema = z.object({ results: z.array(MediaItemSchema) });
+const searchParams = (query: string): Record<string, string> => ({ q: query.trim(), kind: 'movie' });
+
 /** Films in the catalogue matching `query`; nothing until there is one. */
 export function useMediaSearch(query: string | null): SWRResponse<MediaItem[], Error> {
   const client = useClient();
-  const params = query === null || query.trim() === '' ? null : { q: query.trim(), kind: 'movie' };
+  const params = query === null || query.trim() === '' ? null : searchParams(query);
   return useSWR<MediaItem[], Error>(
     params === null ? null : client.url(SEARCH, params),
-    async () => z.object({ results: z.array(MediaItemSchema) }).parse(await client.get(SEARCH, params ?? {})).results,
+    async () => SearchResultsSchema.parse(await client.get(SEARCH, params ?? {})).results,
+  );
+}
+
+/** Asks the catalogue for the films matching a query, as a type-ahead's `search`. */
+export function useMediaSearcher(): (query: string) => Promise<MediaItem[]> {
+  const client = useClient();
+  return useCallback(
+    async (query: string) => SearchResultsSchema.parse(await client.get(SEARCH, searchParams(query))).results,
+    [client],
   );
 }
 

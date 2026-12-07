@@ -3,8 +3,8 @@
 
 import { CreationCeremonySchema, createPasskey } from '@zephyrex/auth';
 import { useCallback } from 'react';
-import useSWR, { type SWRResponse } from 'swr';
-import { type GuardedSave, serverInstant, useClient, useGuardedSave, type ZephyrexClient } from 'zephyrex';
+import type { SWRResponse } from 'swr';
+import { type GuardedSave, serverInstant, useClient, useGuardedSave, useList, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 
 export const CREDENTIAL_ENDPOINT = '/v1/webauthn/credential';
@@ -48,12 +48,9 @@ const createdAt = ({ created_at: created }: PasskeyCredential): number => server
 
 /** The user's credentials, newest first. */
 export function useCredentials(): SWRResponse<PasskeyCredential[], Error> {
-  const client = useClient();
-  return useSWR<PasskeyCredential[], Error>(client.url(CREDENTIAL_ENDPOINT), async () =>
-    (await client.list(CREDENTIAL_ENDPOINT, 'web_authn_credentials', CredentialSchema)).sort(
-      (a, b) => createdAt(b) - createdAt(a),
-    ),
-  );
+  return useList(CREDENTIAL_ENDPOINT, 'web_authn_credentials', CredentialSchema, {
+    sort: (a, b) => createdAt(b) - createdAt(a),
+  });
 }
 
 /** Where the new credential should live: this device, a security key, or whichever the browser offers. */

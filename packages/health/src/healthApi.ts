@@ -2,8 +2,8 @@
 'use client';
 
 import { useCallback } from 'react';
-import useSWR, { type SWRResponse } from 'swr';
-import { type GuardedSave, useClient, useGuardedSave, type ZephyrexClient } from 'zephyrex';
+import type { SWRResponse } from 'swr';
+import { type GuardedSave, useClient, useGuardedSave, useList, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 import { type HealthRow, newestFirst, type RecordType } from './records';
 
@@ -14,10 +14,7 @@ const recordPath = <T extends HealthRow>(type: RecordType<T>, id: string): strin
 
 /** Every record of `type` the signed-in user has, newest first. */
 export function useRecords<T extends HealthRow>(type: RecordType<T>): SWRResponse<T[], Error> {
-  const client = useClient();
-  return useSWR<T[], Error>(client.url(type.endpoint), async () =>
-    (await client.list(type.endpoint, type.envelope, type.schema)).sort(newestFirst(type)),
-  );
+  return useList(type.endpoint, type.envelope, type.schema, { sort: newestFirst(type) });
 }
 
 /** Records a new `type` row; resolves to what the server stored. */

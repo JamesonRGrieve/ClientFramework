@@ -7,8 +7,7 @@ import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, type SyntheticEvent, useCallback, useId, useState } from 'react';
-import useSWR from 'swr';
-import { GuardedConflict, useClient, useGuardedSave, writeProblem } from 'zephyrex';
+import { GuardedConflict, useClient, useGuardedSave, useList, writeProblem } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { CopyButton } from 'zephyrex/ui/copy-button';
 import { z } from 'zod';
@@ -119,9 +118,7 @@ export function ApiKeys(): ReactElement {
   const nameId = useId();
   const expiryId = useId();
   const client = useClient();
-  const keys = useSWR<ApiKey[], Error>(client.url(API_KEYS_ENDPOINT), async () =>
-    client.list(API_KEYS_ENDPOINT, 'api_keys', ApiKeySchema),
-  );
+  const keys = useList(API_KEYS_ENDPOINT, 'api_keys', ApiKeySchema);
   const [name, setName] = useState('');
   const [expiry, setExpiry] = useState('');
   const [issued, setIssued] = useState<IssuedKey | null>(null);
