@@ -40,6 +40,11 @@ export interface RecordApi<T extends RecordRow, New extends JsonRecord = Partial
  * patched into its cached rows (in its sort order), a deleted row leaves them, and nothing is
  * fetched again. A list whose query the row can't be checked against asks again instead, as does
  * every list after a failed write. So a hook that writes through this needs no `mutate()` after.
+ *
+ * A write the database refuses rejects with an ApiError that says why: `fieldErrors` holds a
+ * problem per field for a unique clash or a missing value (show it beside the field, or pass the
+ * write to `useWriteNotice().settle`, whose `fields` does), and a delete of a row others still refer
+ * to reads as a plain "still in use" message. A stale write is still a StaleWriteError (412).
  */
 export function recordApi<T extends RecordRow, New extends JsonRecord = Partial<T>>({
   endpoint,
