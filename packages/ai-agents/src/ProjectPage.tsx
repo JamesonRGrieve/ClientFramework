@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { PageHeader } from 'zephyrex/ui/page-header';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { useConversations } from '@zephyrex/conversations';
@@ -300,13 +301,11 @@ export function ProjectPage({ params }: { params: Record<string, string> }): Rea
 
   return (
     <main className='mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-10'>
-      <div className='grid gap-1'>
-        <Link href={PROJECTS_PATH} className='text-sm text-muted-foreground underline'>
-          Projects
-        </Link>
-        <h1 className='text-3xl font-semibold'>{project.name}</h1>
-        {(project.description ?? '') !== '' && <p className='text-muted-foreground'>{project.description}</p>}
-      </div>
+      <PageHeader
+        title={project.name}
+        back={{ href: PROJECTS_PATH, label: 'Projects' }}
+        description={(project.description ?? '') === '' ? undefined : project.description}
+      />
       <Card>
         <CardHeader>
           <CardTitle>Conversations</CardTitle>

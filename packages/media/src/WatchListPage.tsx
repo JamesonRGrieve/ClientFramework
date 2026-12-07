@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { PageHeader } from 'zephyrex/ui/page-header';
 import { ChoiceChip } from 'zephyrex/ui/choice-chip';
 import { chipGroup } from 'zephyrex/hooks/chipKeys';
 import { type ReactElement, type ReactNode, type SyntheticEvent, useId, useState } from 'react';
@@ -598,28 +599,28 @@ export function WatchListPage({ people = [], wrapStart = (form) => form }: Watch
   };
   return (
     <div className='grid gap-6'>
-      <div className='flex flex-wrap items-end justify-between gap-3'>
-        <div className='grid gap-1'>
-          <h1 className='text-2xl font-semibold tracking-tight text-balance sm:text-3xl'>Watch-list</h1>
-          <p className='text-muted-foreground'>
-            The films you want to see together, and tonight’s pick: something everyone on the list wants to watch.
-          </p>
-        </div>
-        {list !== undefined && (
-          <Dialog open={starting} onOpenChange={setStarting}>
-            <DialogTrigger asChild>
-              <Button variant='outline'>New list</Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Start another list</DialogTitle>
-                <DialogDescription>For another group you watch with. You can share it once it is started.</DialogDescription>
-              </DialogHeader>
-              {wrapStart(<StartList actions={actions} onStarted={started} first={false} />)}
-            </DialogContent>
-          </Dialog>
-        )}
-      </div>
+      <PageHeader
+        title='Watch-list'
+        description='The films you want to see together, and tonight’s pick: something everyone on the list wants to watch.'
+        actions={
+          list !== undefined ? (
+            <Dialog open={starting} onOpenChange={setStarting}>
+              <DialogTrigger asChild>
+                <Button variant='outline'>New list</Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Start another list</DialogTitle>
+                  <DialogDescription>
+                    For another group you watch with. You can share it once it is started.
+                  </DialogDescription>
+                </DialogHeader>
+                {wrapStart(<StartList actions={actions} onStarted={started} first={false} />)}
+              </DialogContent>
+            </Dialog>
+          ) : undefined
+        }
+      />
       {lists.error !== undefined && (
         <LoadProblem what='your watch-lists' error={lists.error} onRetry={async () => lists.mutate()} />
       )}

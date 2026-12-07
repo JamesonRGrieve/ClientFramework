@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { PageHeader } from 'zephyrex/ui/page-header';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import Link from 'next/link.js';
 import type { ReactElement } from 'react';
@@ -35,12 +36,7 @@ export function BookPage({ params }: { params: Record<string, string> }): ReactE
 
   return (
     <main className='mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-10'>
-      <div className='grid gap-1'>
-        <Link href={BOOK_PATH} className='text-sm text-muted-foreground underline'>
-          Books
-        </Link>
-        <h1 className='text-3xl font-semibold'>{book.data.title}</h1>
-      </div>
+      <PageHeader title={book.data.title} back={{ href: BOOK_PATH, label: 'Books' }} />
       <Card>
         <CardHeader>
           <CardTitle>Details</CardTitle>

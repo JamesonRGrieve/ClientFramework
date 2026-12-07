@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { PageHeader } from 'zephyrex/ui/page-header';
 import { ChoiceChip } from 'zephyrex/ui/choice-chip';
 import { chipGroup } from 'zephyrex/hooks/chipKeys';
 import { type ReactElement, type ReactNode, type SyntheticEvent, useId, useState } from 'react';
@@ -826,12 +827,10 @@ export function AvailabilityPage({
     userId === me ? 'You' : (people.find((person) => person.userId === userId)?.name ?? 'Someone');
   return (
     <div className='grid gap-6'>
-      <div className='grid gap-1'>
-        <h1 className='text-2xl font-semibold tracking-tight text-balance sm:text-3xl'>Shared availability</h1>
-        <p className='text-muted-foreground'>
-          When everyone is free, and a date booked into all your calendars. Only busy times are shared, never what they are.
-        </p>
-      </div>
+      <PageHeader
+        title='Shared availability'
+        description='When everyone is free, and a date booked into all your calendars. Only busy times are shared, never what they are.'
+      />
       <Card>
         <CardHeader>
           <CardTitle>Find a time together</CardTitle>

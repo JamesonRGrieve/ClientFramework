@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { PageHeader } from 'zephyrex/ui/page-header';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
@@ -79,20 +80,22 @@ export function StorePage(): ReactElement {
 
   return (
     <main className='mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-10'>
-      <div className='flex flex-wrap items-baseline justify-between gap-2'>
-        <h1 className='text-3xl font-semibold'>Stores</h1>
-        <nav aria-label='Store records' className='flex gap-4 text-sm'>
-          <Link href={ORDERS_PATH} className='underline'>
-            Orders
-          </Link>
-          <Link href={PRODUCTS_PATH} className='underline'>
-            Products
-          </Link>
-          <Link href={RETURNS_PATH} className='underline'>
-            Returns
-          </Link>
-        </nav>
-      </div>
+      <PageHeader
+        title='Stores'
+        actions={
+          <nav aria-label='Store records' className='flex gap-4 text-sm'>
+            <Link href={ORDERS_PATH} className='underline'>
+              Orders
+            </Link>
+            <Link href={PRODUCTS_PATH} className='underline'>
+              Products
+            </Link>
+            <Link href={RETURNS_PATH} className='underline'>
+              Returns
+            </Link>
+          </nav>
+        }
+      />
       <Card>
         <CardHeader>
           <CardTitle>Sales</CardTitle>

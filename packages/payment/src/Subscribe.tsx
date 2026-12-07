@@ -4,6 +4,7 @@
 import { getCookie } from 'cookies-next/client';
 import { useSearchParams } from 'next/navigation.js';
 import { createElement, type ReactElement, useEffect } from 'react';
+import { PageHeader } from 'zephyrex/ui/page-header';
 
 /** The app's Stripe pricing table; nothing here reads the environment. */
 export interface StripePricingTable {
@@ -57,7 +58,7 @@ export function Subscribe({ pricingTableId = '', publishableKey = '' }: StripePr
 
   return (
     <main className='mx-auto flex w-full max-w-4xl flex-col gap-4 p-4'>
-      <h1 className='text-3xl'>Subscribe</h1>
+      <PageHeader title='Subscribe' />
       {pricingTableId === '' ? (
         <p role='status' className='text-sm text-muted-foreground'>
           Subscriptions are not available here yet. Contact the administrator for access.

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { PageHeader } from 'zephyrex/ui/page-header';
 import { ChoiceChip } from 'zephyrex/ui/choice-chip';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from 'zephyrex/ui/dropdown-menu';
 import { chipGroup } from 'zephyrex/hooks/chipKeys';
@@ -496,15 +497,11 @@ export function RotaPage({
   const { me, nameOf } = useNames(people);
   return (
     <main className='mx-auto flex w-full max-w-5xl flex-col gap-6 2xl:max-w-none'>
-      <div className='flex flex-wrap items-end justify-between gap-3'>
-        <div className='grid gap-1'>
-          <h1 className='text-2xl font-semibold tracking-tight text-balance sm:text-3xl'>Nights rota</h1>
-          <p className='text-muted-foreground'>
-            Who each night is with, on a cycle that repeats. A swap moves one night, once both of you agree.
-          </p>
-        </div>
-        {(rotas.data?.length ?? 0) > 0 && <NewRotaAction wrapStart={wrapStart} />}
-      </div>
+      <PageHeader
+        title='Nights rota'
+        description='Who each night is with, on a cycle that repeats. A swap moves one night, once both of you agree.'
+        actions={(rotas.data?.length ?? 0) > 0 ? <NewRotaAction wrapStart={wrapStart} /> : undefined}
+      />
       {rotas.error !== undefined && (
         <LoadProblem what='your rotas' error={rotas.error} onRetry={async () => rotas.mutate()} />
       )}
