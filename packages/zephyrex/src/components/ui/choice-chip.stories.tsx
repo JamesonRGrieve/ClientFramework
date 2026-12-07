@@ -45,3 +45,37 @@ export const OneOrNone: Story = {
     await expect(canvas.getByRole('radio', { name: 'Non-binary' })).toHaveFocus();
   },
 };
+
+const OVERDUE = 'Overdue';
+
+/** Toggles that stand alone: any of them can be on, each says so with aria-pressed. */
+export const Toggles: Story = {
+  render: () => {
+    const [on, setOn] = useState<ReadonlySet<string>>(new Set([OVERDUE]));
+    const flip = (name: string): void => {
+      const next = new Set(on);
+      if (next.has(name)) {
+        next.delete(name);
+      } else {
+        next.add(name);
+      }
+      setOn(next);
+    };
+    return (
+      <div role='group' aria-label='Show' ref={chipGroup} className='flex flex-wrap gap-1.5'>
+        {[OVERDUE, 'Due this week', 'Mine'].map((name) => (
+          <ChoiceChip key={name} pressed={on.has(name)} onClick={() => flip(name)}>
+            {name}
+          </ChoiceChip>
+        ))}
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const mine = canvas.getByRole('button', { name: 'Mine' });
+    await userEvent.click(mine);
+    await expect(mine).toHaveAttribute('aria-pressed', 'true');
+    await expect(canvas.getByRole('button', { name: OVERDUE })).toHaveAttribute('aria-pressed', 'true');
+  },
+};

@@ -2,6 +2,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { LoadProblem } from './load-problem';
+import { ApiError } from '@/lib/zephyrex/client';
 
 const meta: Meta<typeof LoadProblem> = {
   title: 'UI/LoadProblem',
@@ -30,4 +31,18 @@ export const WithoutRetry: Story = {};
 /** No reason from the server: the sentence alone. */
 export const NoReason: Story = {
   args: { error: undefined, what: 'the network' },
+};
+
+/** A 403: waiting will not change it, so no clock; the button stays for after someone grants access. */
+export const Refused: Story = {
+  args: {
+    what: 'the team',
+    error: new ApiError(403, '{"detail":"You are not a member of this team."}'),
+    onRetry: fn(() => Promise.resolve()),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: /Try again/ })).toBeInTheDocument();
+    await expect(canvas.queryByText(/Trying again in/)).not.toBeInTheDocument();
+  },
 };

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
+import { withZephyrexApi } from '../../../testing/storyRoot';
 import { NoScriptNav } from './NoScriptNav';
 
 /**
@@ -10,6 +11,8 @@ import { NoScriptNav } from './NoScriptNav';
 const meta: Meta<typeof NoScriptNav> = {
   title: 'AppWrapper/NoScriptNav',
   component: NoScriptNav,
+  // It reads the app config for the viewer's nav, as under ZephyrexApp.
+  decorators: [withZephyrexApi],
 };
 export default meta;
 

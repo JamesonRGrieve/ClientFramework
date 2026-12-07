@@ -31,6 +31,27 @@ function baseLayers(text: string): string[] {
   return blocks;
 }
 
+/** Tailwind v4's spacing step, which zephyrex.css takes as it is (it never sets --spacing). */
+const SPACING_REM = 0.25;
+/** h-10, the height controls had before densities. */
+const CONTROL_H_REM = 2.5;
+
+/**
+ * A variable's value in a block, in rem: a step on the spacing scale (`calc(var(--spacing) * 10)`,
+ * the form the style ratchets want) or a plain rem; NaN for anything else, so a new form fails loudly
+ * rather than passing unread.
+ */
+function remOf(block: string, variable: string): number {
+  const at = block.indexOf(`${variable}:`);
+  const declared = at === -1 ? '' : block.slice(at + variable.length + 1, block.indexOf(';', at)).trim();
+  const steps = /^calc\(var\(--spacing\)\s*\*\s*([\d.]+)\)$/u.exec(declared)?.[1];
+  if (steps !== undefined) {
+    return Number(steps) * SPACING_REM;
+  }
+  const rem = /^([\d.]+)rem$/u.exec(declared)?.[1];
+  return rem === undefined ? Number.NaN : Number(rem);
+}
+
 describe('the base styles', () => {
   it('give a plain grid one shrinkable column, at zero specificity, so grid-cols-* still win', () => {
     const rule = /:where\(\.grid\)\s*{\s*grid-template-columns:\s*minmax\(0,\s*1fr\);\s*}/;
@@ -48,13 +69,16 @@ describe('the base styles', () => {
     const comfortable = block(':root');
     const compact = block(":root[data-density='compact']");
     const sparse = block(":root[data-density='sparse']");
+    expect(comfortable.length > 0 && compact.length > 0 && sparse.length > 0).toBe(true);
     for (const variable of variables) {
-      expect(css).toContain(`${variable}:`);
-      expect(compact).toContain(`${variable}:`);
-      expect(sparse).toContain(`${variable}:`);
+      const sizes = [compact, comfortable, sparse].map((densityBlock) => remOf(densityBlock, variable));
+      // Each set in all three, and each density a step tighter (compact) or looser (sparse).
+      expect(sizes.every(Number.isFinite), `${variable}: ${sizes.join(', ')}`).toBe(true);
+      const [tight = 0, usual = 0, loose = 0] = sizes;
+      expect(tight, variable).toBeLessThan(usual);
+      expect(loose, variable).toBeGreaterThan(usual);
     }
     // Comfortable is the size the controls always had: h-10.
-    expect(css).toMatch(/--control-h:\s*2\.5rem/);
-    expect(comfortable.length > 0 && compact.length > 0).toBe(true);
+    expect(remOf(comfortable, '--control-h')).toBe(CONTROL_H_REM);
   });
 });
