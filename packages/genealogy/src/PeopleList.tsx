@@ -13,6 +13,7 @@ import { Badge } from 'zephyrex/ui/badge';
 import { Button } from 'zephyrex/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from 'zephyrex/ui/dialog';
 import { Input } from 'zephyrex/ui/input';
+import { PageHeader } from 'zephyrex/ui/page-header';
 import { SkeletonRows } from 'zephyrex/ui/skeleton';
 import {
   ANCESTRY,
@@ -177,32 +178,36 @@ export function PeopleList({ title }: { title?: string } = {}): ReactElement {
     return found === undefined ? 'someone' : personName(found);
   };
   const shown = needle === '' ? sorted : sorted.filter((person) => personName(person).toLowerCase().includes(needle));
+  const blurb = options.lineage
+    ? 'Everyone in your family tree. Open someone to record their relatives.'
+    : 'Everyone you have recorded. Open someone to record how you are connected.';
 
   return (
     <section aria-labelledby={`${searchId}-title`} className='grid gap-4'>
-      <header className='grid gap-1'>
-        <div className='flex items-baseline gap-2'>
-          {title === undefined ? (
+      {title === undefined ? (
+        <header className='grid gap-1'>
+          <div className='flex items-baseline gap-2'>
             <h2 id={`${searchId}-title`} className='text-lg font-semibold'>
               {options.lineage ? 'People' : 'Everyone'}
             </h2>
-          ) : (
-            <h1 id={`${searchId}-title`} className='text-2xl font-semibold tracking-tight text-balance sm:text-3xl'>
-              {title}
-            </h1>
-          )}
-          {sorted.length > 0 && (
-            <span className={`${title === undefined ? 'text-sm' : 'text-lg sm:text-xl'} tabular-nums text-muted-foreground`}>
-              · {String(sorted.length)}
-            </span>
-          )}
-        </div>
-        <p className='text-sm text-muted-foreground'>
-          {options.lineage
-            ? 'Everyone in your family tree. Open someone to record their relatives.'
-            : 'Everyone you have recorded. Open someone to record how you are connected.'}
-        </p>
-      </header>
+            {sorted.length > 0 && (
+              <span className='text-sm tabular-nums text-muted-foreground'>· {String(sorted.length)}</span>
+            )}
+          </div>
+          <p className='text-sm text-muted-foreground'>{blurb}</p>
+        </header>
+      ) : (
+        <PageHeader
+          id={`${searchId}-title`}
+          title={title}
+          titleAside={
+            sorted.length > 0 ? (
+              <span className='text-lg tabular-nums text-muted-foreground sm:text-xl'>· {String(sorted.length)}</span>
+            ) : undefined
+          }
+          description={blurb}
+        />
+      )}
       {/* The tools get a row of their own, so the heading never squeezes beside them. */}
       <div className='flex flex-wrap items-center gap-2'>
         {sorted.length >= SEARCH_FROM && (

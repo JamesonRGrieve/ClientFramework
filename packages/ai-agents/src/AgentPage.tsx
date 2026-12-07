@@ -63,11 +63,7 @@ export function AgentPage({ params }: { params: Record<string, string> }): React
   const { data: agent, error, isLoading, mutate } = useAgent(agentId);
 
   if (error !== undefined) {
-    return (
-      <div className='p-4'>
-        <LoadProblem what='the agent' error={error} onRetry={mutate} />
-      </div>
-    );
+    return <LoadProblem className='m-4' what='the agent' error={error} onRetry={mutate} />;
   }
   if (agent === undefined || agent === null) {
     return (

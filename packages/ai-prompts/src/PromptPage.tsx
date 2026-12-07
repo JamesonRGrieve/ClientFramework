@@ -18,11 +18,7 @@ export function PromptPage({ params }: { params: Record<string, string> }): Reac
   const { data: prompt, error, isLoading, mutate } = usePrompt(promptId);
 
   if (error !== undefined) {
-    return (
-      <div className='p-4'>
-        <LoadProblem what='the prompt' error={error} onRetry={mutate} />
-      </div>
-    );
+    return <LoadProblem className='m-4' what='the prompt' error={error} onRetry={mutate} />;
   }
   if (prompt === undefined || prompt === null) {
     return (

@@ -313,9 +313,8 @@ function TitleRow({
             Take off
           </Button>
         )}
-        <button
-          type='button'
-          aria-pressed={wanted}
+        <ChoiceChip
+          pressed={wanted}
           disabled={write.busy || me === undefined}
           aria-label={`Want ${label}`}
           onClick={() => write.run(actions.want(list, title.title_id, !wanted), 'That could not be saved.')}
@@ -323,10 +322,9 @@ function TitleRow({
         >
           <span aria-hidden='true'>{wanted ? '♥' : '♡'}</span>
           Want
-        </button>
-        <button
-          type='button'
-          aria-pressed={watched}
+        </ChoiceChip>
+        <ChoiceChip
+          pressed={watched}
           disabled={write.busy}
           aria-label={`Watched ${label}`}
           onClick={() => write.run(actions.watched(list, title.title_id, !watched), 'That could not be saved.')}
@@ -334,7 +332,7 @@ function TitleRow({
         >
           <span aria-hidden='true'>{watched ? '✓' : '○'}</span>
           Watched
-        </button>
+        </ChoiceChip>
       </div>
     </li>
   );
@@ -369,9 +367,9 @@ function Titles({
           On the list <span className='font-normal text-muted-foreground'>· {String(list.titles.length)}</span>
         </h2>
         {watchedCount > 0 && (
-          <button type='button' aria-pressed={showWatched} onClick={() => setShowWatched(!showWatched)} className={CHIP}>
+          <ChoiceChip pressed={showWatched} onClick={() => setShowWatched(!showWatched)} className={CHIP}>
             Show watched ({String(watchedCount)})
-          </button>
+          </ChoiceChip>
         )}
       </div>
       <ul aria-label='On the list' className='divide-y'>

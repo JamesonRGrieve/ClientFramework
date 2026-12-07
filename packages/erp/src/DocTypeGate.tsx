@@ -23,11 +23,7 @@ export function DocTypeGate({
   const docType = docTypes?.find(({ namespace, slug }) => namespace === params['namespace'] && slug === params['slug']);
 
   if (error !== undefined) {
-    return (
-      <div className='p-4'>
-        <LoadProblem what='the document types' error={error} onRetry={mutate} />
-      </div>
-    );
+    return <LoadProblem className='m-4' what='the document types' error={error} onRetry={mutate} />;
   }
   if (docType === undefined) {
     return (

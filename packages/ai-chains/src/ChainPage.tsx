@@ -40,11 +40,7 @@ export function ChainPage({ params }: { params: Record<string, string> }): React
   const { data: chain, error, isLoading, mutate } = useChain(chainId);
 
   if (error !== undefined) {
-    return (
-      <div className='p-4'>
-        <LoadProblem what='the chain' error={error} onRetry={mutate} />
-      </div>
-    );
+    return <LoadProblem className='m-4' what='the chain' error={error} onRetry={mutate} />;
   }
   if (chain === undefined || chain === null) {
     return (
