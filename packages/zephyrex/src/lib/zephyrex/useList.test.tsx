@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, fireEvent, renderHook, waitFor } from '@testing-library/react';
 import useSWR from 'swr';
-import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { z } from 'zod';
 import { StaleWriteError } from './client';
 import { useClient } from './hooks';
@@ -295,5 +295,117 @@ describe('useList write-through filters and unmounts', () => {
     expect(listsOn(route)).toEqual([]);
     // A write after it is gone reaches no list, and raises nothing.
     await expect(jobs.update(client, job, { name: 'Later' })).resolves.toMatchObject({ name: 'Later' });
+  });
+});
+
+describe('useList incremental', () => {
+  const RowSchema = z.object({ id: z.string(), name: z.string(), updated_at: z.string() });
+  type Row = z.infer<typeof RowSchema>;
+  const alpha: Row = { id: '1', name: 'Alpha', updated_at: '2026-12-01T00:00:05.123456' };
+  const gamma: Row = { id: '3', name: 'Gamma', updated_at: '2026-12-01T00:00:03' };
+  const AFTER = 'updated_at__after';
+  const MINUTE_MS = 60_000;
+  const SETTLE_MS = 20;
+
+  /** Lists `all` on a full read and `changed` on a changed-since read; returns every URL asked. */
+  const serveChanges = (all: Row[], changed: Row[]): string[] => {
+    const asked: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        asked.push(url);
+        const chains = new URL(url).searchParams.has(AFTER) ? changed : all;
+        return Promise.resolve(
+          new Response(JSON.stringify({ chains, pagination: { has_more: false, next_cursor: null } }), {
+            status: HTTP_OK,
+          }),
+        );
+      }),
+    );
+    return asked;
+  };
+  const since = (asked: string[]): (string | null)[] => asked.map((url) => new URL(url).searchParams.get(AFTER));
+  /** Lets a catch-up that has answered finish, so the next one isn't skipped as overlapping. */
+  const settle = async (): Promise<void> => {
+    await act(async () => {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, SETTLE_MS);
+      });
+    });
+  };
+
+  let visibility: DocumentVisibilityState = 'visible';
+  /** The page goes hidden or comes back, as the browser reports it. */
+  const show = (state: DocumentVisibilityState): void => {
+    visibility = state;
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+
+  beforeEach(() => {
+    visibility = 'visible';
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'visibilityState');
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('catches up on focus with the rows changed since the newest one read, a second earlier, keeping the rest', async () => {
+    const renamed = { ...gamma, name: 'Beta', updated_at: '2026-12-01T00:00:09' };
+    const added = { id: '4', name: 'Delta', updated_at: '2026-12-01T00:00:08' };
+    const asked = serveChanges([alpha, gamma], [renamed, added]);
+    const { result } = renderHook(() => useList(ENDPOINT, 'chains', RowSchema, { sort: byName, incremental: true }), {
+      wrapper: TestWrapper,
+    });
+    await waitFor(() => expect(result.current.data?.map((row) => row.name)).toEqual(['Alpha', 'Gamma']));
+    fireEvent.focus(window);
+    // Gamma is patched, Delta added, and Alpha, which did not change, stays.
+    await waitFor(() => expect(result.current.data?.map((row) => row.name)).toEqual(['Alpha', 'Beta', 'Delta']));
+    await settle();
+    fireEvent.focus(window);
+    await waitFor(() => expect(asked).toHaveLength(3));
+    // No full re-read on focus: the first read, then from Alpha's version less a second (UTC, no
+    // suffix, microseconds kept), then from the newest version the catch-up brought back.
+    expect(since(asked)).toEqual([null, '2026-12-01T00:00:04.123456', '2026-12-01T00:00:08']);
+  });
+
+  it('reads the whole list again when the page comes back after longer than fullAfter', async () => {
+    const asked = serveChanges([alpha, gamma], []);
+    const now = vi.spyOn(Date, 'now');
+    const start = Date.parse('2026-12-07T12:00:00Z');
+    now.mockReturnValue(start);
+    const { result } = renderHook(
+      () => useList(ENDPOINT, 'chains', RowSchema, { incremental: { fullAfter: 10 * MINUTE_MS } }),
+      { wrapper: TestWrapper },
+    );
+    await waitFor(() => expect(result.current.data).toHaveLength(2));
+    // A short absence catches up...
+    show('hidden');
+    now.mockReturnValue(start + MINUTE_MS);
+    show('visible');
+    await waitFor(() => expect(asked).toHaveLength(2));
+    await settle();
+    // ...a long one reads everything, which is how a deleted row leaves the list.
+    show('hidden');
+    now.mockReturnValue(start + 12 * MINUTE_MS);
+    show('visible');
+    await waitFor(() => expect(asked).toHaveLength(3));
+    expect(since(asked)).toEqual([null, '2026-12-01T00:00:04.123456', null]);
+  });
+
+  it('merges deletions from a fetchChanges adapter, as the changes stream will send them', async () => {
+    serveChanges([alpha, gamma], []);
+    const fetchChanges = vi.fn(async () =>
+      Promise.resolve({ upserts: [], deletedIds: [gamma.id], cursor: '2026-12-01T00:00:10' }),
+    );
+    const { result } = renderHook(() => useList(ENDPOINT, 'chains', RowSchema, { incremental: { fetchChanges } }), {
+      wrapper: TestWrapper,
+    });
+    await waitFor(() => expect(result.current.data).toHaveLength(2));
+    fireEvent.focus(window);
+    await waitFor(() => expect(result.current.data).toEqual([alpha]));
+    expect(fetchChanges).toHaveBeenCalledWith(alpha.updated_at);
   });
 });

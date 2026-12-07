@@ -7,6 +7,7 @@ import type { z } from 'zod';
 import { type JsonRecord, LIST_MAX_ROWS, type ListOptions } from './client';
 import { useClient } from './hooks';
 import { watchList } from './listCache';
+import { type FetchChanges, FULL_REREAD_AFTER_MS, listChanges, newestVersion } from './listChanges';
 
 export interface UseListOptions<T> extends ListOptions {
   /** The query every page carries, e.g. `{ chain_id: id }`. */
@@ -19,6 +20,23 @@ export interface UseListOptions<T> extends ListOptions {
   enabled?: boolean;
   /** SWR's own options, such as `refreshInterval`. */
   swr?: SWRConfiguration<T[], Error>;
+  /**
+   * Catch up by asking only for what changed: true, or the details below. The first read is the
+   * whole list; after it, focus (and `every`, if set) reads the rows changed since the newest
+   * version already read and merges them. A page away longer than `fullAfter` reads the whole list
+   * again, which is how deleted rows leave it while the changed-since read can't report them.
+   * SWR's focus revalidation is off for it unless `swr` turns it back on.
+   */
+  incremental?:
+    | boolean
+    | {
+        /** Also catch up on this interval, in ms. */
+        every?: number;
+        /** Away longer than this (ms) reads the whole list again. Default 10 minutes. */
+        fullAfter?: number;
+        /** Reads the changes since a cursor; default `listChanges` over the list's own route and query. */
+        fetchChanges?: FetchChanges<T>;
+      };
 }
 
 /** Writes into the cached rows without asking the server again. */
@@ -80,35 +98,79 @@ function selects(params: Record<string, string> | undefined, row: JsonRecord): b
  * `upsert` and `remove` write into the cached rows without asking the server again, and the writes
  * of `recordApi` on the same endpoint reach every mounted list through them: a stored row is
  * patched in where the list's query selects it and taken out where it no longer does. Focus still
- * revalidates (SWR's default), so another tab's changes arrive.
+ * revalidates (SWR's default), so another tab's changes arrive; with `incremental` it reads only what
+ * changed since, and the whole list again only after a long absence.
  */
 export function useList<T>(
   endpoint: string,
   plural: string,
   schema: z.ZodType<T>,
-  { params, sort, id = idField, enabled = true, swr, maxRows }: UseListOptions<T> = {},
+  { params, sort, id = idField, enabled = true, swr, maxRows, incremental }: UseListOptions<T> = {},
 ): ListResponse<T> {
   const client = useClient();
   const key = enabled ? client.url(endpoint, params) : null;
+  const changes = incremental === undefined || incremental === false ? null : incremental === true ? {} : incremental;
+  const listOptions = maxRows === undefined ? {} : { maxRows };
+  // Where the next changed-since read starts: the newest version the last read brought back.
+  const cursor = useRef<string | null>(null);
   const response = useSWR<T[], Error>(
     key,
     async () => {
-      const rows = await client.list(endpoint, plural, schema, params, maxRows === undefined ? {} : { maxRows });
+      const rows = await client.list(endpoint, plural, schema, params, listOptions);
+      cursor.current = newestVersion(rows);
       return sort === undefined ? rows : rows.sort(sort);
     },
-    swr,
+    // An incremental list catches up on focus itself, with a full read only after a long absence.
+    changes === null ? swr : { revalidateOnFocus: false, ...swr },
   );
   const { mutate } = response;
 
-  /** `row` over the cached one with its id, or added; the rows re-sorted. Null when there are no rows to add it to. */
-  const withRow = (rows: T[], row: T): T[] => {
-    const rowId = id(row);
-    const at = rows.findIndex((cached) => id(cached) === rowId);
-    const next = at === -1 ? [...rows, row] : rows.with(at, row);
+  /** `incoming` over the cached rows with their ids, the rest added; re-sorted once. */
+  const withRows = (rows: T[], incoming: readonly T[]): T[] => {
+    const byId = new Map(rows.map((row) => [id(row), row]));
+    for (const row of incoming) {
+      byId.set(id(row), row);
+    }
+    const next = [...byId.values()];
     return sort === undefined ? next : next.toSorted(sort);
   };
+  const withRow = (rows: T[], row: T): T[] => withRows(rows, [row]);
   const upsert = (row: T): void => {
     void mutate((rows) => (rows === undefined ? rows : withRow(rows, row)), { revalidate: false });
+  };
+
+  /** Moves the cursor on from `from` to `to`, unless a full read reset it while the catch-up ran. */
+  const advance = (from: string, to: string | null): void => {
+    if (cursor.current === from) {
+      cursor.current = to ?? from;
+    }
+  };
+
+  /**
+   * Reads what changed since the cursor and merges it: changed rows through the same upsert, deleted
+   * ones out, and every other cached row kept (it is unchanged, not gone). With no cursor yet
+   * (nothing read, or no row versioned), reads the whole list instead.
+   */
+  const catchUp = async (): Promise<void> => {
+    const since = cursor.current;
+    if (since === null || changes === null) {
+      await mutate();
+      return;
+    }
+    const read = changes.fetchChanges ?? listChanges(client, endpoint, plural, schema, params, listOptions);
+    const { upserts, deletedIds, cursor: next } = await read(since);
+    const gone = new Set(deletedIds);
+    await mutate(
+      (rows) =>
+        rows === undefined
+          ? rows
+          : withRows(
+              rows.filter((row) => !gone.has(id(row))),
+              upserts,
+            ),
+      { revalidate: false },
+    );
+    advance(since, next);
   };
   const remove = (rowId: string): void => {
     void mutate((rows) => rows?.filter((cached) => id(cached) !== rowId), { revalidate: false });
@@ -148,9 +210,9 @@ export function useList<T>(
   };
 
   // recordApi's writes reach this list through the latest of these, without re-registering per render.
-  const latest = useRef({ put, remove, mutate });
+  const latest = useRef({ put, remove, mutate, catchUp });
   useEffect(() => {
-    latest.current = { put, remove, mutate };
+    latest.current = { put, remove, mutate, catchUp };
   });
   const route = client.url(endpoint);
   useEffect(() => {
@@ -169,6 +231,52 @@ export function useList<T>(
       },
     });
   }, [route, key]);
+
+  // Incremental: catch up when the page comes back and on the interval. Back after longer than
+  // fullAfter, read the whole list, since a changed-since read never shows a deleted row.
+  const every = changes?.every;
+  const fullAfter = changes?.fullAfter ?? FULL_REREAD_AFTER_MS;
+  const watching = key !== null && changes !== null;
+  useEffect(() => {
+    if (!watching) {
+      return undefined;
+    }
+    let hiddenAt: number | null = null;
+    let busy = false;
+    const read = (full: boolean): void => {
+      if (busy) {
+        return;
+      }
+      busy = true;
+      const reading = full ? latest.current.mutate() : latest.current.catchUp();
+      // A failed catch-up leaves the rows unsure, so read them all.
+      void reading
+        .catch(async () => latest.current.mutate())
+        .finally(() => {
+          busy = false;
+        });
+    };
+    const onBack = (): void => {
+      const away = hiddenAt === null ? 0 : Date.now() - hiddenAt;
+      hiddenAt = null;
+      read(away > fullAfter);
+    };
+    const onVisibility = (): void => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now();
+      } else {
+        onBack();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('focus', onBack);
+    const timer = every === undefined ? undefined : setInterval(() => read(false), every);
+    return (): void => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', onBack);
+      clearInterval(timer);
+    };
+  }, [watching, every, fullAfter]);
 
   return Object.assign(response, { upsert, remove });
 }
