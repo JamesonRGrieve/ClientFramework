@@ -24,7 +24,14 @@
     // zephyrex library's for the folders only it has (lib, components, hooks, ...).
     "paths": {
       "@/*": ["./src/*", "./packages/zephyrex/src/*"]
-    }
+    },
+    // `import ... from 'zephyrex'` (the template, the extension packages) is checked against
+    // zephyrex's source, not whatever dist/ was last compiled: each export in
+    // packages/zephyrex/package.json carries a `zephyrex-source` condition pointing into src/
+    // (TypeScript maps its .js to the .ts or .tsx beside it). No published consumer sets the
+    // condition, so they resolve dist/ as before. Each package's own program and the compile configs
+    // switch it off again (tsconfig.package.json, packages/zephyrex/tsconfig.compile.json).
+    "customConditions": ["zephyrex-source"]
   },
   "include": ["next-env.d.ts", "**/*.ts", "**/*.mts", "**/*.tsx", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
   "exclude": ["node_modules", "**/dist", "**/dist.next", "**/dist.old"]

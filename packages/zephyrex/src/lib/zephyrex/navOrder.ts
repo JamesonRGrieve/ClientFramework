@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Role } from './hooks';
 import type { NavItemDefinition } from './types';
 
 /**
@@ -28,7 +27,7 @@ export function orderNav(
  */
 export function navForRole(
   items: readonly NavItemDefinition[],
-  role: Pick<Role, 'isAdmin' | 'isSuperAdmin'>,
+  role: { readonly isAdmin: boolean; readonly isSuperAdmin: boolean },
 ): NavItemDefinition[] {
   return items.flatMap((item) => {
     if ((item.role === 'admin' && !role.isAdmin) || (item.role === 'superadmin' && !role.isSuperAdmin)) {

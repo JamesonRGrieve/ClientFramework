@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -8,7 +9,7 @@ import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { ceremonyProblem, passkeysSupported } from '@zephyrex/auth';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
-import { ConflictPanel, useClient, useDraft, useEditBase, writeProblem } from 'zephyrex';
+import { GuardedConflict, useClient, useDraft, useEditBase, useWriteNotice, writeProblem } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { credentialKind, credentialName, credentialStatus } from './credentialDisplay';
 import {
@@ -103,27 +104,20 @@ function CredentialRow({ credential }: { credential: PasskeyCredential }): React
           </Button>
         </form>
       )}
-      {rename.conflict !== null && (
-        <ConflictPanel
-          conflict={rename.conflict}
-          fields={[{ key: 'device_name', label: 'Name' }]}
-          onResolve={(merged) => {
-            void settleRename(rename.resolve(merged));
-          }}
-          onDiscard={rename.discard}
-        />
-      )}
-      {remove.conflict !== null && (
-        <ConflictPanel
-          conflict={remove.conflict}
-          fields={[]}
-          applyLabel='Remove anyway'
-          onResolve={(merged) => {
-            void writeProblem(remove.resolve(merged), REMOVE_FAILURE).then(setProblem);
-          }}
-          onDiscard={remove.discard}
-        />
-      )}
+      <GuardedConflict
+        action={rename}
+        fields={[{ key: 'device_name', label: 'Name' }]}
+        onResolve={(writing) => {
+          void settleRename(writing);
+        }}
+      />
+      <GuardedConflict
+        action={remove}
+        applyLabel='Remove anyway'
+        onResolve={(writing) => {
+          void writeProblem(writing, REMOVE_FAILURE).then(setProblem);
+        }}
+      />
       <ProblemText>{problem}</ProblemText>
     </li>
   );
@@ -137,23 +131,23 @@ function AddPasskey(): ReactElement {
   const [name, setName] = useState('');
   const [where, setWhere] = useState('any');
   const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<{ text: string; alert: boolean } | null>(null);
+  const { notice, say, clear } = useWriteNotice();
 
   const submit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const attachment = ATTACHMENTS.find(({ value }) => value === where)?.attachment ?? null;
     setPending(true);
-    setNotice(null);
+    clear();
     void (async (): Promise<void> => {
       try {
         const stored = await registerPasskey(client, attachment, trimmedOrNull(name));
         await refresh();
         setName('');
-        setNotice({ text: `Added ${credentialName(stored)}.`, alert: false });
+        say(`Added ${credentialName(stored)}.`, 'status');
       } catch (error) {
         // A browser's refusal is a DOMException, which is not an Error everywhere (jsdom's is not).
         const failed = error instanceof DOMException || error instanceof Error;
-        setNotice({ text: failed ? ceremonyProblem(error) : 'It could not be added.', alert: true });
+        say(failed ? ceremonyProblem(error) : 'It could not be added.');
       } finally {
         setPending(false);
       }
@@ -194,14 +188,14 @@ function AddPasskey(): ReactElement {
           {pending ? 'Waiting for your browser…' : 'Add a passkey'}
         </Button>
       </div>
-      <ProblemText tone={notice?.alert === false ? 'status' : 'alert'}>{notice?.text}</ProblemText>
+      <ProblemText {...notice} />
     </form>
   );
 }
 
 /** The account page's passkeys: signing in without a password, and security keys as a second factor. */
 export function Passkeys(): ReactElement {
-  const { data: credentials = [], error, isLoading } = useCredentials();
+  const { data: credentials = [], error, isLoading, mutate } = useCredentials();
   return (
     <Card>
       <CardHeader>
@@ -212,11 +206,7 @@ export function Passkeys(): ReactElement {
         </CardDescription>
       </CardHeader>
       <CardContent className='grid gap-6'>
-        {error !== undefined && (
-          <p role='alert' className='text-sm text-destructive'>
-            Your passkeys could not be loaded: {error.message}
-          </p>
-        )}
+        {error !== undefined && <LoadProblem what='your passkeys' error={error} onRetry={mutate} />}
         {error === undefined && credentials.length === 0 && (
           <ListStatus loading={isLoading}>You have no passkeys yet.</ListStatus>
         )}

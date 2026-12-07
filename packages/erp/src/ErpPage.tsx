@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import Link from 'next/link.js';
@@ -34,7 +35,7 @@ export function byInstance(docTypes: readonly DocType[]): Instance[] {
 /** The ERPNext DocTypes the user may use, by instance, with a filter by name. */
 export function ErpPage(): ReactElement {
   const id = useId();
-  const { data: docTypes = [], error, isLoading } = useDocTypes();
+  const { data: docTypes = [], error, isLoading, mutate } = useDocTypes();
   const [filter, setFilter] = useState('');
   const wanted = filter.trim().toLowerCase();
   const shown = docTypes.filter(({ name }) => wanted === '' || name.toLowerCase().includes(wanted));
@@ -53,11 +54,7 @@ export function ErpPage(): ReactElement {
             <Label htmlFor={id}>Find a document type</Label>
             <Input id={id} value={filter} onChange={(event) => setFilter(event.target.value)} />
           </div>
-          {error !== undefined && (
-            <p role='alert' className='text-sm text-destructive'>
-              The document types could not be loaded: {error.message}
-            </p>
-          )}
+          {error !== undefined && <LoadProblem what='the document types' error={error} onRetry={mutate} />}
           {error === undefined && shown.length === 0 && (
             <p className='text-sm text-muted-foreground'>
               {isLoading

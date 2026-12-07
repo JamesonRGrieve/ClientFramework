@@ -1,5 +1,6 @@
 'use client';
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
@@ -195,11 +196,7 @@ export function MfaSettings(): ReactElement {
       </CardHeader>
       <CardContent className='grid gap-4'>
         {isLoading && <p className='text-sm text-muted-foreground'>Loading…</p>}
-        {error !== undefined && (
-          <p role='alert' className='text-sm text-destructive'>
-            Your sign-in methods could not be loaded: {error.message}
-          </p>
-        )}
+        {error !== undefined && <LoadProblem what='your sign-in methods' error={error} onRetry={mutate} />}
         {(methods ?? []).length > 0 && (
           <ul aria-label='Sign-in methods' className='divide-y rounded-md border'>
             {(methods ?? []).map((method) => (

@@ -38,6 +38,10 @@ module.exports = {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
+    // Count `import type` and `export type` as edges. Without them a module of types that is only
+    // ever imported as types (lib/api/types.ts, lib/zephyrex/types.ts, marketing's content.ts)
+    // has no incoming edge and is reported as an orphan, although every caller depends on it.
+    tsPreCompilationDeps: true,
     exclude: {
       path: ['node_modules', '\\.next', 'dist', 'storybook-static', 'src/components/appwrapper'],
     },

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// @vitest-environment jsdom
 import { deleteCookie, setCookie } from 'cookies-next/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient, configureApiClient, getApiClient } from './client';

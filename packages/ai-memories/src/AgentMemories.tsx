@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
-import { ConflictPanel, shownTime, useClient, writeProblem } from 'zephyrex';
+import { GuardedConflict, shownTime, useClient, writeProblem } from 'zephyrex';
 import { Textarea } from 'zephyrex/ui/textarea';
 import { MAX_MEMORY_CHARACTERS, type Memory, recall, remember, useMemories, useMemoryActions } from './memoriesApi';
 
@@ -53,17 +54,13 @@ function MemoryItem({ memory }: { memory: Memory }): ReactElement {
           Delete
         </Button>
       </div>
-      {remove.conflict !== null && (
-        <ConflictPanel
-          conflict={remove.conflict}
-          fields={[]}
-          applyLabel='Delete anyway'
-          onResolve={(merged) => {
-            void settle(remove.resolve(merged));
-          }}
-          onDiscard={remove.discard}
-        />
-      )}
+      <GuardedConflict
+        action={remove}
+        applyLabel='Delete anyway'
+        onResolve={(writing) => {
+          void settle(writing);
+        }}
+      />
       <ProblemText>{problem}</ProblemText>
     </li>
   );
@@ -170,15 +167,11 @@ function RecallForm({ agentId }: { agentId: string }): ReactElement {
 
 /** What an agent keeps for the long term: its memories, keeping one, and recalling by a question. */
 export function AgentMemories({ agentId }: { agentId: string }): ReactElement {
-  const { data: memories = [], error, isLoading } = useMemories(agentId);
+  const { data: memories = [], error, isLoading, mutate } = useMemories(agentId);
   return (
     <div className='grid gap-4'>
       <RecallForm agentId={agentId} />
-      {error !== undefined && (
-        <p role='alert' className='text-sm text-destructive'>
-          The memories could not be loaded: {error.message}
-        </p>
-      )}
+      {error !== undefined && <LoadProblem what='the memories' error={error} onRetry={mutate} />}
       {error === undefined && memories.length === 0 && <ListStatus loading={isLoading}>Nothing remembered yet.</ListStatus>}
       {memories.length > 0 && (
         <ul aria-label='Memories' className='divide-y rounded-md border'>

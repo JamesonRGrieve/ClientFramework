@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import Link from 'next/link.js';
 import type { ReactElement, ReactNode } from 'react';
 import { type DocType, useDocTypes } from './erpApi';
@@ -17,14 +18,14 @@ export function DocTypeGate({
   params: Record<string, string>;
   children: (docType: DocType) => ReactNode;
 }): ReactElement {
-  const { data: docTypes, error, isLoading } = useDocTypes();
+  const { data: docTypes, error, isLoading, mutate } = useDocTypes();
   const docType = docTypes?.find(({ namespace, slug }) => namespace === params['namespace'] && slug === params['slug']);
 
   if (error !== undefined) {
     return (
-      <p role='alert' className='p-4 text-sm text-destructive'>
-        The document types could not be loaded: {error.message}
-      </p>
+      <div className='p-4'>
+        <LoadProblem what='the document types' error={error} onRetry={mutate} />
+      </div>
     );
   }
   if (docType === undefined) {

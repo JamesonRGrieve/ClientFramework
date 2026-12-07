@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, useId, useState } from 'react';
@@ -46,7 +47,7 @@ function OrderRow({ order }: { order: Order }): ReactElement {
 /** Every order the user's stores hold, newest first, by store and status. */
 export function OrdersPage(): ReactElement {
   const statusId = useId();
-  const { data: orders = [], error, isLoading } = useOrders();
+  const { data: orders = [], error, isLoading, mutate } = useOrders();
   const { stores } = useStores();
   const [storeId, setStoreId] = useState<string | null>(null);
   const [status, setStatus] = useState(ALL_STATUSES);
@@ -83,11 +84,7 @@ export function OrdersPage(): ReactElement {
               </div>
             )}
           </div>
-          {error !== undefined && (
-            <p role='alert' className='text-sm text-destructive'>
-              The orders could not be loaded: {error.message}
-            </p>
-          )}
+          {error !== undefined && <LoadProblem what='the orders' error={error} onRetry={mutate} />}
           {error === undefined && shown.length === 0 && <ListStatus loading={isLoading}>No orders yet.</ListStatus>}
           {shown.length > 0 && (
             <ul aria-label='Orders' className='divide-y rounded-md border'>

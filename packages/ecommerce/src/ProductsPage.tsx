@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { type ReactElement, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from 'zephyrex/ui/card';
@@ -42,7 +43,7 @@ function ProductRow({ product }: { product: Product }): ReactElement {
 
 /** Every product the user's stores list, by title. */
 export function ProductsPage(): ReactElement {
-  const { data: products = [], error, isLoading } = useProducts();
+  const { data: products = [], error, isLoading, mutate } = useProducts();
   const { stores } = useStores();
   const [storeId, setStoreId] = useState<string | null>(null);
   const shown = fromStore(products, storeId).sort(byTitle);
@@ -56,11 +57,7 @@ export function ProductsPage(): ReactElement {
         </CardHeader>
         <CardContent className='grid gap-4'>
           {stores.length > 1 && <StoreFilter stores={stores} value={storeId} onChange={setStoreId} />}
-          {error !== undefined && (
-            <p role='alert' className='text-sm text-destructive'>
-              The products could not be loaded: {error.message}
-            </p>
-          )}
+          {error !== undefined && <LoadProblem what='the products' error={error} onRetry={mutate} />}
           {error === undefined && shown.length === 0 && <ListStatus loading={isLoading}>No products yet.</ListStatus>}
           {shown.length > 0 && (
             <ul aria-label='Products' className='divide-y rounded-md border'>

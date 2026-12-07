@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
-import { ConflictPanel, shownTime, useClient, writeProblem } from 'zephyrex';
+import { GuardedConflict, shownTime, useClient, writeProblem } from 'zephyrex';
 import { Textarea } from 'zephyrex/ui/textarea';
 import { NEW_TRIGGER, type TriggerDraft, triggerFields, triggerProblem } from './triggerModel';
 import {
@@ -122,23 +123,16 @@ function TriggerRow({ trigger }: { trigger: Trigger }): ReactElement {
         </Button>
       </div>
       {secret !== null && <SecretShownOnce secret={secret} />}
-      {update.conflict !== null && (
-        <ConflictPanel
-          conflict={update.conflict}
-          fields={[{ key: 'enabled', label: 'On', format: ({ enabled }) => (enabled === true ? 'Yes' : 'No') }]}
-          onResolve={(merged) => settle(update.resolve(merged), 'The trigger could not be changed.')}
-          onDiscard={update.discard}
-        />
-      )}
-      {remove.conflict !== null && (
-        <ConflictPanel
-          conflict={remove.conflict}
-          fields={[]}
-          applyLabel='Delete anyway'
-          onResolve={(merged) => settle(remove.resolve(merged), 'The trigger could not be deleted.')}
-          onDiscard={remove.discard}
-        />
-      )}
+      <GuardedConflict
+        action={update}
+        fields={[{ key: 'enabled', label: 'On', format: ({ enabled }) => (enabled === true ? 'Yes' : 'No') }]}
+        onResolve={(writing) => settle(writing, 'The trigger could not be changed.')}
+      />
+      <GuardedConflict
+        action={remove}
+        applyLabel='Delete anyway'
+        onResolve={(writing) => settle(writing, 'The trigger could not be deleted.')}
+      />
       <ProblemText>{problem}</ProblemText>
     </li>
   );
@@ -325,14 +319,10 @@ function NewTriggerForm({ agentId }: { agentId: string }): ReactElement {
 
 /** What makes the agent take turns by itself, and making another. */
 export function Triggers({ agentId }: { agentId: string }): ReactElement {
-  const { data: triggers = [], error, isLoading } = useTriggers(agentId);
+  const { data: triggers = [], error, isLoading, mutate } = useTriggers(agentId);
   return (
     <div className='grid gap-4'>
-      {error !== undefined && (
-        <p role='alert' className='text-sm text-destructive'>
-          The triggers could not be loaded: {error.message}
-        </p>
-      )}
+      {error !== undefined && <LoadProblem what='the triggers' error={error} onRetry={mutate} />}
       {error === undefined && triggers.length === 0 && (
         <ListStatus loading={isLoading}>No triggers: it takes turns only when asked.</ListStatus>
       )}

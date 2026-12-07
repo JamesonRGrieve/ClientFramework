@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import Link from 'next/link.js';
 import type { ReactElement } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from 'zephyrex/ui/card';
@@ -16,9 +17,9 @@ export function BookPage({ params }: { params: Record<string, string> }): ReactE
 
   if (book.error !== undefined) {
     return (
-      <p role='alert' className='p-4 text-sm text-destructive'>
-        The book could not be loaded: {book.error.message}
-      </p>
+      <div className='p-4'>
+        <LoadProblem what='the book' error={book.error} onRetry={book.mutate} />
+      </div>
     );
   }
   if (book.data === undefined || book.data === null) {

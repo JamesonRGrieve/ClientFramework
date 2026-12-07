@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
-import { type ConflictField, ConflictPanel, useClient, useDraft, useEditBase, writeProblem } from 'zephyrex';
+import { type ConflictField, GuardedConflict, useClient, useDraft, useEditBase, writeProblem } from 'zephyrex';
 import { Textarea } from 'zephyrex/ui/textarea';
 import {
   addShortTermMemory,
@@ -67,27 +68,20 @@ function EntryRow({ entry }: { entry: Entry }): ReactElement {
           </Button>
         </div>
       </form>
-      {update.conflict !== null && (
-        <ConflictPanel
-          conflict={update.conflict}
-          fields={CONFLICT_FIELDS}
-          onResolve={(merged) => {
-            void settle(update.resolve(merged));
-          }}
-          onDiscard={update.discard}
-        />
-      )}
-      {remove.conflict !== null && (
-        <ConflictPanel
-          conflict={remove.conflict}
-          fields={[]}
-          applyLabel='Forget anyway'
-          onResolve={(merged) => {
-            void settle(remove.resolve(merged));
-          }}
-          onDiscard={remove.discard}
-        />
-      )}
+      <GuardedConflict
+        action={update}
+        fields={CONFLICT_FIELDS}
+        onResolve={(writing) => {
+          void settle(writing);
+        }}
+      />
+      <GuardedConflict
+        action={remove}
+        applyLabel='Forget anyway'
+        onResolve={(writing) => {
+          void settle(writing);
+        }}
+      />
       <ProblemText>{problem}</ProblemText>
     </li>
   );
@@ -146,14 +140,10 @@ function NewEntryForm({ agentId }: { agentId: string }): ReactElement {
 
 /** The agent's working memory: what goes into every one of its turns. */
 export function ShortTermMemory({ agentId }: { agentId: string }): ReactElement {
-  const { data: entries = [], error, isLoading } = useShortTermMemories(agentId);
+  const { data: entries = [], error, isLoading, mutate } = useShortTermMemories(agentId);
   return (
     <div className='grid gap-4'>
-      {error !== undefined && (
-        <p role='alert' className='text-sm text-destructive'>
-          The working memory could not be loaded: {error.message}
-        </p>
-      )}
+      {error !== undefined && <LoadProblem what='the working memory' error={error} onRetry={mutate} />}
       {error === undefined && entries.length === 0 && (
         <ListStatus loading={isLoading}>Nothing in working memory.</ListStatus>
       )}

@@ -71,6 +71,19 @@ describe('AgreementsPage', () => {
     });
   });
 
+  it('adds a term on Enter, and keeps Shift+Enter for a new line', async () => {
+    const store = agreementsFixture();
+    const user = userEvent.setup();
+    const view = renderAgreements(createElement(AgreementsPage, { people: PEOPLE, kinds: HOUSE_KINDS }), store);
+    const add = await view.findByRole('form', { name: 'Add to Us' });
+    const box = within(add).getByLabelText('New term');
+    await user.type(box, 'Bins out{Shift>}{Enter}{/Shift}on Thursdays{Enter}');
+    await vi.waitFor(() => {
+      expect(nth(store.agreements, 0).terms.map((t) => t.text)).toContain('Bins out\non Thursdays');
+    });
+    expect(box).toHaveValue('');
+  });
+
   it('rewords a term in place', async () => {
     const store = agreementsFixture();
     const user = userEvent.setup();

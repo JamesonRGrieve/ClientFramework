@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, useId, useState } from 'react';
-import { ConflictPanel, useClient, writeProblem } from 'zephyrex';
+import { GuardedConflict, useClient, writeProblem } from 'zephyrex';
 import {
   type Ability,
   type AgentAbility,
@@ -72,16 +73,13 @@ function AbilityRow({
           )}
         </Label>
       </div>
-      {update.conflict !== null && (
-        <ConflictPanel
-          conflict={update.conflict}
-          fields={[{ key: 'enabled', label: 'May use', format: ({ enabled }) => (enabled === true ? 'Yes' : 'No') }]}
-          onResolve={(merged) => {
-            void writeProblem(update.resolve(merged), 'The ability could not be changed.').then(setProblem);
-          }}
-          onDiscard={update.discard}
-        />
-      )}
+      <GuardedConflict
+        action={update}
+        fields={[{ key: 'enabled', label: 'May use', format: ({ enabled }) => (enabled === true ? 'Yes' : 'No') }]}
+        onResolve={(writing) => {
+          void writeProblem(writing, 'The ability could not be changed.').then(setProblem);
+        }}
+      />
       <ProblemText>{problem}</ProblemText>
     </li>
   );
@@ -90,7 +88,7 @@ function AbilityRow({
 /** What the agent may use: an agent may use only the abilities granted to it and enabled. */
 export function AgentAbilities({ agentId }: { agentId: string }): ReactElement {
   const filterId = useId();
-  const { data: abilities = [], error, isLoading } = useAbilities();
+  const { data: abilities = [], error, isLoading, mutate } = useAbilities();
   const { data: grants = [] } = useAgentAbilities(agentId);
   const [filter, setFilter] = useState('');
   const shown = abilitiesMatching(abilities, filter);
@@ -105,11 +103,7 @@ export function AgentAbilities({ agentId }: { agentId: string }): ReactElement {
         <Label htmlFor={filterId}>Find an ability</Label>
         <Input id={filterId} value={filter} onChange={(event) => setFilter(event.target.value)} />
       </div>
-      {error !== undefined && (
-        <p role='alert' className='text-sm text-destructive'>
-          The abilities could not be loaded: {error.message}
-        </p>
-      )}
+      {error !== undefined && <LoadProblem what='the abilities' error={error} onRetry={mutate} />}
       {error === undefined && shown.length === 0 && <ListStatus loading={isLoading}>No ability matches.</ListStatus>}
       {shown.length > 0 && (
         <ul aria-label='Abilities' className='max-h-96 divide-y overflow-auto rounded-md border'>

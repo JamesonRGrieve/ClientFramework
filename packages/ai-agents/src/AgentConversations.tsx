@@ -6,7 +6,7 @@ import { type Conversation, useConversations } from '@zephyrex/conversations';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
-import { ConflictPanel, useClient, writeProblem } from 'zephyrex';
+import { GuardedConflict, useClient, writeProblem } from 'zephyrex';
 import { type ConversationSeat, seatInConversation, useConversationSeatActions, useConversationSeats } from './agentsApi';
 
 const NONE = '';
@@ -60,30 +60,19 @@ function SeatRow({ seat, conversation }: { seat: ConversationSeat; conversation:
           <Label htmlFor={ids.auto}>Answers every message</Label>
         </div>
       </fieldset>
-      {update.conflict !== null && (
-        <ConflictPanel
-          conflict={update.conflict}
-          fields={[
-            { key: 'active', label: 'Takes part', format: ({ active }) => (active === true ? 'Yes' : 'No') },
-            {
-              key: 'auto_respond',
-              label: 'Answers every message',
-              format: ({ auto_respond: auto }) => (auto === true ? 'Yes' : 'No'),
-            },
-          ]}
-          onResolve={(merged) => settle(update.resolve(merged), CHANGE_FAILURE)}
-          onDiscard={update.discard}
-        />
-      )}
-      {remove.conflict !== null && (
-        <ConflictPanel
-          conflict={remove.conflict}
-          fields={[]}
-          applyLabel='Leave anyway'
-          onResolve={(merged) => settle(remove.resolve(merged), LEAVE_FAILURE)}
-          onDiscard={remove.discard}
-        />
-      )}
+      <GuardedConflict
+        action={update}
+        fields={[
+          { key: 'active', label: 'Takes part', format: ({ active }) => (active === true ? 'Yes' : 'No') },
+          {
+            key: 'auto_respond',
+            label: 'Answers every message',
+            format: ({ auto_respond: auto }) => (auto === true ? 'Yes' : 'No'),
+          },
+        ]}
+        onResolve={(writing) => settle(writing, CHANGE_FAILURE)}
+      />
+      <GuardedConflict action={remove} applyLabel='Leave anyway' onResolve={(writing) => settle(writing, LEAVE_FAILURE)} />
       <ProblemText>{problem}</ProblemText>
     </li>
   );

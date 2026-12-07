@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { timezoneOptions } from '@jgrieve/forms/lib/timezones';
 import { render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { Profile } from './Profile';
 import { detectTimezone, type UserProfile } from './profileModel';
+
+// The real zone list, with its builds counted.
+vi.mock('@jgrieve/forms/lib/timezones', async (importOriginal) => {
+  const actual = await importOriginal<{ timezoneOptions: typeof timezoneOptions }>();
+  return { ...actual, timezoneOptions: vi.fn(actual.timezoneOptions) };
+});
 
 const SAVED = 'Saved';
 const CHANGE_USERNAME = 'Change username';
@@ -119,6 +126,20 @@ describe('Profile', () => {
     expect(onSave).not.toHaveBeenCalled();
     await user.click(view.getByRole('button', { name: `Use this device’s timezone (${detectTimezone()})` }));
     expect(onSave).toHaveBeenCalledWith({ ...profile, timezone: null }, { timezone: detectTimezone() });
+  });
+
+  it('builds the zone list once an hour, not again for each form', () => {
+    // One instant, so the hour cannot turn between the forms.
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-10-03T09:30:00Z'));
+    try {
+      renderProfile({ profile: { ...profile, timezone: null }, onSave: vi.fn(saved) });
+      const builds = vi.mocked(timezoneOptions).mock.calls.length;
+      renderProfile({ onSave: vi.fn(saved) });
+      renderProfile({ profile: { ...profile, timezone: null }, onSave: vi.fn(saved) });
+      expect(vi.mocked(timezoneOptions).mock.calls.length).toBe(builds);
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it('offers languages by their own names, not a free-text box', () => {

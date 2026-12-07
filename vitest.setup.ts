@@ -45,20 +45,23 @@ vi.mock('cookies-next', () => ({
   deleteCookie: vi.fn(),
 }));
 
-// jsdom environment polyfills — these APIs don't exist in jsdom
-Object.defineProperty(window, 'matchMedia', {
-  writable: true,
-  value: (query: string) => ({
-    matches: query.includes('dark'),
-    media: query,
-    onchange: null,
-    addListener: vi.fn(),
-    removeListener: vi.fn(),
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-    dispatchEvent: vi.fn(() => false),
-  }),
-});
+// jsdom environment polyfills — these APIs don't exist in jsdom. A file run in the node environment
+// (pure logic: middleware, CSP, server helpers) has no window, and needs none of them.
+if (typeof window !== 'undefined') {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: (query: string) => ({
+      matches: query.includes('dark'),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(() => false),
+    }),
+  });
+}
 
 // ResizeObserver: jsdom has no layout, so nothing ever resizes; React Flow observes its container.
 class NoLayoutResizeObserver {

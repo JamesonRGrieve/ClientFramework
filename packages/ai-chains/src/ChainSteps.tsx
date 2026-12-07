@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { abilityName, useAbilities } from '@zephyrex/ai-agents';
 import { usePrompts } from '@zephyrex/ai-prompts';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { type ReactElement, type SyntheticEvent, useState } from 'react';
-import { type ConflictField, ConflictPanel, useClient, useDraft, useEditBase, writeProblem } from 'zephyrex';
+import { type ConflictField, GuardedConflict, useClient, useDraft, useEditBase, writeProblem } from 'zephyrex';
 import { addStep, type ChainStep, useChainStepActions, useChainSteps } from './chainsApi';
 import { stepArguments, stepSummary } from './runDisplay';
 import { StepFieldset } from './StepFieldset';
@@ -107,27 +108,20 @@ function StepRow({ step, names }: { step: ChainStep; names: ReturnType<typeof us
           </div>
         </form>
       )}
-      {update.conflict !== null && (
-        <ConflictPanel
-          conflict={update.conflict}
-          fields={CONFLICT_FIELDS}
-          onResolve={(merged) => {
-            void settle(update.resolve(merged));
-          }}
-          onDiscard={update.discard}
-        />
-      )}
-      {remove.conflict !== null && (
-        <ConflictPanel
-          conflict={remove.conflict}
-          fields={[]}
-          applyLabel='Delete anyway'
-          onResolve={(merged) => {
-            void writeProblem(remove.resolve(merged), 'The step could not be deleted.').then(setProblem);
-          }}
-          onDiscard={remove.discard}
-        />
-      )}
+      <GuardedConflict
+        action={update}
+        fields={CONFLICT_FIELDS}
+        onResolve={(writing) => {
+          void settle(writing);
+        }}
+      />
+      <GuardedConflict
+        action={remove}
+        applyLabel='Delete anyway'
+        onResolve={(writing) => {
+          void writeProblem(writing, 'The step could not be deleted.').then(setProblem);
+        }}
+      />
       <ProblemText>{problem}</ProblemText>
     </li>
   );
@@ -175,15 +169,11 @@ function NewStepForm({ chainId, steps }: { chainId: string; steps: readonly Chai
 
 /** The chain's steps in the order they run, and adding another. */
 export function ChainSteps({ chainId }: { chainId: string }): ReactElement {
-  const { data: steps = [], error, isLoading } = useChainSteps(chainId);
+  const { data: steps = [], error, isLoading, mutate } = useChainSteps(chainId);
   const names = useStepNames();
   return (
     <div className='grid gap-4'>
-      {error !== undefined && (
-        <p role='alert' className='text-sm text-destructive'>
-          The steps could not be loaded: {error.message}
-        </p>
-      )}
+      {error !== undefined && <LoadProblem what='the steps' error={error} onRetry={mutate} />}
       {error === undefined && steps.length === 0 && (
         <ListStatus loading={isLoading}>No steps yet: a run of it does nothing.</ListStatus>
       )}

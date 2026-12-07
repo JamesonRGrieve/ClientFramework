@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -86,7 +87,7 @@ function NewPromptForm(): ReactElement {
 
 /** The user's prompts, favourites first, each opening its page; and a form to store one. */
 export function PromptsPage(): ReactElement {
-  const { data: prompts = [], error, isLoading } = usePrompts();
+  const { data: prompts = [], error, isLoading, mutate } = usePrompts();
 
   return (
     <main className='mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-10'>
@@ -96,11 +97,7 @@ export function PromptsPage(): ReactElement {
           <CardDescription>Stored prompts, their variables filled when they are used.</CardDescription>
         </CardHeader>
         <CardContent className='grid gap-6'>
-          {error !== undefined && (
-            <p role='alert' className='text-sm text-destructive'>
-              The prompts could not be loaded: {error.message}
-            </p>
-          )}
+          {error !== undefined && <LoadProblem what='the prompts' error={error} onRetry={mutate} />}
           {error === undefined && prompts.length === 0 && (
             <ListStatus loading={isLoading}>You have no prompts yet.</ListStatus>
           )}

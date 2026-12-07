@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import type { ReactElement } from 'react';
 import { shownTime } from 'zephyrex';
@@ -26,15 +27,11 @@ export function deliveryProgress(delivery: Delivery): string {
 
 /** A subscription's deliveries, newest first: each event, where it stands, why it last failed, and what was sent. */
 export function Deliveries({ subscriptionId }: { subscriptionId: string }): ReactElement {
-  const { data: deliveries = [], error, isLoading } = useDeliveries(subscriptionId);
+  const { data: deliveries = [], error, isLoading, mutate } = useDeliveries(subscriptionId);
 
   return (
     <div className='grid gap-3'>
-      {error !== undefined && (
-        <p role='alert' className='text-sm text-destructive'>
-          The deliveries could not be loaded: {error.message}
-        </p>
-      )}
+      {error !== undefined && <LoadProblem what='the deliveries' error={error} onRetry={mutate} />}
       {error === undefined && deliveries.length === 0 && (
         <ListStatus loading={isLoading}>Nothing has been sent yet.</ListStatus>
       )}

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import Link from 'next/link.js';
@@ -58,9 +59,7 @@ export function PublicationsPage(): ReactElement {
             </div>
           )}
           {publications.error !== undefined && (
-            <p role='alert' className='text-sm text-destructive'>
-              The posts could not be loaded: {publications.error.message}
-            </p>
+            <LoadProblem what='the posts' error={publications.error} onRetry={publications.mutate} />
           )}
           {publications.error === undefined && shown.length === 0 && (
             <ListStatus loading={publications.isLoading}>Nothing has been posted yet.</ListStatus>

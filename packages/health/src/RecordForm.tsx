@@ -2,6 +2,7 @@
 'use client';
 
 import { ChoiceChip } from 'zephyrex/ui/choice-chip';
+import { PersonAvatar } from 'zephyrex/ui/person-avatar';
 import { chipGroup } from 'zephyrex/hooks/chipKeys';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { Input } from '@jgrieve/forms/components/ui/input';
@@ -62,8 +63,14 @@ function Scale({
   );
 }
 
+/** A one-tap value for a text field: its text, or a person, shown with their avatar (coloured by id or tone). */
+export type Suggestion = string | { value: string; id?: string | undefined; tone?: number | undefined };
+/** Per field key, the values a text field offers one tap each (e.g. the people in your tree). */
+export type Suggestions = Readonly<Record<string, readonly Suggestion[]>>;
+const suggestionText = (suggestion: Suggestion): string => (typeof suggestion === 'string' ? suggestion : suggestion.value);
+
 const SUGGESTION =
-  'rounded-full border px-2.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-foreground aria-checked:border-primary aria-checked:bg-primary/10 aria-checked:text-foreground';
+  'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-foreground aria-checked:border-primary aria-checked:bg-primary/10 aria-checked:text-foreground';
 /** Up to this many choices show as chips; more as a list. */
 const CHOICE_CHIPS = 6;
 
@@ -79,7 +86,7 @@ function FieldInput<T>({
   value: string;
   onChange: (value: string) => void;
   /** Values a single-line text field offers one tap each (e.g. the people in your tree). */
-  suggestions?: readonly string[] | undefined;
+  suggestions?: readonly Suggestion[] | undefined;
 }): ReactElement {
   const required = field.required === true;
   switch (field.input) {
@@ -168,17 +175,23 @@ function FieldInput<T>({
           {suggestions.length > 0 && (
             <fieldset aria-label={`Suggestions for ${field.label}`} className='min-w-0 flex flex-wrap gap-1.5'>
               <div className='contents' ref={chipGroup}>
-                {suggestions.map((suggestion) => (
-                  <button
-                    key={suggestion}
-                    type='button'
-                    aria-pressed={value === suggestion}
-                    onClick={() => onChange(value === suggestion ? '' : suggestion)}
-                    className={SUGGESTION}
-                  >
-                    {suggestion}
-                  </button>
-                ))}
+                {suggestions.map((suggestion) => {
+                  const text = suggestionText(suggestion);
+                  return (
+                    <button
+                      key={text}
+                      type='button'
+                      aria-pressed={value === text}
+                      onClick={() => onChange(value === text ? '' : text)}
+                      className={typeof suggestion === 'string' ? SUGGESTION : `${SUGGESTION} pl-0.5`}
+                    >
+                      {typeof suggestion !== 'string' && (
+                        <PersonAvatar size='xs' id={suggestion.id} name={text} tone={suggestion.tone} />
+                      )}
+                      {text}
+                    </button>
+                  );
+                })}
               </div>
             </fieldset>
           )}
@@ -215,7 +228,7 @@ export function RecordForm<T extends HealthRow>({
   /** The form's buttons. */
   children: ReactNode;
   /** Per field key, values a text field offers one tap each. */
-  suggestions?: Readonly<Record<string, readonly string[]>> | undefined;
+  suggestions?: Suggestions | undefined;
   /** One field per row, for a narrow column. */
   stacked?: boolean;
 }): ReactElement {

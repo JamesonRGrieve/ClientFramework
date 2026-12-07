@@ -7,7 +7,7 @@ import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { useRouter } from 'next/navigation.js';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
-import { type ConflictField, ConflictPanel, useClient, useDraft, useEditBase } from 'zephyrex';
+import { type ConflictField, GuardedConflict, useClient, useDraft, useEditBase, useWriteNotice } from 'zephyrex';
 import { Textarea } from 'zephyrex/ui/textarea';
 import {
   BOOK_STATUSES,
@@ -98,31 +98,25 @@ export function BookDetails({ book }: { book: Book }): ReactElement {
   // The form edits, and saves over, the book it was filled from until the user's save lands.
   const { base, rebaseOnSave } = useEditBase(book);
   const [draft, setDraft] = useDraft(base, draftOf);
-  const [notice, setNotice] = useState<{ text: string; alert: boolean } | null>(null);
+  const { notice, say, clear, settle } = useWriteNotice();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const edit = (field: Exclude<keyof BookDraft, 'status'>, value: string): void => {
     setDraft((current) => ({ ...current, [field]: value }));
-    setNotice(null);
+    clear();
   };
 
   // A save refused as stale shows its conflict below the form instead of a notice.
-  const settleSave = async (saving: Promise<boolean>): Promise<void> => {
-    try {
-      setNotice((await rebaseOnSave(saving)) ? { text: 'Saved.', alert: false } : null);
-    } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : SAVE_FAILURE, alert: true });
-    }
-  };
+  const settleSave = (saving: Promise<boolean>): Promise<void> => settle(rebaseOnSave(saving), 'Saved.', SAVE_FAILURE);
 
   const submit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
     if (draft.title.trim() === '') {
-      setNotice({ text: 'Give the book a title.', alert: true });
+      say('Give the book a title.');
       return;
     }
     const changes = bookChanges(base, draft);
     if (Object.keys(changes).length === 0) {
-      setNotice({ text: 'Nothing to save.', alert: false });
+      say('Nothing to save.', 'status');
       return;
     }
     void settleSave(update.save(base, changes));
@@ -137,7 +131,7 @@ export function BookDetails({ book }: { book: Book }): ReactElement {
       }
     } catch (error) {
       setConfirmingDelete(false);
-      setNotice({ text: error instanceof Error ? error.message : REMOVE_FAILURE, alert: true });
+      say(error instanceof Error ? error.message : REMOVE_FAILURE);
     }
   };
 
@@ -177,7 +171,7 @@ export function BookDetails({ book }: { book: Book }): ReactElement {
                 const { value } = event.target;
                 if (isStatus(value)) {
                   setDraft((current) => ({ ...current, status: value }));
-                  setNotice(null);
+                  clear();
                 }
               }}
             >
@@ -201,17 +195,14 @@ export function BookDetails({ book }: { book: Book }): ReactElement {
           <Button type='submit'>Save</Button>
         </div>
       </form>
-      {update.conflict !== null && (
-        <ConflictPanel
-          conflict={update.conflict}
-          fields={CONFLICT_FIELDS}
-          onResolve={(merged) => {
-            void settleSave(update.resolve(merged));
-          }}
-          onDiscard={update.discard}
-        />
-      )}
-      <ProblemText tone={notice?.alert === false ? 'status' : 'alert'}>{notice?.text}</ProblemText>
+      <GuardedConflict
+        action={update}
+        fields={CONFLICT_FIELDS}
+        onResolve={(writing) => {
+          void settleSave(writing);
+        }}
+      />
+      <ProblemText {...notice} />
       <div className='flex flex-wrap items-center gap-3 border-t pt-4 text-sm'>
         <span className='text-muted-foreground'>Download:</span>
         {EXPORT_FORMATS.map((format) => (
@@ -241,17 +232,13 @@ export function BookDetails({ book }: { book: Book }): ReactElement {
           </Button>
         )}
       </div>
-      {remove.conflict !== null && (
-        <ConflictPanel
-          conflict={remove.conflict}
-          fields={[]}
-          applyLabel='Delete anyway'
-          onResolve={(merged) => {
-            void settleRemove(remove.resolve(merged));
-          }}
-          onDiscard={remove.discard}
-        />
-      )}
+      <GuardedConflict
+        action={remove}
+        applyLabel='Delete anyway'
+        onResolve={(writing) => {
+          void settleRemove(writing);
+        }}
+      />
     </div>
   );
 }

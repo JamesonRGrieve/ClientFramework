@@ -56,12 +56,20 @@ sources.sort();
 let keyframes = 0;
 let declarations = 0;
 let themeTokens = 0;
+const perFile = {};
 
 for (const path of sources) {
   const text = readFileSync(path, 'utf8');
-  keyframes += (text.match(/@keyframes\s+[\w-]+/g) ?? []).length;
-  declarations += (text.match(/^\s*animation(?:-[a-z-]+)?\s*:/gm) ?? []).length;
-  themeTokens += (text.match(/--(?:animate|keyframes)-[\w-]+\s*:/g) ?? []).length;
+  const inFile = {
+    keyframes: (text.match(/@keyframes\s+[\w-]+/g) ?? []).length,
+    declarations: (text.match(/^\s*animation(?:-[a-z-]+)?\s*:/gm) ?? []).length,
+    themeTokens: (text.match(/--(?:animate|keyframes)-[\w-]+\s*:/g) ?? []).length,
+  };
+  keyframes += inFile.keyframes;
+  declarations += inFile.declarations;
+  themeTokens += inFile.themeTokens;
+  const count = inFile.keyframes + inFile.declarations + inFile.themeTokens;
+  if (count > 0) perFile[relative(process.cwd(), path)] = count;
 }
 
 const total = keyframes + declarations + themeTokens;
@@ -72,6 +80,7 @@ const report = {
   keyframes,
   declarations,
   themeTokens,
+  perFile,
   total,
 };
 

@@ -68,6 +68,29 @@ describe('RecordForm', () => {
     const chips = view.getByRole('group', { name: 'Suggestions for About' });
     expect(chips.compareDocumentPosition(about) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
+
+  it('shows a person suggestion with their avatar in their tone, and takes their name', async () => {
+    const onEdit = vi.fn<(key: string, value: string) => void>();
+    const user = userEvent.setup();
+    const view = render(
+      <RecordForm
+        type={checkInType}
+        draft={checkInType.draftOf(null)}
+        label='New check-in'
+        suggestions={{ about: ['Myself', { value: 'Alex Chen', id: 'p-alex', tone: 3 }] }}
+        onEdit={onEdit}
+        onSubmit={vi.fn()}
+      >
+        <button type='submit'>Record</button>
+      </RecordForm>,
+    );
+    const chips = view.getByRole('group', { name: 'Suggestions for About' });
+    const alex = within(chips).getByRole('button', { name: 'Alex Chen' });
+    expect(alex.querySelector('[data-tone="3"]')).toHaveTextContent('AC');
+    expect(within(chips).getByRole('button', { name: 'Myself' }).querySelector('[data-tone]')).toBeNull();
+    await user.click(alex);
+    expect(onEdit).toHaveBeenLastCalledWith('about', 'Alex Chen');
+  });
 });
 
 describe('quickTimes', () => {

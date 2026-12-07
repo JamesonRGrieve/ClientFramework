@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import Link from 'next/link.js';
 import type { ReactElement } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
@@ -13,13 +14,13 @@ import { TryPrompt } from './TryPrompt';
 /** One prompt: its text, its arguments' defaults, and trying it. */
 export function PromptPage({ params }: { params: Record<string, string> }): ReactElement {
   const promptId = params['promptId'] ?? '';
-  const { data: prompt, error, isLoading } = usePrompt(promptId);
+  const { data: prompt, error, isLoading, mutate } = usePrompt(promptId);
 
   if (error !== undefined) {
     return (
-      <p role='alert' className='p-4 text-sm text-destructive'>
-        The prompt could not be loaded: {error.message}
-      </p>
+      <div className='p-4'>
+        <LoadProblem what='the prompt' error={error} onRetry={mutate} />
+      </div>
     );
   }
   if (prompt === undefined || prompt === null) {

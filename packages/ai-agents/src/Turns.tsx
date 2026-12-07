@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { type ReactElement, useState } from 'react';
@@ -32,13 +33,9 @@ function ActivityItem({ node }: { node: ActivityNode }): ReactElement {
 
 /** What the agent did during a turn, as a tree. */
 function ActivityTree({ turnId }: { turnId: string }): ReactElement {
-  const { data: nodes = [], error, isLoading } = useActivityTree(turnId);
+  const { data: nodes = [], error, isLoading, mutate } = useActivityTree(turnId);
   if (error !== undefined) {
-    return (
-      <p role='alert' className='text-sm text-destructive'>
-        What it did could not be loaded: {error.message}
-      </p>
-    );
+    return <LoadProblem what='what it did' error={error} onRetry={mutate} />;
   }
   if (nodes.length === 0) {
     return <p className='text-xs text-muted-foreground'>{isLoading ? 'Loading…' : 'It did nothing it recorded.'}</p>;
@@ -71,14 +68,10 @@ function TurnItem({ turn }: { turn: Turn }): ReactElement {
 
 /** The agent's most recent turns, newest first, each opening onto what it did. */
 export function Turns({ agentId }: { agentId: string }): ReactElement {
-  const { data: turns = [], error, isLoading } = useTurns(agentId);
+  const { data: turns = [], error, isLoading, mutate } = useTurns(agentId);
   return (
     <div className='grid gap-3'>
-      {error !== undefined && (
-        <p role='alert' className='text-sm text-destructive'>
-          The turns could not be loaded: {error.message}
-        </p>
-      )}
+      {error !== undefined && <LoadProblem what='the turns' error={error} onRetry={mutate} />}
       {error === undefined && turns.length === 0 && (
         <ListStatus loading={isLoading}>It has not taken a turn yet.</ListStatus>
       )}

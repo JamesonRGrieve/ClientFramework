@@ -6,8 +6,8 @@ import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { useRouter } from 'next/navigation.js';
-import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
-import { type ConflictField, ConflictPanel, useDraft, useEditBase } from 'zephyrex';
+import { type ReactElement, type SyntheticEvent, useId } from 'react';
+import { type ConflictField, GuardedConflict, useDraft, useEditBase, useWriteNotice } from 'zephyrex';
 import { type Chain, MAX_MAX_OUTPUT_CHARACTERS, MAX_MAX_STEPS, MAX_TIMEOUT_SECONDS, useChainActions } from './chainsApi';
 import { CHAINS_PATH } from './routes';
 
@@ -111,39 +111,26 @@ export function ChainDetails({ chain }: { chain: Chain }): ReactElement {
   const { update, remove } = useChainActions(chain.id);
   const { base, rebaseOnSave } = useEditBase(chain);
   const [draft, setDraft] = useDraft(base, draftOf);
-  const [notice, setNotice] = useState<{ text: string; alert: boolean } | null>(null);
+  const { notice, say, clear, settle } = useWriteNotice();
   const edit = <K extends keyof ChainDraft>(field: K, value: ChainDraft[K]): void => {
     setDraft((current) => ({ ...current, [field]: value }));
-    setNotice(null);
+    clear();
   };
 
-  const settleSave = async (saving: Promise<boolean>): Promise<void> => {
-    try {
-      setNotice((await rebaseOnSave(saving)) ? { text: 'Saved.', alert: false } : null);
-    } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : SAVE_FAILURE, alert: true });
-    }
-  };
-  const settleRemove = async (removing: Promise<boolean>): Promise<void> => {
-    try {
-      if (await removing) {
-        router.push(CHAINS_PATH);
-      }
-    } catch (error) {
-      setNotice({ text: error instanceof Error ? error.message : REMOVE_FAILURE, alert: true });
-    }
-  };
+  const settleSave = (saving: Promise<boolean>): Promise<void> => settle(rebaseOnSave(saving), 'Saved.', SAVE_FAILURE);
+  const settleRemove = (removing: Promise<boolean>): Promise<void> =>
+    settle(removing, () => router.push(CHAINS_PATH), REMOVE_FAILURE);
 
   const submit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const wrong = chainProblem(draft);
     if (wrong !== null) {
-      setNotice({ text: wrong, alert: true });
+      say(wrong);
       return;
     }
     const changes = chainChanges(base, draft);
     if (Object.keys(changes).length === 0) {
-      setNotice({ text: 'Nothing to save.', alert: false });
+      say('Nothing to save.', 'status');
       return;
     }
     void settleSave(update.save(base, changes));
@@ -184,7 +171,7 @@ export function ChainDetails({ chain }: { chain: Chain }): ReactElement {
             variant='outline'
             className='ml-auto'
             onClick={() => {
-              setNotice(null);
+              clear();
               void settleRemove(remove.save(chain, {}));
             }}
           >
@@ -192,28 +179,21 @@ export function ChainDetails({ chain }: { chain: Chain }): ReactElement {
           </Button>
         </div>
       </form>
-      {update.conflict !== null && (
-        <ConflictPanel
-          conflict={update.conflict}
-          fields={CONFLICT_FIELDS}
-          onResolve={(merged) => {
-            void settleSave(update.resolve(merged));
-          }}
-          onDiscard={update.discard}
-        />
-      )}
-      {remove.conflict !== null && (
-        <ConflictPanel
-          conflict={remove.conflict}
-          fields={[]}
-          applyLabel='Delete anyway'
-          onResolve={(merged) => {
-            void settleRemove(remove.resolve(merged));
-          }}
-          onDiscard={remove.discard}
-        />
-      )}
-      <ProblemText tone={notice?.alert === false ? 'status' : 'alert'}>{notice?.text}</ProblemText>
+      <GuardedConflict
+        action={update}
+        fields={CONFLICT_FIELDS}
+        onResolve={(writing) => {
+          void settleSave(writing);
+        }}
+      />
+      <GuardedConflict
+        action={remove}
+        applyLabel='Delete anyway'
+        onResolve={(writing) => {
+          void settleRemove(writing);
+        }}
+      />
+      <ProblemText {...notice} />
     </div>
   );
 }
