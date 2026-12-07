@@ -11,7 +11,7 @@ const HTTP_CONFLICT = 409;
 const HTTP_UNPROCESSABLE = 422;
 
 /** Who the mock server says placed and released holds. */
-export const ROOT = 'root';
+const ROOT = 'root';
 const RequestSchema = z.object({ reason: z.string() });
 
 /** Two users' holds: one in place, one released; any other user has never been held. */

@@ -9,7 +9,7 @@ sign out. It is the client half of the Zephyrex server's `auth_session` extensio
 pnpm add @zephyrex/auth-session
 ```
 
-Peer dependencies: `zephyrex`, `@jgrieve/forms`, `react`, `swr` and `zod`.
+Peer dependencies: `zephyrex`, `@jgrieve/forms`, `react` and `zod`.
 
 ## Use
 
