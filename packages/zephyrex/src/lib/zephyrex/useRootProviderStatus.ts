@@ -16,9 +16,13 @@ const RootProviderSettingSchema = z.object({
 });
 export type RootProviderSetting = z.infer<typeof RootProviderSettingSchema>;
 
-/** A provider's own health check, or the base one (required settings present) when it has none. */
+/**
+ * A provider's own health check, or the base one (required settings present) when it has none. `not_configured` is a
+ * provider the environment hasn't set up at all: not a fault, so it is neither degraded nor down. Any other status
+ * fails the parse, so a status the client doesn't know yet shows as a load error rather than as healthy.
+ */
 const ProviderHealthSchema = z.object({
-  status: z.enum(['ok', 'degraded', 'down']),
+  status: z.enum(['ok', 'degraded', 'down', 'not_configured']),
   detail: z.string(),
 });
 export type ProviderHealth = z.infer<typeof ProviderHealthSchema>;

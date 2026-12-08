@@ -84,6 +84,31 @@ export const SecretVaultHealth: Story = {
   parameters: { msw: { handlers: [http.get(statusRoute, () => HttpResponse.json(vaultStatus))] } },
 };
 
+/** A provider the environment hasn't set up: Not configured, in a neutral badge, beside a healthy one. */
+export const NotConfiguredHealth: Story = {
+  args: { extension: 'secret_vault', health: true },
+  parameters: {
+    msw: {
+      handlers: [
+        http.get(statusRoute, () =>
+          HttpResponse.json({
+            providers: [
+              ...vaultStatus.providers.slice(0, 1),
+              {
+                provider: 'aws_secrets_manager',
+                extension: 'secret_vault',
+                configured: false,
+                settings: [{ key: 'AWS_REGION', secret: false, set: false, value: null }],
+                health: { status: 'not_configured', detail: '' },
+              },
+            ],
+          } satisfies RootProviderStatusResponse),
+        ),
+      ],
+    },
+  },
+};
+
 export const NoProviders: Story = {
   parameters: { msw: { handlers: [http.get(statusRoute, () => HttpResponse.json({ providers: [] }))] } },
 };

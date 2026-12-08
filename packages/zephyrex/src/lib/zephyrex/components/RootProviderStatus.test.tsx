@@ -121,6 +121,32 @@ describe('RootProviderStatus', () => {
     );
   });
 
+  it('shows a provider the environment has not set up as Not configured, in a neutral badge', async () => {
+    const mixed: RootProviderStatusResponse = {
+      providers: [
+        ...vaultStatus.providers,
+        {
+          provider: 'aws_secrets_manager',
+          extension: SECRET_VAULT,
+          configured: false,
+          settings: [{ key: 'AWS_REGION', secret: false, set: false, value: null }],
+          health: { status: 'not_configured', detail: '' },
+        },
+      ],
+    };
+    serve(HTTP_OK, mixed);
+    const view = renderStatus({ extension: SECRET_VAULT, health: true });
+    expect(await view.findByText('Degraded')).toBeInTheDocument();
+    expect(view.getByText('Healthy')).toBeInTheDocument();
+    // The health line's badge, not the card header's "Not configured" (configured: false).
+    const health = view.getAllByText('Not configured').filter((badge) => badge.closest('p') !== null);
+    expect(health).toHaveLength(1);
+    expect(health[0]).toHaveClass('text-foreground');
+    expect(health[0]).not.toHaveClass('bg-destructive');
+    expect(health[0]).not.toHaveClass('bg-secondary');
+    expect(view.queryByText('Down')).not.toBeInTheDocument();
+  });
+
   it('explains that the view is root only when the server refuses', async () => {
     serve(HTTP_FORBIDDEN, { detail: 'Root only' });
     const view = renderStatus();

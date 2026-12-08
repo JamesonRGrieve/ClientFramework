@@ -20,11 +20,18 @@ const settingValue = (setting: RootProviderSetting): string => {
   return setting.secret ? 'Set (secret)' : (setting.value ?? '');
 };
 
-const HEALTH_LABELS: Record<ProviderHealth['status'], string> = { ok: 'Healthy', degraded: 'Degraded', down: 'Down' };
-const HEALTH_VARIANTS: Record<ProviderHealth['status'], 'default' | 'secondary' | 'destructive'> = {
+const HEALTH_LABELS: Record<ProviderHealth['status'], string> = {
+  ok: 'Healthy',
+  degraded: 'Degraded',
+  down: 'Down',
+  not_configured: 'Not configured',
+};
+/** A provider not set up is no fault: a neutral outline, never the warning or the error colour. */
+const HEALTH_VARIANTS: Record<ProviderHealth['status'], 'default' | 'secondary' | 'destructive' | 'outline'> = {
   ok: 'default',
   degraded: 'secondary',
   down: 'destructive',
+  not_configured: 'outline',
 };
 
 function HealthLine({ health }: { health: ProviderHealth }): JSX.Element {
