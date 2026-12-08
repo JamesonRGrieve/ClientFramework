@@ -20,6 +20,7 @@ import {
 const BASE = 'https://api.example.com';
 const HTTP_OK = 200;
 const HTTP_NO_CONTENT = 204;
+const HTTP_UNAUTHORIZED = 401;
 const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
 const HTTP_CONFLICT = 409;
@@ -358,6 +359,43 @@ describe('ZephyrexClient', () => {
       await vi.runAllTimersAsync();
       await expect(failure).resolves.toEqual(new RateLimitError(MS, 'slow down'));
       expect(fetchMock).toHaveBeenCalledTimes(4);
+    });
+  });
+});
+
+describe('on 401', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('tells the service worker the session has ended, once per page life', async () => {
+    // A fresh module: "once per page life" is the module's own state.
+    vi.resetModules();
+    const fresh = await import('./client');
+    const posted = vi.fn();
+    vi.stubGlobal('navigator', { ...navigator, serviceWorker: { controller: { postMessage: posted } } });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.resolve(new Response('{"detail":"Not signed in"}', { status: HTTP_UNAUTHORIZED }))),
+    );
+    const signedOut = new fresh.ZephyrexClient({ baseUrl: BASE });
+    await expect(signedOut.get('/v1/user')).rejects.toMatchObject({ status: HTTP_UNAUTHORIZED });
+    await expect(signedOut.get('/v1/team')).rejects.toMatchObject({ status: HTTP_UNAUTHORIZED });
+    expect(posted.mock.calls).toEqual([[{ type: 'zephyrex:signed-out' }]]);
+    expect(fresh.SIGNED_OUT_MESSAGE).toEqual({ type: 'zephyrex:signed-out' });
+  });
+
+  it('still rejects, telling no one, in a browser without a service worker', async () => {
+    vi.resetModules();
+    const fresh = await import('./client');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.resolve(new Response('', { status: HTTP_UNAUTHORIZED }))),
+    );
+    // jsdom has no navigator.serviceWorker, as some browsers don't.
+    await expect(new fresh.ZephyrexClient({ baseUrl: BASE }).get('/v1/user')).rejects.toMatchObject({
+      status: HTTP_UNAUTHORIZED,
     });
   });
 });

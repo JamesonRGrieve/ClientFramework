@@ -9,6 +9,16 @@ import { listsOn } from './listCache';
 import { recordApi } from './recordApi';
 import { useList } from './useList';
 import { TestWrapper, testConfig } from '@/testing/TestWrapper';
+import { withSession } from '@/testing/session';
+
+// These hooks read what a session protects: a signed-out page asks nothing (signedOut.test).
+let signOut: () => void = () => undefined;
+beforeEach(() => {
+  signOut = withSession();
+});
+afterEach(() => {
+  signOut();
+});
 
 const BASE = testConfig.server.baseUrl;
 const ENDPOINT = '/v1/chain';
@@ -23,6 +33,13 @@ const ChainSchema = z.object({ id: z.string(), name: z.string() });
 type Chain = z.infer<typeof ChainSchema>;
 
 const byName = (a: Chain, b: Chain): number => a.name.localeCompare(b.name);
+
+/**
+ * The calls a list made: a signed-in page's shell also reads `/v1/extension` (the extension
+ * registry), which is not the list's.
+ */
+const toList = <C extends [string, ...(RequestInit | undefined)[]]>(calls: C[]): C[] =>
+  calls.filter(([url]) => url.includes(ENDPOINT));
 
 /** Serve one page of `chains`; returns the fetch mock. */
 const serve = (chains: Chain[]): Mock<(url: string) => Promise<Response>> => {
@@ -50,7 +67,7 @@ describe('useList', () => {
       { wrapper: TestWrapper },
     );
     await waitFor(() => expect(result.current?.map((chain) => chain.name)).toEqual(['Alpha', 'Zeta']));
-    const url = new URL(String(fetchMock.mock.calls[0]?.[0]));
+    const url = new URL(String(toList(fetchMock.mock.calls)[0]?.[0]));
     expect(`${url.origin}${url.pathname}`).toBe(`${BASE}${ENDPOINT}`);
     expect(url.searchParams.get('agent_id')).toBe('a1');
   });
@@ -64,7 +81,7 @@ describe('useList', () => {
       await Promise.resolve();
     });
     expect(result.current.data).toBeUndefined();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(toList(fetchMock.mock.calls)).toEqual([]);
   });
 
   it('caches under client.url(endpoint, params), the key the packages’ list hooks use', async () => {
@@ -97,7 +114,7 @@ describe('useList', () => {
     );
     await waitFor(() => expect(result.current.all).toBeDefined());
     await waitFor(() => expect(result.current.live).toBeDefined());
-    const flags = fetchMock.mock.calls.map(([url]) => new URL(String(url)).searchParams.get('include_deleted'));
+    const flags = toList(fetchMock.mock.calls).map(([url]) => new URL(String(url)).searchParams.get('include_deleted'));
     expect(flags).toHaveLength(2);
     expect(flags).toEqual(expect.arrayContaining(['true', null]));
     expect(result.current.liveEntry).toEqual(result.current.live);
@@ -136,7 +153,7 @@ describe('useList writes through', () => {
     return fetchMock;
   };
   const reads = (fetchMock: Mock<(url: string, init?: RequestInit) => Promise<Response>>): number =>
-    fetchMock.mock.calls.filter(([, init]) => (init?.method ?? 'GET') === 'GET').length;
+    toList(fetchMock.mock.calls).filter(([, init]) => (init?.method ?? 'GET') === 'GET').length;
 
   /** A list of agent a1's tasks by name, with the client to write through. */
   const mountList = (params: Record<string, string> = { agent_id: 'a1' }) =>
@@ -319,7 +336,7 @@ describe('useList write-through filters and unmounts', () => {
       await jobs.update(result.current.client, renamed, { done: null });
     });
     expect(result.current.list.data).toEqual([]);
-    expect(fetchMock.mock.calls.filter(([, init]) => (init?.method ?? 'GET') === 'GET')).toHaveLength(1);
+    expect(toList(fetchMock.mock.calls).filter(([, init]) => (init?.method ?? 'GET') === 'GET')).toHaveLength(1);
   });
 
   it('stops taking writes once unmounted', async () => {
@@ -353,7 +370,9 @@ describe('useList incremental', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
-        asked.push(url);
+        if (url.includes(ENDPOINT)) {
+          asked.push(url);
+        }
         const chains = new URL(url).searchParams.has(AFTER) ? changed : all;
         return Promise.resolve(
           new Response(JSON.stringify({ chains, pagination: { has_more: false, next_cursor: null } }), {

@@ -256,21 +256,22 @@ describe('the shared hooks, read by every region of a page', () => {
       return view;
     };
 
-    it('ask nothing, and re-render only the hooks that read the config itself, when it is equal', async () => {
+    it('ask nothing, and re-render no region, when it is equal', async () => {
       await handDown('same');
       expect(Object.fromEntries(asked)).toEqual({});
-      // The client has a context of its own, made once per base URL, so the data hooks stay put.
-      // useServerExtensions reads the config (auth.enabled) as well, so a region holding it
-      // renders once, as it should: header and page-body. Measured 2026-12-07 on 58137.
-      expect(Object.fromEntries(renders)).toEqual({ header: 1, 'page-body': 1 });
+      // The client, and whether the app has accounts, sit on a context of their own, made once per
+      // base URL; no hook here reads the config itself. Measured 2026-12-07 on 58137 before that
+      // context: header, data, page and page-body rendered once each.
+      expect(Object.fromEntries(renders)).toEqual({});
     });
 
-    it('re-render the data hooks, and read the list again, when the base URL moves', async () => {
+    it('re-render the data hooks, and read every route again, when the base URL moves', async () => {
       await handDown('moved');
-      expect(renders.get('data')).toBe(1);
-      expect(renders.get('page')).toBe(1);
-      // The list is cached under its full URL, so it is read again from the new base.
-      expect(asked.get('/v1/chain')).toBe(1);
+      // The new client renders them once, and the new server's answers once more.
+      expect(renders.get('data')).toBe(MAX_RENDERS);
+      expect(renders.get('page')).toBeLessThanOrEqual(MAX_RENDERS);
+      // Every read is cached under its full URL, so a new server's answers replace the old one's.
+      expect(Object.fromEntries(asked)).toEqual(Object.fromEntries([...ROUTES.keys()].map((path) => [path, 1])));
     });
   });
 });
