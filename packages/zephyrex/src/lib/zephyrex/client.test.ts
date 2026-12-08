@@ -412,9 +412,17 @@ describe('ApiError', () => {
     expect(new ApiError(HTTP_NOT_FOUND, NOT_FOUND_BODY)).toMatchObject({
       message: 'Not found',
       status: HTTP_NOT_FOUND,
-      body: NOT_FOUND_BODY,
       failed: [],
     });
+  });
+
+  it('keeps nothing of a refused write’s 422 that echoes the values sent', () => {
+    const echoed = JSON.stringify({
+      detail: [{ type: 'string_too_short', loc: ['body', 'password'], msg: 'Too short', input: 'hunter2' }],
+    });
+    const refused = new ApiError(HTTP_UNPROCESSABLE, echoed);
+    expect(refused).not.toHaveProperty('body');
+    expect(JSON.stringify({ ...refused, message: refused.message })).not.toContain('hunter2');
   });
 
   it('falls back to the body when it is not the error shape, or the status when there is none', () => {

@@ -19,7 +19,7 @@ import {
   useTeams,
   useUser,
 } from './hooks';
-import { withSession } from '@/testing/session';
+import { withoutSession, withSession } from '@/testing/session';
 import { TestWrapper, testConfig } from '@/testing/TestWrapper';
 
 const HTTP_OK = 200;
@@ -318,6 +318,8 @@ describe('useNotifications signed out', () => {
   });
 
   it('asks nothing without a session, so a signed-out page draws no 401s', async () => {
+    // The setup starts every test signed in; this one is a visitor's page.
+    withoutSession();
     const fetchMock = serve({});
     const { result } = renderHook(() => useNotifications(), { wrapper: TestWrapper });
     await act(async () => {

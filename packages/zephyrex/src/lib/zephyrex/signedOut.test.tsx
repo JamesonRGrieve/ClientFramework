@@ -25,7 +25,7 @@ import { useRootProviderStatus } from './useRootProviderStatus';
 import { useEntitlement } from './useEntitlement';
 import { useSdks } from './useSdks';
 import { useSearch } from './useSearch';
-import { withSession } from '@/testing/session';
+import { withoutSession, withSession } from '@/testing/session';
 import { TestWrapper, wrapperWith } from '@/testing/TestWrapper';
 
 const HTTP_OK = 200;
@@ -66,13 +66,17 @@ const settle = async (): Promise<void> => {
 
 describe('a signed-out page', () => {
   let fetchMock: Mock<typeof fetch>;
+  // The setup starts every test signed in; these are a visitor's page.
+  let signIn: () => void = () => undefined;
 
   beforeEach(() => {
     fetchMock = vi.fn<typeof fetch>(async () => Promise.resolve(new Response('{}', { status: HTTP_OK })));
     vi.stubGlobal('fetch', fetchMock);
+    signIn = withoutSession();
   });
 
   afterEach(() => {
+    signIn();
     vi.unstubAllGlobals();
   });
 

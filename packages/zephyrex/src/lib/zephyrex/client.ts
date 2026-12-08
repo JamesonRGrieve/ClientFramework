@@ -117,10 +117,12 @@ const STILL_REFERENCED = 'This is still in use elsewhere, so it can’t be delet
  * the database didn't say). `fieldErrors` turns a unique clash (`conflict`) or a missing value
  * (`missing_field`) into a problem per field, for a form to show beside each; a delete of a row
  * others still refer to (`still_referenced`) reads as a plain "still in use" message.
+ *
+ * The answer's body is read for these and not kept: a refused write's 422 can echo the values sent
+ * (a password among them), and an error travels far, into logs and error reporting.
  */
 export class ApiError extends Error {
   readonly status: number;
-  readonly body: string;
   readonly detail: string;
   readonly failed: readonly string[];
   readonly code: IntegrityCode | null;
@@ -132,7 +134,6 @@ export class ApiError extends Error {
     super(code === 'still_referenced' ? STILL_REFERENCED : detail);
     this.name = 'ApiError';
     this.status = status;
-    this.body = body;
     this.detail = detail;
     this.failed = failed;
     this.code = code;
