@@ -130,7 +130,6 @@ function StepRow({ step, names }: { step: ChainStep; names: ReturnType<typeof us
 /** Add a step, after the last unless placed elsewhere. */
 function NewStepForm({ chainId, steps }: { chainId: string; steps: readonly ChainStep[] }): ReactElement {
   const client = useClient();
-  const { mutate: refreshSteps } = useChainSteps(chainId);
   const [draft, setDraft] = useState<StepDraft | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const shown = draft ?? { ...NEW_STEP, position: String(nextPosition(steps)) };
@@ -143,8 +142,8 @@ function NewStepForm({ chainId, steps }: { chainId: string; steps: readonly Chai
       return;
     }
     const adding = (async (): Promise<void> => {
+      // The steps listed take the new step through themselves.
       await addStep(client, chainId, stepFields(shown));
-      await refreshSteps();
       setDraft(null);
     })();
     void writeProblem(adding, 'The step could not be added.').then(setProblem);

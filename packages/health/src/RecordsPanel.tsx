@@ -119,7 +119,6 @@ function NewRecordForm<T extends HealthRow>({
   stacked?: boolean;
 }): ReactElement {
   const client = useClient();
-  const { mutate: refresh } = useRecords(type);
   const [draft, setDraft] = useState(() => type.draftOf(null));
   const { notice, say, clear, settle } = useWriteNotice();
 
@@ -131,7 +130,6 @@ function NewRecordForm<T extends HealthRow>({
     }
     const adding = (async (): Promise<boolean> => {
       await createRecord(client, type, changesFrom(type, null, draft));
-      await refresh();
       setDraft(type.draftOf(null));
       return true;
     })();

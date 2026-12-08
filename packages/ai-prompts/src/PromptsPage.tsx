@@ -23,7 +23,6 @@ const CONTENT_ROWS = 6;
 function NewPromptForm(): ReactElement {
   const client = useClient();
   const router = useRouter();
-  const { mutate: refreshPrompts } = usePrompts();
   const ids = { name: useId(), description: useId(), content: useId() };
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -44,7 +43,6 @@ function NewPromptForm(): ReactElement {
         description: description.trim() === '' ? null : description.trim(),
         content,
       });
-      await refreshPrompts();
       router.push(promptPagePath(prompt.id));
     })();
     void (async (): Promise<void> => {

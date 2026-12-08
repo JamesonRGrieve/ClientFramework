@@ -21,7 +21,6 @@ const NEW_DRAFT: SubscriptionDraft = { target_url: '', event_types: ALL_EVENTS, 
 function NewSubscriptionForm(): ReactElement {
   const client = useClient();
   const router = useRouter();
-  const { mutate: refreshSubscriptions } = useSubscriptions();
   const [draft, setDraft] = useState(NEW_DRAFT);
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -41,7 +40,6 @@ function NewSubscriptionForm(): ReactElement {
         secret: draft.secret,
         active: draft.active,
       });
-      await refreshSubscriptions();
       router.push(subscriptionPagePath(made.id));
     })();
     void (async (): Promise<void> => {

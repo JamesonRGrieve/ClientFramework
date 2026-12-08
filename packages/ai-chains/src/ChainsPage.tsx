@@ -19,7 +19,6 @@ import { chainPagePath } from './routes';
 function NewChainForm(): ReactElement {
   const client = useClient();
   const router = useRouter();
-  const { mutate: refreshChains } = useChains();
   const ids = { name: useId(), description: useId() };
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -38,7 +37,6 @@ function NewChainForm(): ReactElement {
         name: name.trim(),
         description: description.trim() === '' ? null : description.trim(),
       });
-      await refreshChains();
       router.push(chainPagePath(chain.id));
     })();
     void (async (): Promise<void> => {
