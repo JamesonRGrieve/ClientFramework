@@ -327,7 +327,7 @@ describe('runJsonReport: a tool that wrote no report', () => {
     );
     expect(heap.status).toBe(2);
     expect(heap.stderr).toContain("a worker reached V8's heap limit");
-    expect(heap.stderr).toContain('LINT_BATCH=4');
+    expect(heap.stderr).toContain('LINT_BATCH=2');
     expect(heap.stderr).toContain('ERR_WORKER_OUT_OF_MEMORY');
     expect(heap.stderr).not.toContain('OOM');
   });

@@ -31,6 +31,7 @@ export function TestWrapper({ children, config }: { children: ReactNode; config?
 
 /** A `wrapper` for renderHook that renders under `config` instead of the default test config. */
 export function wrapperWith(config: Partial<ZephyrexConfig>): (props: { children: ReactNode }) => ReactNode {
+  // biome-ignore lint/correctness/noComponentHookFactories: Created once per call of this config-time factory, not per render, so its identity is stable.
   return function ConfiguredTestWrapper({ children }: { children: ReactNode }) {
     return <TestWrapper config={config}>{children}</TestWrapper>;
   };

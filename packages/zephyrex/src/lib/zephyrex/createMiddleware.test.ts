@@ -74,7 +74,7 @@ describe('createMiddleware', () => {
   it('sends the security headers on every page, with the app’s permissions and HSTS choice', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     const app = createMiddleware(
-      { server: { ...CONFIG.server, securityHeaders: { permissions: { microphone: '(self)' } } } },
+      { ...CONFIG, security: { headers: { permissions: { microphone: '(self)' } } } },
       { builtinHooks: [] },
     );
     const response = await app(request());
@@ -82,7 +82,7 @@ describe('createMiddleware', () => {
     expect(response.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
     expect(response.headers.get('Permissions-Policy')).toContain('microphone=(self)');
     expect(response.headers.get('Strict-Transport-Security')).toContain('max-age=');
-    const lan = createMiddleware({ server: { ...CONFIG.server, securityHeaders: { hsts: false } } }, { builtinHooks: [] });
+    const lan = createMiddleware({ ...CONFIG, security: { headers: { hsts: false } } }, { builtinHooks: [] });
     expect((await lan(request())).headers.get('Strict-Transport-Security')).toBeNull();
   });
 
