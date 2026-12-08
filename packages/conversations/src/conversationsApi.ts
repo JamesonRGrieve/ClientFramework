@@ -126,12 +126,13 @@ export function useConversation(id: string): SWRResponse<Conversation | null, Er
 }
 
 /**
- * Who is in a conversation (or, with no id, in every conversation the user is in), each with their
- * user as the viewer may see them.
+ * Who is in a conversation, read at its own participants route (or, with no id, in every conversation
+ * the user is in), each with their user as the viewer may see them.
  */
 export function useParticipants(conversationId?: string): SWRResponse<Participant[], Error> {
-  const params = conversationId === undefined ? WITH_USER : { conversation_id: conversationId, ...WITH_USER };
-  return useList(PARTICIPANT_ENDPOINT, 'conversation_users', ParticipantSchema, { params });
+  // The server has no cross-conversation participants route yet, so the no-id read stays on the flat one.
+  const endpoint = conversationId === undefined ? PARTICIPANT_ENDPOINT : participantsPath(conversationId);
+  return useList(endpoint, 'conversation_users', ParticipantSchema, { params: WITH_USER });
 }
 
 /** A conversation's messages, oldest first, with their authors; asked again every few seconds. */

@@ -23,6 +23,7 @@ import {
   CONVERSATION_AGENT_ENDPOINT,
   type ConversationSeat,
   ConversationSeatSchema,
+  MAX_SHORT_TERM_MEMORIES,
   type Rotation,
   ROTATION_ENDPOINT,
   RotationSchema,
@@ -53,6 +54,9 @@ import {
 
 /** When the fixture's rows were recorded: their version until a test or story changes one. */
 export const FIXTURE_VERSION = '2026-10-01T09:00:00.000001';
+/** The server's answer to a write it refuses as invalid. */
+const HTTP_UNPROCESSABLE = 422;
+
 export const AGENT_ID = 'scribe';
 export const PROJECT_ID = 'engine';
 export const TURN_ID = 'turn-1';
@@ -73,6 +77,8 @@ export interface AgentStore {
   rotations: Rotation[];
   grants: AgentAbility[];
   workingMemory: ShortTermMemory[];
+  /** The most working memories an agent holds before the server answers 422 (its default when unset). */
+  memoryLimit?: number;
   agentPrompts: AgentContextPrompt[];
   seats: ConversationSeat[];
   triggers: Trigger[];
@@ -298,6 +304,20 @@ export function agentHandlers(store: AgentStore = agentsFixture()): RequestHandl
       single: 'agent_ability',
       plural: 'agent_abilities',
       filters: ['agent_id'],
+    }),
+    // The server refuses a memory past its limit (422), naming the limit; under it, the table takes it.
+    http.post(`*${AGENT_MEMORY_ENDPOINT}`, async ({ request }) => {
+      const { agent_memory: memory } = z
+        .object({ agent_memory: z.object({ agent_id: z.string() }) })
+        .parse(await request.clone().json());
+      const limit = store.memoryLimit ?? MAX_SHORT_TERM_MEMORIES;
+      const held = store.workingMemory.filter(({ agent_id: holder }) => holder === memory.agent_id).length;
+      return held < limit
+        ? undefined
+        : HttpResponse.json(
+            { detail: `short-term memory holds at most ${String(limit)} entries: trim one first` },
+            { status: HTTP_UNPROCESSABLE },
+          );
     }),
     ...restTable({
       rows: () => store.workingMemory,

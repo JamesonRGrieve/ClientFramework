@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { usePrompts } from '@zephyrex/ai-prompts';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -19,13 +20,15 @@ interface PromptLink extends Versioned {
 /**
  * Prompts whose text goes into the context of every turn (an agent's) or conversation (a project's),
  * in the order linked: each by name, unlinking it guarded by the link as loaded, and linking another.
+ * `links` is the read of the links (an SWR response): until it has loaded, nothing can be linked, so
+ * a prompt already linked is never linked twice; when it fails, the failure shows with a retry.
  */
 export function PromptLinks<T extends PromptLink>({
   links,
   link,
   unlink,
 }: {
-  links: readonly T[];
+  links: { data: readonly T[] | undefined; error: Error | undefined; mutate: () => Promise<unknown> };
   link: (promptId: string) => Promise<void>;
   unlink: GuardedSave<T>;
 }): ReactElement {
@@ -33,7 +36,9 @@ export function PromptLinks<T extends PromptLink>({
   const { data: prompts = [] } = usePrompts();
   const [chosen, setChosen] = useState(NONE);
   const [problem, setProblem] = useState<string | null>(null);
-  const linked = new Set(links.map(({ prompt_id: promptId }) => promptId));
+  const { data: loaded, error, mutate: retry } = links;
+  const rows = loaded ?? [];
+  const linked = new Set(rows.map(({ prompt_id: promptId }) => promptId));
   const nameOf = (promptId: string): string =>
     prompts.find((prompt) => prompt.id === promptId)?.name ?? 'A prompt you can no longer see';
 
@@ -56,11 +61,11 @@ export function PromptLinks<T extends PromptLink>({
 
   return (
     <div className='grid gap-3'>
-      {links.length === 0 ? (
-        <p className='text-sm text-muted-foreground'>No context prompts.</p>
-      ) : (
+      {error !== undefined && <LoadProblem what='the context prompts' error={error} onRetry={retry} />}
+      {error === undefined && rows.length === 0 && <p className='text-sm text-muted-foreground'>No context prompts.</p>}
+      {rows.length > 0 && (
         <ol aria-label='Context prompts' className='divide-y rounded-md border'>
-          {links.map((row) => (
+          {rows.map((row) => (
             <li key={row.id} className='flex items-center justify-between gap-2 px-4 py-2 text-sm'>
               <span>{nameOf(row.prompt_id)}</span>
               <Button type='button' size='sm' variant='ghost' onClick={() => settle(unlink.save(row, {}))}>
@@ -98,7 +103,9 @@ export function PromptLinks<T extends PromptLink>({
               ))}
           </select>
         </div>
-        <Button type='submit'>Link</Button>
+        <Button type='submit' disabled={loaded === undefined}>
+          Link
+        </Button>
       </form>
       <ProblemText>{problem}</ProblemText>
     </div>

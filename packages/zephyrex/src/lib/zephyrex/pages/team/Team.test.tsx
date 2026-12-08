@@ -60,6 +60,9 @@ describe('Team', () => {
         if (url === `${SERVER}/v1/user`) {
           return Promise.resolve(json({ user: { id: ME, email: 'me@example.com' } }));
         }
+        if (url === `${SERVER}/v1/extension`) {
+          return Promise.resolve(json({ extensions: [] }));
+        }
         if (url === `${SERVER}/v1/team` && teamsDown && init?.method !== 'POST') {
           return Promise.resolve(json({ detail: 'Not allowed to list teams' }, HTTP_FORBIDDEN));
         }

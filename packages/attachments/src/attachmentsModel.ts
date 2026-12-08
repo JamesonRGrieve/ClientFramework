@@ -78,6 +78,45 @@ export function uploadProblem(file: File): string | null {
   return null;
 }
 
+const BYTES_PER_GB = 1_073_741_824;
+const HTTP_PAYLOAD_TOO_LARGE = 413;
+const HTTP_UNSUPPORTED_MEDIA_TYPE = 415;
+/** Sizes are said to one decimal place. */
+const TENTHS = 10;
+
+/** A number of bytes in the words people use: "512 MB", "1.5 GB". */
+export function sizeInWords(bytes: number): string {
+  const [amount, unit] = bytes >= BYTES_PER_GB ? [bytes / BYTES_PER_GB, 'GB'] : [bytes / BYTES_PER_MB, 'MB'];
+  return `${String(Math.round(amount * TENTHS) / TENTHS)} ${unit}`;
+}
+
+/**
+ * Why an upload failed, in plain words. The server answers 415 when a file's bytes are not the type
+ * it claims, and 413 when it is too big or the user's files would pass their quota (which the server
+ * sets, so its size is read from the answer, never assumed); anything else keeps its own message.
+ */
+export function uploadFailure(error: Error | undefined, fallback = 'The file could not be saved'): string {
+  if (error === undefined) {
+    return fallback;
+  }
+  const status = 'status' in error && typeof error.status === 'number' ? error.status : null;
+  if (status === HTTP_UNSUPPORTED_MEDIA_TYPE) {
+    return 'The file is not what its type says (was it renamed?)';
+  }
+  if (status === HTTP_PAYLOAD_TOO_LARGE) {
+    const quota = /at most (\d+) bytes together/.exec(error.message)?.[1];
+    if (quota !== undefined) {
+      return `Your files may hold at most ${sizeInWords(Number(quota))} in all: delete a file to upload another`;
+    }
+    const each = /file may be at most (\d+) bytes/.exec(error.message)?.[1];
+    if (each !== undefined) {
+      return `A file may be at most ${sizeInWords(Number(each))}`;
+    }
+    return 'Your file storage is full: delete a file to upload another';
+  }
+  return error.message === '' ? fallback : error.message;
+}
+
 /** A file's name as the server keeps it: trimmed, at most its length, never empty. */
 export function assetName(file: File): string {
   return file.name.trim().slice(0, MAX_ASSET_NAME) || 'file';

@@ -65,6 +65,11 @@ describe('the conversations API', () => {
       expect(all.current.data).toHaveLength(5);
     });
     expect(calls.map(({ url }) => new URL(url).searchParams.get('include'))).toContain('user');
+    // One conversation's at its own route; everyone's at the flat one, the only cross-conversation read.
+    const paths = calls.map(({ url }) => new URL(url).pathname);
+    expect(paths.some((path) => path.endsWith('/v1/conversation/plans/participants'))).toBe(true);
+    expect(paths.some((path) => path.endsWith('/v1/conversation/user'))).toBe(true);
+    expect(calls.some(({ url }) => new URL(url).searchParams.has('conversation_id'))).toBe(false);
   });
 
   it('reads a conversation’s messages oldest first, with their authors', async () => {

@@ -222,6 +222,16 @@ export async function grantAbility(client: ZephyrexClient, agentId: string, abil
   await grants.create(client, { agent_id: agentId, ability_id: abilityId, enabled: true });
 }
 
+/** The most working memories an agent holds, as the server keeps them by default. */
+export const MAX_SHORT_TERM_MEMORIES = 64;
+/** The longest key a working memory may have. */
+export const MAX_MEMORY_KEY_CHARACTERS = 256;
+const HTTP_UNPROCESSABLE = 422;
+
+/** Why no more can be added to an agent's working memory that holds `most`. */
+export const memoryFull = (most: number): string =>
+  `The agent remembers ${String(most)} things, the most it may: forget one first.`;
+
 /** Puts a working memory in the agent's every turn. */
 export async function addShortTermMemory(
   client: ZephyrexClient,
@@ -229,7 +239,23 @@ export async function addShortTermMemory(
   key: string,
   content: string,
 ): Promise<void> {
-  await memories.create(client, { agent_id: agentId, key, content });
+  try {
+    await memories.create(client, { agent_id: agentId, key, content });
+  } catch (error) {
+    // The server is the authority on its limits: its 422 names them (a full working memory, a key too
+    // long), and the words are built from the numbers it names.
+    if (error instanceof ApiError && error.status === HTTP_UNPROCESSABLE) {
+      const most = /at most (\d+) entries/.exec(error.detail)?.[1];
+      if (most !== undefined) {
+        throw new Error(memoryFull(Number(most)), { cause: error });
+      }
+      const longest = /memory key is 1-(\d+) characters/.exec(error.detail)?.[1];
+      if (longest !== undefined) {
+        throw new Error(`A key is at most ${longest} characters.`, { cause: error });
+      }
+    }
+    throw error;
+  }
 }
 
 /** Puts a prompt's text in the agent's every turn, after those already linked. */

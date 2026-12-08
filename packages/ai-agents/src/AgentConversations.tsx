@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { type Conversation, useConversations } from '@zephyrex/conversations';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -82,7 +83,8 @@ function SeatRow({ seat, conversation }: { seat: ConversationSeat; conversation:
 export function AgentConversations({ agentId }: { agentId: string }): ReactElement {
   const client = useClient();
   const ids = { conversation: useId(), auto: useId() };
-  const { data: seats = [] } = useConversationSeats(agentId);
+  const { data: loadedSeats, error: seatsError, mutate: retrySeats } = useConversationSeats(agentId);
+  const seats = loadedSeats ?? [];
   const { data: conversations = [] } = useConversations();
   const [chosen, setChosen] = useState(NONE);
   const [autoRespond, setAutoRespond] = useState(false);
@@ -104,9 +106,11 @@ export function AgentConversations({ agentId }: { agentId: string }): ReactEleme
 
   return (
     <div className='grid gap-3'>
-      {seats.length === 0 ? (
+      {seatsError !== undefined && <LoadProblem what='its conversations' error={seatsError} onRetry={retrySeats} />}
+      {seatsError === undefined && seats.length === 0 && (
         <p className='text-sm text-muted-foreground'>It takes part in no conversations.</p>
-      ) : (
+      )}
+      {seats.length > 0 && (
         <ul aria-label='Its conversations' className='divide-y rounded-md border'>
           {seats.map((seat) => (
             <SeatRow key={seat.id} seat={seat} conversation={conversations.find(({ id }) => id === seat.conversation_id)} />
@@ -145,7 +149,10 @@ export function AgentConversations({ agentId }: { agentId: string }): ReactEleme
           <Label htmlFor={ids.auto}>Answer every message</Label>
         </div>
         <div>
-          <Button type='submit'>Join</Button>
+          {/* Until its seats have loaded, a conversation it is already in can't be told apart. */}
+          <Button type='submit' disabled={loadedSeats === undefined}>
+            Join
+          </Button>
         </div>
       </form>
       <ProblemText>{problem}</ProblemText>

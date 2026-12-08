@@ -77,6 +77,7 @@ Client extensions match 1:1 with the extensions bundled with the server (pinned 
 - `navItems` — sidebar entries
 - `settingsPanel` — settings UI component
 - `middleware` — middleware hooks
+- `privateRoutes` — path prefixes of its pages that need a signed-in user, merged with the app's `auth.privateRoutes`
 - `providers` — React context providers
 - `pageSlots` — inject before/after/replace/sidebar content into built-in pages
 

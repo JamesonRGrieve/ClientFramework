@@ -47,14 +47,20 @@ export function refuseStale(request: Request, row: Versioned): Response | null {
 /** The server's answer for a row that doesn't exist or isn't the requester's to see. */
 export const notFound = (): Response => HttpResponse.json({ detail: 'Not found' }, { status: NOT_FOUND });
 
+/** The server’s default answer to the shell’s extensions read in a unit test: it runs none. */
+const NO_EXTENSIONS = http.get('*/v1/extension', () => HttpResponse.json({ extensions: [] }));
+
 /**
  * A `fetch` answered by msw `handlers`, for stubbing in unit tests with the same mock server the
- * stories use. A request no handler answers gets an empty JSON object, like the app shell's reads.
+ * stories use. The shell asks which extensions the server runs; unless a handler answers that, the
+ * server runs none, as in the stories. Any other request no handler answers gets an empty JSON
+ * object, like the app shell's reads.
  */
 export function fetchFrom(handlers: RequestHandler[]): typeof fetch {
+  const answers = [...handlers, NO_EXTENSIONS];
   return async (input, init) => {
     const request = new Request(input instanceof Request ? input : String(input), init);
-    return (await getResponse(handlers, request)) ?? HttpResponse.json({});
+    return (await getResponse(answers, request)) ?? HttpResponse.json({});
   };
 }
 

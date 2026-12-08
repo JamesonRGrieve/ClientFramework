@@ -68,13 +68,14 @@ describe('Sessions', () => {
           rows = rows.filter((row) => !input.endsWith(`/${row.id}`));
           return Promise.resolve(new Response(null, { status: HTTP_NO_CONTENT }));
         }
-        // The session list; the rest of the app shell's requests get an empty object.
-        return Promise.resolve(
-          new Response(
-            JSON.stringify(input.startsWith(`${ENDPOINT}?`) ? { sessions: rows, pagination: { has_more: false } } : {}),
-            { status: HTTP_OK },
-          ),
-        );
+        // The session list; the server runs no extensions (so no extensions banner shows); the rest of
+        // the app shell's requests get an empty object.
+        const body = input.startsWith(`${ENDPOINT}?`)
+          ? { sessions: rows, pagination: { has_more: false } }
+          : input.endsWith('/v1/extension')
+            ? { extensions: [] }
+            : {};
+        return Promise.resolve(new Response(JSON.stringify(body), { status: HTTP_OK }));
       }),
     );
   });

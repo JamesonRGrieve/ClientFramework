@@ -8,6 +8,7 @@ import { HEALTH_PATH } from './routes';
 /** The health client extension with its pages and menu entry, for an app's `extensions`: the user's health log. */
 export const healthExtension: ZephyrexClientExtension = {
   ...registered,
+  privateRoutes: [HEALTH_PATH],
   pages: [
     { path: HEALTH_PATH, component: HealthPage },
     { path: `${HEALTH_PATH}/:kind`, component: RecordsPage },

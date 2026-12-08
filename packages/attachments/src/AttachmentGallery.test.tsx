@@ -61,6 +61,22 @@ describe('AttachmentGallery', () => {
     expect(store.attachments.map((one) => one.role)).toEqual([GALLERY, GALLERY]);
   });
 
+  it('removes a file changed elsewhere only when asked again', async () => {
+    const store = withFiles();
+    const user = userEvent.setup();
+    const view = renderAttachments(<AttachmentGallery target={TERRA} canEdit />, store);
+    const remove = await view.findByRole('button', { name: 'Remove charter.pdf' });
+    // Moved on after the page read it.
+    store.attachments = store.attachments.map((one) => ({ ...one, updated_at: '2026-12-02T09:00:00' }));
+    await user.click(remove);
+    expect(await view.findByText('Someone changed this after you opened it')).toBeInTheDocument();
+    expect(store.attachments).toHaveLength(2);
+    await user.click(view.getByRole('button', { name: 'Remove anyway' }));
+    await vi.waitFor(() => {
+      expect(store.attachments).toHaveLength(1);
+    });
+  });
+
   it('says when there is nothing yet, and when the list could not be read', async () => {
     const empty = renderAttachments(<AttachmentGallery target={TERRA} />, emptyAttachmentStore());
     expect(await empty.findByText('Nothing here yet.')).toBeInTheDocument();

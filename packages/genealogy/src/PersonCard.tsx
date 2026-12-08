@@ -11,10 +11,18 @@ import { SkeletonRows } from 'zephyrex/ui/skeleton';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
-import { type CSSProperties, type ReactElement, type ReactNode, type SyntheticEvent, useId, useState } from 'react';
-import { UpgradePrompt, useClient, writeProblem } from 'zephyrex';
+import {
+  type CSSProperties,
+  type ReactElement,
+  type ReactNode,
+  type SyntheticEvent,
+  useCallback,
+  useId,
+  useState,
+} from 'react';
+import { GuardedConflict, UpgradePrompt, useClient, useGuardedSave, writeProblem } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
-import { type Attribute, genealogyApi, personCardPath, usePersonCard } from './genealogyApi';
+import { type Attribute, AttributeSchema, genealogyApi, personCardPath, usePersonCard } from './genealogyApi';
 import {
   type CardScale,
   formatScaled,
@@ -425,15 +433,41 @@ function FactRow({
   const [shown, setShown] = useState(!hidden);
   const [value, setValue] = useState(fact.value);
   const [problem, setProblem] = useState<string | null>(null);
-  // A write that fails (a stale one included) says why and reloads the card as it is now.
-  const run = (write: () => Promise<unknown>, fallback: string): void => {
+  // Each write reloads the card once it lands. One made against a fact changed elsewhere is held as
+  // a conflict beside the fact as it is now, for the user to merge or drop.
+  const update = useGuardedSave(
+    useCallback(
+      async (seen: Attribute, changes: Partial<Attribute>): Promise<void> => {
+        await genealogyApi.updateAttribute(client, seen, changes.value === undefined ? {} : { value: changes.value });
+        await onChanged();
+      },
+      [client, onChanged],
+    ),
+    AttributeSchema,
+  );
+  const remove = useGuardedSave(
+    useCallback(
+      async (seen: Attribute): Promise<void> => {
+        await genealogyApi.deleteAttribute(client, seen);
+        await onChanged();
+      },
+      [client, onChanged],
+    ),
+    AttributeSchema,
+  );
+  // A write that fails for another reason says why and reloads the card as it is now.
+  const run = (writing: Promise<boolean>, fallback: string): void => {
     void (async (): Promise<void> => {
-      const failed = await writeProblem(write(), fallback);
-      setProblem(failed);
-      if (failed === null) {
-        setEditing(false);
+      try {
+        const written = await writing;
+        setProblem(null);
+        if (written) {
+          setEditing(false);
+        }
+      } catch (error) {
+        setProblem(error instanceof Error ? error.message : fallback);
+        await onChanged();
       }
-      await onChanged();
     })();
   };
   const name = humanize(fact.label);
@@ -447,10 +481,7 @@ function FactRow({
             className='col-span-2 flex flex-wrap items-center gap-2'
             onSubmit={(event) => {
               event.preventDefault();
-              run(
-                async () => genealogyApi.updateAttribute(client, fact, { value: value.trim() }),
-                'The field could not be saved.',
-              );
+              run(update.save(fact, { value: value.trim() }), 'The field could not be saved.');
             }}
           >
             <Label htmlFor={valueId} className='sr-only'>
@@ -515,7 +546,7 @@ function FactRow({
                 className='h-7 px-2 text-xs'
                 aria-label={`Remove ${name}`}
                 onClick={() => {
-                  run(async () => genealogyApi.deleteAttribute(client, fact), 'The field could not be removed.');
+                  run(remove.save(fact, {}), 'The field could not be removed.');
                 }}
               >
                 Remove
@@ -524,6 +555,20 @@ function FactRow({
           </span>
         )}
       </div>
+      <GuardedConflict
+        action={update}
+        fields={[{ key: 'value', label: name }]}
+        onResolve={(writing) => {
+          run(writing, 'The field could not be saved.');
+        }}
+      />
+      <GuardedConflict
+        action={remove}
+        applyLabel='Remove anyway'
+        onResolve={(writing) => {
+          run(writing, 'The field could not be removed.');
+        }}
+      />
       <ProblemText>{problem}</ProblemText>
     </li>
   );

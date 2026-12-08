@@ -17,4 +17,8 @@ describe('erpExtension', () => {
     ]);
     expect(erpExtension.navItems).toEqual([{ title: 'ERP', url: '/erp' }]);
   });
+
+  it('keeps its pages behind sign-in', () => {
+    expect(erpExtension.privateRoutes).toEqual(['/erp']);
+  });
 });

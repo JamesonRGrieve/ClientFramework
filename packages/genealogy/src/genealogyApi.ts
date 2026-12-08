@@ -71,9 +71,11 @@ export type Person = z.infer<typeof PersonSchema>;
 /** "subject (kind, discriminator) object"; kind and discriminator are free text other extensions extend. */
 export const RelationshipSchema = z.object({
   id: z.string(),
-  person_id: z.string(),
-  target_person_id: z.string(),
-  kind: z.string(),
+  // null at an end that is not a person (another extension's record, an rpg_state faction, say).
+  person_id: nullableText,
+  target_person_id: nullableText,
+  // null for a stored edge recorded with no kind; the page shows it as RELATED.
+  kind: nullableText,
   discriminator: nullableText,
   intensity: z.number().min(-1).max(1).nullable(),
   qualifier: nullableText,
@@ -213,8 +215,10 @@ export type CardContents = z.infer<typeof PersonCardSchema>;
 export const personCardPath = (personId: string): string => `${PERSON_ENDPOINT}/${encodeURIComponent(personId)}/card`;
 
 export type PersonFields = Partial<Omit<Person, 'id' | 'created_at' | 'updated_at'>>;
-export type RelationshipFields = Pick<Relationship, 'person_id' | 'target_person_id' | 'kind'> &
-  Partial<Omit<Relationship, 'id' | 'person_id' | 'target_person_id' | 'kind' | 'created_at' | 'updated_at'>>;
+/** What the page records: always two people and a kind, though a stored row may lack them. */
+export type RelationshipFields = { person_id: string; target_person_id: string; kind: string } & Partial<
+  Omit<Relationship, 'id' | 'person_id' | 'target_person_id' | 'kind' | 'created_at' | 'updated_at'>
+>;
 
 const personRecords = recordApi<Person, PersonFields>({
   endpoint: PERSON_ENDPOINT,

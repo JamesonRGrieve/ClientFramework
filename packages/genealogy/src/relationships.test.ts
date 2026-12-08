@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import type { Relationship } from './genealogyApi';
-import { appTieFor, hasEnded, relationshipFor, relationshipLines } from './relationships';
+import { appTieFor, hasEnded, RELATED, relationshipFor, relationshipLines } from './relationships';
 
-const row = (id: string, from: string, to: string, kind: string, discriminator: string | null = null): Relationship => ({
+const row = (
+  id: string,
+  from: string | null,
+  to: string | null,
+  kind: string | null,
+  discriminator: string | null = null,
+): Relationship => ({
   id,
   person_id: from,
   target_person_id: to,
@@ -52,6 +58,17 @@ describe('relationshipLines', () => {
     expect(relationshipLines([sibling], [member])).toEqual([
       { relationships: [sibling], relativeId: 'medora', role: 'Sibling', detail: null },
       { relationships: [member], relativeId: 'guild', role: 'member_of', detail: 'founder' },
+    ]);
+  });
+
+  it('calls a tie stored with no kind Related, and keeps a tie whose other end is not a person', () => {
+    const unnamed = row('u1', 'ada', 'medora', null);
+    const faction = row('f1', 'ada', null, 'member_of');
+    const fromFaction = row('f2', null, 'ada', null);
+    expect(relationshipLines([unnamed, faction], [fromFaction])).toEqual([
+      { relationships: [unnamed], relativeId: 'medora', role: RELATED, detail: null },
+      { relationships: [faction], relativeId: null, role: 'member_of', detail: null },
+      { relationships: [fromFaction], relativeId: null, role: RELATED, detail: null },
     ]);
   });
 });

@@ -8,16 +8,45 @@ import { configureApiClient } from '../api/client';
 import { SidebarProvider } from '../../components/ui/sidebar';
 import { Toaster } from '../../components/ui/toaster';
 import { TooltipProvider } from '../../components/ui/tooltip';
+import { LoadProblem } from '../../components/ui/load-problem';
 import { AppDrawerProvider } from '../../components/appwrapper/src/AppDrawer';
 import { SidebarContentProvider } from '../../components/appwrapper/src/SidebarContentManager';
 import { useDensity } from '../../components/theme/useDensity';
 import { RateLimitBanner } from './components/RateLimitBanner';
+import { useExtensionsProblem } from './ExtensionRegistry';
 import { sessionCache, sessionIdentity } from './sessionCache';
 import { subscribeToSession } from './sessionSignal';
 import { ManagementTabProvider } from './ManagementTabRegistry';
 import type { ZephyrexClientExtension, ZephyrexConfig } from './types';
 import { useRateLimit } from './useRateLimit';
 import { ZephyrexProvider } from './ZephyrexProvider';
+
+/**
+ * The server's list of the extensions it runs could not be read, so the app can't tell which of its
+ * features this server supports, and some may not work. The shell says so once, with a way to read
+ * the list again. Fixed at the foot of the window, like the rate-limit banner at its head, so it never
+ * shifts the layout.
+ */
+function ExtensionsProblemBanner(): ReactNode {
+  const problem = useExtensionsProblem();
+  if (problem === null) {
+    return null;
+  }
+  return (
+    <div className='pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center p-3'>
+      <LoadProblem
+        what='the list of features this server runs'
+        error={problem.error}
+        onRetry={problem.retry}
+        className='pointer-events-auto w-full max-w-xl bg-background shadow-lg'
+      />
+    </div>
+  );
+}
+
+// One element: the rate-limit countdown re-renders its boundary every 500 ms, and an element made
+// once is skipped by those renders.
+const EXTENSIONS_PROBLEM = <ExtensionsProblemBanner />;
 
 /** Any data hook that hits a rate limit puts up the banner until the server's Retry-After passes. */
 function RateLimitBoundary({ children }: { children: ReactNode }): ReactNode {
@@ -28,6 +57,7 @@ function RateLimitBoundary({ children }: { children: ReactNode }): ReactNode {
   return (
     <SWRConfig value={swrConfig}>
       {isLimited && <RateLimitBanner remainingMs={remainingMs} />}
+      {EXTENSIONS_PROBLEM}
       {children}
     </SWRConfig>
   );

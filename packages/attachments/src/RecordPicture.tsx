@@ -5,7 +5,7 @@ import { ProblemText } from 'zephyrex/ui/problem-text';
 import { ImageIcon } from 'lucide-react';
 import NextImage from 'next/image.js';
 import { type ReactElement, useState } from 'react';
-import { useClient, writeProblem } from 'zephyrex';
+import { GuardedConflict, useClient, writeProblem } from 'zephyrex';
 import { Avatar, AvatarFallback, AvatarImage } from 'zephyrex/ui/avatar';
 import { Button } from 'zephyrex/ui/button';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
@@ -13,6 +13,8 @@ import { Skeleton } from 'zephyrex/ui/skeleton';
 import { useAttachmentActions, useAttachments } from './attachmentsApi';
 import { assetContentPath, type Attachment, newestIn, PRIMARY_IMAGE, type RecordRef } from './attachmentsModel';
 import { FilePicker } from './FilePicker';
+
+const PICTURE_REMOVE_FAILURE = 'The picture could not be removed';
 
 const PICTURE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 /** The large picture's width and height in CSS pixels (max-w-48). */
@@ -103,7 +105,7 @@ function PictureControls({ target, role, current, previous }: PictureControlsPro
   const [removeProblem, setRemoveProblem] = useState<string | null>(null);
   const remove = async (attachment: Attachment): Promise<void> => {
     setRemoveProblem(null);
-    setRemoveProblem(await writeProblem(actions.remove(attachment), 'The picture could not be removed'));
+    setRemoveProblem(await writeProblem(actions.removal.save(attachment, {}), PICTURE_REMOVE_FAILURE));
   };
   return (
     <figcaption className='grid gap-2'>
@@ -120,6 +122,13 @@ function PictureControls({ target, role, current, previous }: PictureControlsPro
           Remove picture
         </Button>
       )}
+      <GuardedConflict
+        action={actions.removal}
+        applyLabel='Remove anyway'
+        onResolve={(writing) => {
+          void writeProblem(writing, PICTURE_REMOVE_FAILURE).then(setRemoveProblem);
+        }}
+      />
       <ProblemText>{removeProblem}</ProblemText>
     </figcaption>
   );

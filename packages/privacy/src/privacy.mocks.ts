@@ -2,7 +2,7 @@
 // An in-memory legal-hold server for the package's tests and stories (never compiled into dist): the
 // routes and shapes of the server's privacy extension, refusing as it does.
 import { http, HttpResponse, type RequestHandler } from 'msw';
-import { versionStamp } from 'zephyrex/testing/msw';
+import { refuseStale, versionStamp } from 'zephyrex/testing/msw';
 import { z } from 'zod';
 import { LEGAL_HOLD_ENDPOINT, type LegalHold } from './legalHoldApi';
 
@@ -27,6 +27,7 @@ export function privacyFixture(): { holds: LegalHold[] } {
         released_by_user_id: null,
         released_at: null,
         release_reason: null,
+        updated_at: '2026-11-02T10:00:00',
       },
       {
         user_id: 'released-user',
@@ -45,6 +46,11 @@ export function privacyFixture(): { holds: LegalHold[] } {
 export type PrivacyStore = ReturnType<typeof privacyFixture>;
 
 const never = (userId: string): LegalHold => ({ user_id: userId, held: false });
+/** A new hold's time, which is also its version. */
+const placedNow = (): { placed_at: string; updated_at: string } => {
+  const at = versionStamp();
+  return { placed_at: at, updated_at: at };
+};
 
 /** The legal-hold routes over `store`: a second hold is a conflict, releasing none is not found. */
 export function privacyHandlers(store: PrivacyStore = privacyFixture()): RequestHandler[] {
@@ -70,8 +76,14 @@ export function privacyHandlers(store: PrivacyStore = privacyFixture()): Request
       if (!hold.held) {
         return refuse(HTTP_NOT_FOUND, `${id} is not under a legal hold`);
       }
+      // As the server (5b8ffdbd): an If-Match names the active hold as read; a stale one releases nothing.
+      const stale = request.headers.get('If-Match') === null ? null : refuseStale(request, hold);
+      if (stale !== null) {
+        return stale;
+      }
+      const at = versionStamp();
       return HttpResponse.json(
-        keep({ ...hold, held: false, released_by_user_id: ROOT, released_at: versionStamp(), release_reason: reason }),
+        keep({ ...hold, held: false, released_by_user_id: ROOT, released_at: at, release_reason: reason, updated_at: at }),
       );
     }),
     http.post(`*${LEGAL_HOLD_ENDPOINT}/:userId`, async ({ params: { userId }, request }) => {
@@ -83,9 +95,7 @@ export function privacyHandlers(store: PrivacyStore = privacyFixture()): Request
       if (holdOf(id).held) {
         return refuse(HTTP_CONFLICT, `${id} is already under a legal hold`);
       }
-      return HttpResponse.json(
-        keep({ ...never(id), held: true, reason, placed_by_user_id: ROOT, placed_at: versionStamp() }),
-      );
+      return HttpResponse.json(keep({ ...never(id), held: true, reason, placed_by_user_id: ROOT, ...placedNow() }));
     }),
   ];
 }

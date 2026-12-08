@@ -13,6 +13,7 @@ export function RotaRoute(): ReactElement {
 /** The rota client extension with its page and menu entry, for an app's `extensions`: the nights rota. */
 export const rotaExtension: ZephyrexClientExtension = {
   ...registered,
+  privateRoutes: [ROTA_PATH],
   pages: [{ path: ROTA_PATH, component: RotaRoute }],
   navItems: [{ title: 'Nights rota', url: ROTA_PATH }],
 };

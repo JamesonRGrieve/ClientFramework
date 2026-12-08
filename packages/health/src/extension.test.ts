@@ -15,4 +15,8 @@ describe('healthExtension', () => {
     ]);
     expect(healthExtension.navItems).toEqual([{ title: 'Health', url: '/health' }]);
   });
+
+  it('keeps its pages behind sign-in', () => {
+    expect(healthExtension.privateRoutes).toEqual(['/health']);
+  });
 });

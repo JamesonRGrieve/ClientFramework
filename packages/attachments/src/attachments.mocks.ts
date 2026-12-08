@@ -3,6 +3,7 @@
 // dist), with the server's rules: one attaches one's own asset to a record one may edit; anyone who
 // may view a record lists its attachments (oldest first); a record one may not view reads as missing.
 import { http, HttpResponse, type RequestHandler } from 'msw';
+import { refuseStale } from 'zephyrex/testing/msw';
 import { z } from 'zod';
 import type { Asset, Attachment, RecordRef } from './attachmentsModel';
 
@@ -132,12 +133,17 @@ export function attachmentHandlers(store: AttachmentStore): RequestHandler[] {
       const target = { type: wanted.target_entity_type, id: wanted.target_entity_id };
       return HttpResponse.json({ attachment: storeAttachment(store, asset, target, wanted.role) }, { status: HTTP_CREATED });
     }),
-    http.delete('*/v1/attachment/:attachmentId', ({ params: { attachmentId } }) => {
-      const at = store.attachments.findIndex((one) => one.id === attachmentId);
-      if (at === -1) {
+    http.delete('*/v1/attachment/:attachmentId', ({ params: { attachmentId }, request }) => {
+      const found = store.attachments.find((one) => one.id === attachmentId);
+      if (found === undefined) {
         return notFound('Attachment');
       }
-      store.attachments.splice(at, 1);
+      // As the server: 428 without If-Match, 412 with the attachment as it is now when it moved on.
+      const refused = refuseStale(request, found);
+      if (refused !== null) {
+        return refused;
+      }
+      store.attachments.splice(store.attachments.indexOf(found), 1);
       return new HttpResponse(null, { status: HTTP_NO_CONTENT });
     }),
   ];

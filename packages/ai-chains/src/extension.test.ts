@@ -15,4 +15,8 @@ describe('aiChainsExtension', () => {
     ]);
     expect(aiChainsExtension.navItems).toEqual([{ title: 'Chains', url: '/chains' }]);
   });
+
+  it('keeps its pages behind sign-in', () => {
+    expect(aiChainsExtension.privateRoutes).toEqual(['/chains']);
+  });
 });

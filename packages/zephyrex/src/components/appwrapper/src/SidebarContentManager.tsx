@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import React, { createContext, type ReactNode, useContext } from 'react';
+import React, { createContext, type ReactNode, useContext, useMemo } from 'react';
 
 type SidebarContentType = {
   content: ReactNode | null;
@@ -18,9 +18,12 @@ export const DEFAULT_SIDEBAR_TITLE = 'Context Sidebar';
 export function SidebarContentProvider({ children }: { children: ReactNode }) {
   const [content, setContent] = React.useState<ReactNode | null>(null);
   const [title, setTitle] = React.useState<string | null>(DEFAULT_SIDEBAR_TITLE);
+  // One value per content and title: built inline, every render of the shell above (each navigation,
+  // each Providers render) re-rendered the context sidebar and every other reader.
+  const value = useMemo(() => ({ content, title, setContent, setTitle }), [content, title]);
 
   return (
-    <SidebarContentManager.Provider value={{ content, title, setContent, setTitle }}>
+    <SidebarContentManager.Provider value={value}>
       {children}
     </SidebarContentManager.Provider>
   );

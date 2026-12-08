@@ -10,6 +10,7 @@ describe('@zephyrex/privacy', () => {
         'LegalHoldSchema',
         'LegalHolds',
         'MAX_REASON',
+        'STALE_HOLD',
         'legalHoldPath',
         'placeLegalHold',
         'privacyExtension',

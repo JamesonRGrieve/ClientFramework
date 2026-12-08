@@ -40,7 +40,7 @@ const meta: Meta<typeof RequireRole> = {
   parameters: { layout: 'padded' },
   decorators: [withActiveTeam, withZephyrexApi, withSignedIn],
   args: {
-    role: 'admin',
+    gate: 'admin',
     children: <button type='button'>{ADMIN_TOOLS}</button>,
     fallback: <p>{NOT_ALLOWED}</p>,
   },
@@ -69,7 +69,7 @@ export const Member: Story = {
 
 /** Superadmin only: an admin sees the fallback. */
 export const SuperadminOnly: Story = {
-  args: { role: 'superadmin', children: <button type='button'>Edit every team’s roles</button> },
+  args: { gate: 'superadmin', children: <button type='button'>Edit every team’s roles</button> },
   parameters: { msw: { handlers: on(ADMIN_ROLE_ID) } },
   play: shows(NOT_ALLOWED),
 };
