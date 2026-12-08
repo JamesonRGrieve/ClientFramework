@@ -95,17 +95,16 @@ export interface ServiceStatus {
   readonly failed_at?: string;
 }
 
+/** The liveness probe's answer (`GET /healthz`): `ok` while the server runs; it answers 503 on shutdown. */
 export interface HealthResponse {
-  readonly status: 'UP' | 'DOWN';
+  readonly status: 'ok';
 }
 
-export interface ReadinessCheck {
-  readonly name: string;
-  readonly status: 'pass' | 'fail' | 'warn';
-  readonly detail?: string;
-}
-
+/**
+ * Readiness, with why not (`GET /v1/health/readiness`, root only): `ready` with no problems, or
+ * `not_ready` with each problem as the server names it (`db_unreachable`, `provider_down:<name>` …).
+ */
 export interface ReadinessResponse {
-  readonly status: 'pass' | 'fail' | 'warn';
-  readonly checks: ReadonlyArray<ReadinessCheck>;
+  readonly status: 'ready' | 'not_ready';
+  readonly problems: readonly string[];
 }
