@@ -13,6 +13,8 @@ import type { ZephyrexClientExtension } from './types';
 
 const ORIGIN = 'https://app.example.com';
 const UPSTREAM = 'http://server:1996';
+/** The header Next sets when the middleware rewrites a request to another URL. */
+const REWRITE = 'x-middleware-rewrite';
 
 const HEALTH: ZephyrexClientExtension = { name: 'health', privateRoutes: ['/health'] };
 
@@ -48,11 +50,11 @@ describe("the server's health probes", () => {
       middleware(visit('/health/sleep')),
     ]);
 
-    expect(healthz.headers.get('x-middleware-rewrite')).toBe(`${UPSTREAM}/healthz`);
+    expect(healthz.headers.get(REWRITE)).toBe(`${UPSTREAM}/healthz`);
     // An app route like any other: not rewritten to the server, not guarded, so the app answers it.
-    expect(readyz.headers.get('x-middleware-rewrite')).toBeNull();
+    expect(readyz.headers.get(REWRITE)).toBeNull();
     expect(readyz.headers.get('location')).toBeNull();
-    expect(health.headers.get('x-middleware-rewrite')).toBeNull();
+    expect(health.headers.get(REWRITE)).toBeNull();
     expect(health.headers.get('location')).toBe(`${ORIGIN}/user`);
     expect(under.headers.get('location')).toBe(`${ORIGIN}/user`);
   });
