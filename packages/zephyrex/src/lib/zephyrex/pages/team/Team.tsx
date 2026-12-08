@@ -195,6 +195,27 @@ function RenameTeamDialog({
   );
 }
 
+/**
+ * Renaming, offered to the team's admins. The admin check waits on three reads (the user, their
+ * membership and the roles), each landing on its own: here, only this item renders as each one does,
+ * not the switcher and dialogs around it. Mounted with the sidebar, before a team is chosen, so the
+ * user and roles are asked at once; the membership follows once there is a team.
+ */
+function RenameTeamItem({ teamId, onRename }: { teamId: string | undefined; onRename: () => void }): ReactNode {
+  const { admin } = useTeamAccess(teamId);
+  if (!admin || teamId === undefined) {
+    return null;
+  }
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton tooltip='Rename team' onClick={onRename}>
+        <LuPencil className='h-4 w-4' aria-hidden />
+        <span>Rename team</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
 export type TeamProps = {
   /** The team shown; the active team when omitted. */
   teamId?: string;
@@ -206,7 +227,6 @@ export function Team({ teamId }: TeamProps): ReactElement {
   const switcherId = useId();
   const { data: teams = [], error: teamsError, isLoading: teamsLoading, mutate: refreshTeams } = useTeams();
   const selected = useSelectedTeam(teamId);
-  const { admin } = useTeamAccess(selected?.id);
   const { createTeam, rename } = useTeamActions();
   const [dialog, setDialog] = useState<'create' | 'rename' | null>(null);
 
@@ -259,14 +279,7 @@ export function Team({ teamId }: TeamProps): ReactElement {
       <SidebarGroup>
         <SidebarGroupLabel>Team functions</SidebarGroupLabel>
         <SidebarMenu>
-          {admin && selected !== null && selected !== undefined && (
-            <SidebarMenuItem>
-              <SidebarMenuButton tooltip='Rename team' onClick={() => setDialog('rename')}>
-                <LuPencil className='h-4 w-4' aria-hidden />
-                <span>Rename team</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          )}
+          <RenameTeamItem teamId={selected?.id} onRename={() => setDialog('rename')} />
           <SidebarMenuItem>
             <SidebarMenuButton tooltip='Create team' onClick={() => setDialog('create')}>
               <LuPlus className='h-4 w-4' aria-hidden />

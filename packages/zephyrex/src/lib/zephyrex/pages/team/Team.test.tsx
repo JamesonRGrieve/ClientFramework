@@ -25,6 +25,7 @@ const ME = '33333333-3333-3333-3333-333333333333';
 const HTTP_OK = 200;
 const HTTP_CREATED = 201;
 const HTTP_FORBIDDEN = 403;
+const RENAME = 'Rename team';
 
 const json = (body: object, status = HTTP_OK): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -42,10 +43,13 @@ describe('Team', () => {
   let myRole: string;
   let teamsDown: boolean;
   let calls: { url: string; init: RequestInit | undefined }[];
+  /** While set, the teams read waits on it before answering. */
+  let teamsHeld: Promise<void> | null;
 
   beforeEach(() => {
     myRole = 'r-admin';
     teamsDown = false;
+    teamsHeld = null;
     calls = [];
     push.mockReset();
     vi.stubGlobal(
@@ -60,6 +64,7 @@ describe('Team', () => {
           return Promise.resolve(json({ detail: 'Not allowed to list teams' }, HTTP_FORBIDDEN));
         }
         if (url === `${SERVER}/v1/team`) {
+          await teamsHeld;
           return Promise.resolve(
             init?.method === 'POST'
               ? json({ team: { id: 't-new' } }, HTTP_CREATED)
@@ -126,7 +131,21 @@ describe('Team', () => {
 
   it('lets an admin rename the team', async () => {
     const view = renderTeam(ALPHA);
-    expect(await view.findByRole('button', { name: 'Rename team' })).toBeInTheDocument();
+    expect(await view.findByRole('button', { name: RENAME })).toBeInTheDocument();
+  });
+
+  it('asks for the roles at once, not after the teams answer', async () => {
+    let release: () => void = () => undefined;
+    teamsHeld = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const view = renderTeam(ALPHA);
+    await vi.waitFor(() => {
+      expect(calls.some(({ url }) => url.startsWith(`${SERVER}/v1/role`))).toBe(true);
+    });
+    expect(view.getByRole('combobox')).toHaveTextContent('Loading teams…');
+    release();
+    expect(await view.findByRole('button', { name: RENAME })).toBeInTheDocument();
   });
 
   it('hides renaming from a member who is not an admin', async () => {
@@ -141,7 +160,7 @@ describe('Team', () => {
     await new Promise((resolve) => {
       setTimeout(resolve, 0);
     });
-    expect(view.queryByRole('button', { name: 'Rename team' })).toBeNull();
+    expect(view.queryByRole('button', { name: RENAME })).toBeNull();
   });
 
   it('creates a team, confirming a name already in use, then opens it', async () => {
