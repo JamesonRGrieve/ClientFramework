@@ -12,9 +12,21 @@
  * parent, its own state or a context it reads set it off. NavMain, NavUser and CommandPalette are
  * counted inside SidebarMain's count, which is the sidebar's total. The counts are printed: they are
  * the benchmark a render change is measured by.
+ *
+ * The two sidebars' Profilers sit inside them, within any memo they have, and not around the
+ * elements Providers creates. A Profiler that Providers renders anew reports a commit each time,
+ * even when the memo child inside it renders nothing, so it would count a render the memo skipped.
  */
 import { act, render, waitFor } from '@testing-library/react';
-import { Profiler as RenderCounter, type ReactElement, type ReactNode, useEffect, useState } from 'react';
+import {
+  type ComponentType,
+  type MemoExoticComponent,
+  Profiler as RenderCounter,
+  type ReactElement,
+  type ReactNode,
+  useEffect,
+  useState,
+} from 'react';
 import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -22,7 +34,9 @@ import type * as CommandPaletteModule from '../../components/appwrapper/src/Comm
 import type * as NavMainModule from '../../components/appwrapper/src/NavMain';
 import type * as NavUserModule from '../../components/appwrapper/src/NavUser';
 import { SidebarContext } from '../../components/appwrapper/src/SidebarContext';
+import type * as SidebarContextModule from '../../components/appwrapper/src/SidebarContext';
 import { SidebarMain } from '../../components/appwrapper/src/SidebarMain';
+import type * as SidebarMainModule from '../../components/appwrapper/src/SidebarMain';
 import { SidebarPage } from '../../components/appwrapper/src/SidebarPage';
 import type * as TeamManagementModule from './pages/team/useTeamManagement';
 import { NotificationBell } from './components/NotificationBell';
@@ -37,12 +51,36 @@ import { withoutSession } from '@/testing/session';
 
 const shell = vi.hoisted(() => {
   const commits = new Map<string, number>();
+  const onRender = (id: string): void => {
+    commits.set(id, (commits.get(id) ?? 0) + 1);
+  };
   return {
     commits,
-    onRender: (id: string): void => {
-      commits.set(id, (commits.get(id) ?? 0) + 1);
+    onRender,
+    /**
+     * The component with its Profiler inside, and inside its memo when it has one (memo gives an
+     * object, a component a function), so a render the memo skips counts nothing.
+     */
+    probeInside: async <P extends object>(
+      id: string,
+      component: ComponentType<P> | MemoExoticComponent<ComponentType<P>>,
+    ): Promise<ComponentType<P>> => {
+      const { createElement, memo, Profiler: Probe } = await import('react');
+      const isMemo = (c: typeof component): c is MemoExoticComponent<ComponentType<P>> => typeof c === 'object';
+      const inner = isMemo(component) ? component.type : component;
+      const probed = (props: P): ReactElement => createElement(Probe, { id, onRender }, createElement(inner, props));
+      return isMemo(component) ? memo(probed) : probed;
     },
   };
+});
+
+vi.mock('../../components/appwrapper/src/SidebarMain', async (importOriginal) => {
+  const actual = await importOriginal<typeof SidebarMainModule>();
+  return { ...actual, SidebarMain: await shell.probeInside('SidebarMain', actual.SidebarMain) };
+});
+vi.mock('../../components/appwrapper/src/SidebarContext', async (importOriginal) => {
+  const actual = await importOriginal<typeof SidebarContextModule>();
+  return { ...actual, SidebarContext: await shell.probeInside('SidebarContext', actual.SidebarContext) };
 });
 
 vi.mock('../../components/appwrapper/src/NavMain', async (importOriginal) => {
@@ -223,13 +261,9 @@ function Providers({ configFor, children }: { configFor: () => ZephyrexConfig; c
   return (
     <SWRConfig value={SWR_SETTINGS}>
       <ZephyrexApp config={configFor()}>
-        <RenderCounter id='SidebarMain' onRender={shell.onRender}>
-          <SidebarMain side='left' />
-        </RenderCounter>
+        <SidebarMain side='left' />
         {children}
-        <RenderCounter id='SidebarContext' onRender={shell.onRender}>
-          <SidebarContext side='right' />
-        </RenderCounter>
+        <SidebarContext side='right' />
       </ZephyrexApp>
     </SWRConfig>
   );
@@ -286,12 +320,12 @@ const BUDGETS = {
   },
   'sign-in': { SidebarMain: 5, SidebarContext: 1, Team: 5, NotificationBell: 2, 'Team body': 2, 'Team access': 4 },
   'one list write': { SidebarMain: 0, SidebarContext: 0, Team: 0, NotificationBell: 0 },
-  // NavUser renders as each revalidation starts and ends: ZC UI's fix lowers this.
-  'focus revalidate': { SidebarMain: 2, SidebarContext: 0, Team: 0, NotificationBell: 0, NavUser: 2 },
-  'navigation, same path': { SidebarMain: 1, SidebarContext: 1, Team: 1, NotificationBell: 1 },
+  // NavUser reads isLoading, not isValidating: a revalidation that brings nothing new renders nothing.
+  'focus revalidate': { SidebarMain: 0, SidebarContext: 0, Team: 0, NotificationBell: 0, NavUser: 0 },
+  'navigation, same path': { SidebarMain: 1, SidebarContext: 0, Team: 1, NotificationBell: 1 },
   'navigation, new path': { SidebarMain: 1, SidebarContext: 1, Team: 1, NotificationBell: 1 },
-  'Providers render, same config': { SidebarMain: 1, SidebarContext: 1, Team: 0, NotificationBell: 0 },
-  'Providers render, equal config': { SidebarMain: 1, SidebarContext: 1, Team: 0, NotificationBell: 0 },
+  'Providers render, same config': { SidebarMain: 1, SidebarContext: 0, Team: 0, NotificationBell: 0 },
+  'Providers render, equal config': { SidebarMain: 1, SidebarContext: 0, Team: 0, NotificationBell: 0 },
 } satisfies Record<string, Partial<Record<Part, number>>>;
 type Scenario = keyof typeof BUDGETS;
 
@@ -348,6 +382,8 @@ describe('the shell’s commits', () => {
     const signIn = withoutSession();
     const view = render(<Providers configFor={sameConfig}>{<TeamScreen />}</Providers>);
     await settle();
+    // Signed out, the app sidebar offers to sign in.
+    expect(view.getByText('Sign in')).toBeInTheDocument();
     shell.commits.clear();
     signIn();
     // The page renders anew from the top, as the navigation after signing in renders it.
@@ -355,6 +391,9 @@ describe('the shell’s commits', () => {
     await waitFor(() => expect(view.getByRole('combobox')).toHaveValue(ALPHA));
     await settle();
     expect(shell.commits.get('Team body')).toBeGreaterThan(0);
+    // And signed in on the same path, it no longer does: a sidebar that skips this render (a memo
+    // with nothing to tell it the session changed) would go on offering it.
+    expect(view.queryByText('Sign in')).not.toBeInTheDocument();
     expect(overBudget('sign-in')).toEqual([]);
   });
 
