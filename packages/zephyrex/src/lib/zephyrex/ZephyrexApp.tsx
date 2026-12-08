@@ -2,7 +2,7 @@
 'use client';
 
 import { AuthServerProvider } from '@zephyrex/auth';
-import { type ReactNode, useMemo } from 'react';
+import { type ReactNode, useMemo, useState, useSyncExternalStore } from 'react';
 import { SWRConfig } from 'swr';
 import { configureApiClient } from '../api/client';
 import { SidebarProvider } from '../../components/ui/sidebar';
@@ -12,6 +12,7 @@ import { AppDrawerProvider } from '../../components/appwrapper/src/AppDrawer';
 import { SidebarContentProvider } from '../../components/appwrapper/src/SidebarContentManager';
 import { useDensity } from '../../components/theme/useDensity';
 import { RateLimitBanner } from './components/RateLimitBanner';
+import { sessionCache, sessionIdentity } from './sessionCache';
 import { ManagementTabProvider } from './ManagementTabRegistry';
 import type { ZephyrexClientExtension, ZephyrexConfig } from './types';
 import { useRateLimit } from './useRateLimit';
@@ -31,6 +32,37 @@ function RateLimitBoundary({ children }: { children: ReactNode }): ReactNode {
   );
 }
 
+const subscribeToNothing = (): (() => void) => () => undefined;
+const unknownOnServer = (): null => null;
+/** One object, so SWRConfig hands its readers no new config: only a remount makes a new cache. */
+const PER_SESSION = { provider: sessionCache };
+
+/**
+ * One request cache per session. Signing out is a client-side navigation, not a page load, so a
+ * cache would outlive it: when a session ends or another replaces it, the page below starts again
+ * on a new cache, and the old one, with anything still in flight for it, is dropped. Signing in from
+ * signed out keeps the page; the signed-out cache belongs to the new session from then on. The
+ * identity is read on each render (navigation renders this), and `sessionCache` refuses another
+ * session's reads before then.
+ */
+function SessionScope({ children }: { children: ReactNode }): ReactNode {
+  // Null while hydrating: the server can't read the cookie, so that render knows nobody.
+  const identity = useSyncExternalStore(subscribeToNothing, sessionIdentity, unknownOnServer);
+  const [seen, setSeen] = useState<string | null>(null);
+  const [generation, setGeneration] = useState(0);
+  if (identity !== null && identity !== seen) {
+    if (seen !== null && seen !== '') {
+      setGeneration((count) => count + 1);
+    }
+    setSeen(identity);
+  }
+  return (
+    <SWRConfig key={generation} value={PER_SESSION}>
+      {children}
+    </SWRConfig>
+  );
+}
+
 /** A config without extensions: one array, so the management tabs aren't recomputed each render. */
 const NO_EXTENSIONS: ZephyrexClientExtension[] = [];
 
@@ -42,21 +74,25 @@ export function ZephyrexApp({ config, children }: { config: ZephyrexConfig; chil
   useDensity();
 
   return (
-    <AuthServerProvider baseUrl={config.server.baseUrl}>
-      <ZephyrexProvider config={config}>
-        <ManagementTabProvider extensions={extensions}>
-          <TooltipProvider>
-            <SidebarContentProvider>
-              <SidebarProvider>
-                <AppDrawerProvider>
-                  <RateLimitBoundary>{children}</RateLimitBoundary>
-                </AppDrawerProvider>
-                <Toaster />
-              </SidebarProvider>
-            </SidebarContentProvider>
-          </TooltipProvider>
-        </ManagementTabProvider>
-      </ZephyrexProvider>
-    </AuthServerProvider>
+    // Outermost, so every read below shares the session's cache: the providers read too (the
+    // management tabs ask for the extensions), and a session switch resets what they hold as well.
+    <SessionScope>
+      <AuthServerProvider baseUrl={config.server.baseUrl}>
+        <ZephyrexProvider config={config}>
+          <ManagementTabProvider extensions={extensions}>
+            <TooltipProvider>
+              <SidebarContentProvider>
+                <SidebarProvider>
+                  <AppDrawerProvider>
+                    <RateLimitBoundary>{children}</RateLimitBoundary>
+                  </AppDrawerProvider>
+                  <Toaster />
+                </SidebarProvider>
+              </SidebarContentProvider>
+            </TooltipProvider>
+          </ManagementTabProvider>
+        </ZephyrexProvider>
+      </AuthServerProvider>
+    </SessionScope>
   );
 }
