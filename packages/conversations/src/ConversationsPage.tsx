@@ -22,7 +22,6 @@ import { conversationPagePath } from './routes';
 function NewGroupChatForm(): ReactElement {
   const client = useClient();
   const router = useRouter();
-  const { mutate: refreshConversations } = useConversations();
   const ids = { name: useId(), description: useId() };
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -41,7 +40,6 @@ function NewGroupChatForm(): ReactElement {
         name: name.trim(),
         description: description.trim() === '' ? null : description.trim(),
       });
-      await refreshConversations();
       router.push(conversationPagePath(chat.id));
     })();
     void (async (): Promise<void> => {

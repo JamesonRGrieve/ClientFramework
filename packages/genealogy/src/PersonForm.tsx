@@ -10,7 +10,7 @@ import { BirthdayInput } from 'zephyrex/ui/birthday-input';
 import { ChoiceChip } from 'zephyrex/ui/choice-chip';
 import { Textarea } from 'zephyrex/ui/textarea';
 import type { Person, PersonFields } from './genealogyApi';
-import { dateField, dateInput, missingYear } from './people';
+import { dateField, dateInput } from './people';
 import { useGenealogyOptions } from './OptionsProvider';
 
 const EMPTY: Pick<Person, 'name' | 'birth_date' | 'death_date' | 'gender' | 'description'> = {
@@ -100,10 +100,6 @@ export function PersonForm({
   const [stored, setStored] = useState(() => JSON.stringify(fieldsOf()));
 
   const commit = (fields: PersonFields): void => {
-    if (missingYear(birth)) {
-      setProblem('Add the year they were born.');
-      return;
-    }
     // Compared only with the year of birth known: a year-less --MM-DD has nothing to compare.
     if (birth !== '' && !birth.startsWith('--') && death !== '' && death < birth) {
       setProblem('The date of death is before the date of birth.');

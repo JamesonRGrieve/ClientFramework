@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // @vitest-environment jsdom
 import { renderHook, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { ZephyrexClient } from 'zephyrex';
 import { TestWrapper, testConfig } from 'zephyrex/testing';
 import { type Call, recordingFetch, rowOf, writesOf } from 'zephyrex/testing/msw';
@@ -10,6 +10,7 @@ import {
   buildPrompt,
   createArgument,
   createPrompt,
+  type NewPrompt,
   useArgumentActions,
   useArguments,
   usePrompt,
@@ -18,6 +19,11 @@ import {
 } from './promptsApi';
 
 const client = new ZephyrexClient({ baseUrl: testConfig.server.baseUrl });
+
+/** A consumer's own form of a new prompt: an interface may extend the NewPrompt type alias, an object type. */
+interface TemplatedPrompt extends NewPrompt {
+  template: string;
+}
 
 describe('the prompts API', () => {
   let store = promptsFixture();
@@ -74,5 +80,13 @@ describe('the prompts API', () => {
       ['PUT', '/v1/prompt-argument/arg-length', '{"prompt_argument":{"default_value":"100"}}', `"${FIXTURE_VERSION}"`],
       ['DELETE', '/v1/prompt-argument/arg-audience', undefined, `"${FIXTURE_VERSION}"`],
     ]);
+  });
+
+  it('lets an interface extend NewPrompt, which stays sendable as a new prompt', () => {
+    expectTypeOf<TemplatedPrompt>().toExtend<NewPrompt>();
+    expectTypeOf<TemplatedPrompt['name']>().toEqualTypeOf<string>();
+    const templated: TemplatedPrompt = { name: 'Summary', description: null, content: 'Sum up {TEXT}', template: 'short' };
+    const sendable: NewPrompt = templated;
+    expect(sendable).toBe(templated);
   });
 });

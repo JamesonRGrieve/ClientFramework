@@ -57,7 +57,7 @@ function Branch({ branch }: { branch: ProjectBranch }): ReactElement {
 function NewProjectForm(): ReactElement {
   const client = useClient();
   const router = useRouter();
-  const { data: projects = [], mutate: refreshProjects } = useProjects();
+  const { data: projects = [] } = useProjects();
   const ids = { name: useId(), parent: useId() };
   const [name, setName] = useState('');
   const [parentId, setParentId] = useState(TOP_LEVEL);
@@ -77,7 +77,6 @@ function NewProjectForm(): ReactElement {
         description: null,
         parent_id: parentId === TOP_LEVEL ? null : parentId,
       });
-      await refreshProjects();
       router.push(projectPagePath(project.id));
     })();
     void (async (): Promise<void> => {

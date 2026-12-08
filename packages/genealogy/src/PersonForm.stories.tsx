@@ -20,7 +20,7 @@ export const Editing: Story = {
     submitLabel: 'Save',
     person: {
       name: 'Ada Lovelace',
-      birth_date: '1815-12-10T00:00:00',
+      birth_date: '1815-12-10',
       death_date: '1852-11-27T00:00:00',
       gender: 'female',
       description: 'Mathematician',

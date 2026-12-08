@@ -3,7 +3,7 @@
 
 import { useCallback } from 'react';
 import type { SWRResponse } from 'swr';
-import { type GuardedSave, useClient, useGuardedSave, useList, useUser, type ZephyrexClient } from 'zephyrex';
+import { type GuardedSave, recordApi, useClient, useGuardedSave, useList, useUser, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 
 export const FEEDBACK_ENDPOINT = '/v1/feedback';
@@ -24,7 +24,12 @@ export const FeedbackSchema = z.object({
 });
 export type Feedback = z.infer<typeof FeedbackSchema>;
 
-const feedbackPath = (id: string): string => `${FEEDBACK_ENDPOINT}/${encodeURIComponent(id)}`;
+/** A rating is made on a message, with a note; a change sends only the rating. */
+const feedbackRecords = recordApi<
+  Feedback,
+  { message_id: string; content: string; positive: boolean },
+  Partial<Pick<Feedback, 'positive'>>
+>({ endpoint: FEEDBACK_ENDPOINT, resource: 'feedback', schema: FeedbackSchema });
 
 /** The feedback the signed-in user has given, on any message; nothing is asked before they are known. */
 export function useMyFeedback(): SWRResponse<Feedback[], Error> {
@@ -37,7 +42,7 @@ export function useMyFeedback(): SWRResponse<Feedback[], Error> {
 
 /** Rates a message as the user, with no note. */
 export async function rateMessage(client: ZephyrexClient, messageId: string, positive: boolean): Promise<void> {
-  await client.post(FEEDBACK_ENDPOINT, { feedback: { message_id: messageId, content: '', positive } });
+  await feedbackRecords.create(client, { message_id: messageId, content: '', positive });
 }
 
 export interface FeedbackActions {
@@ -47,23 +52,24 @@ export interface FeedbackActions {
   remove: GuardedSave<Feedback>;
 }
 
-/** The writes to the user's own feedback, each refreshing it. */
+/**
+ * The writes to the user's own feedback. Its list is held mounted here (the page's own reads share
+ * it), so each write is taken through by it.
+ */
 export function useFeedbackActions(): FeedbackActions {
   const client = useClient();
-  const { mutate: refreshFeedback } = useMyFeedback();
+  useMyFeedback();
   const update = useCallback(
     async (seen: Feedback, changes: Partial<Feedback>): Promise<void> => {
-      await client.put(feedbackPath(seen.id), { feedback: { positive: changes.positive } }, seen);
-      await refreshFeedback();
+      await feedbackRecords.update(client, seen, { positive: changes.positive });
     },
-    [client, refreshFeedback],
+    [client],
   );
   const remove = useCallback(
     async (seen: Feedback): Promise<void> => {
-      await client.delete(feedbackPath(seen.id), seen);
-      await refreshFeedback();
+      await feedbackRecords.remove(client, seen);
     },
-    [client, refreshFeedback],
+    [client],
   );
   return { update: useGuardedSave(update, FeedbackSchema), remove: useGuardedSave(remove, FeedbackSchema) };
 }

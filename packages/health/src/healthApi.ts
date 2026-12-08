@@ -1,16 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import type { SWRResponse } from 'swr';
-import { type GuardedSave, useClient, useGuardedSave, useList, type ZephyrexClient } from 'zephyrex';
-import { z } from 'zod';
+import {
+  type GuardedSave,
+  type RecordApi,
+  recordApi,
+  useClient,
+  useGuardedSave,
+  useList,
+  type ZephyrexClient,
+} from 'zephyrex';
 import { type HealthRow, newestFirst, type RecordType } from './records';
 
-const EnvelopeSchema = z.looseObject({});
-
-const recordPath = <T extends HealthRow>(type: RecordType<T>, id: string): string =>
-  `${type.endpoint}/${encodeURIComponent(id)}`;
+/** The writes to `type`'s records, each taken through by the lists of them shown. */
+const recordsOf = <T extends HealthRow>(type: RecordType<T>): RecordApi<T> =>
+  recordApi<T>({ endpoint: type.endpoint, resource: type.single, schema: type.schema });
 
 /** Every record of `type` the signed-in user has, newest first. */
 export function useRecords<T extends HealthRow>(type: RecordType<T>): SWRResponse<T[], Error> {
@@ -23,8 +29,7 @@ export async function createRecord<T extends HealthRow>(
   type: RecordType<T>,
   values: Partial<T>,
 ): Promise<T> {
-  const answer = EnvelopeSchema.parse(await client.post(type.endpoint, { [type.single]: values }));
-  return type.schema.parse(new Map(Object.entries(answer)).get(type.single));
+  return recordsOf(type).create(client, values);
 }
 
 export interface RecordActions<T> {
@@ -34,23 +39,21 @@ export interface RecordActions<T> {
   remove: GuardedSave<T>;
 }
 
-/** The writes to `type`'s records, each refreshing them. */
+/** The writes to `type`'s records; the lists of them shown take each write through. */
 export function useRecordActions<T extends HealthRow>(type: RecordType<T>): RecordActions<T> {
   const client = useClient();
-  const { mutate: refresh } = useRecords(type);
+  const records = useMemo(() => recordsOf(type), [type]);
   const update = useCallback(
     async (seen: T, changes: Partial<T>): Promise<void> => {
-      await client.put(recordPath(type, seen.id), { [type.single]: changes }, seen);
-      await refresh();
+      await records.update(client, seen, changes);
     },
-    [client, type, refresh],
+    [client, records],
   );
   const remove = useCallback(
     async (seen: T): Promise<void> => {
-      await client.delete(recordPath(type, seen.id), seen);
-      await refresh();
+      await records.remove(client, seen);
     },
-    [client, type, refresh],
+    [client, records],
   );
   return { update: useGuardedSave(update, type.schema), remove: useGuardedSave(remove, type.schema) };
 }

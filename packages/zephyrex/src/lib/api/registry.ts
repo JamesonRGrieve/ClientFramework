@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { ApiClient } from './client';
-import type { ApiResponse, Page, SearchRequest } from './types';
+import type { ApiClient, RequestOptions } from './client';
+import type { ApiResponse, Page, SearchCriteria, SearchQuery } from './types';
 
 /**
  * Read/write clients for the BLL-managed registry resources shipped in the
@@ -43,6 +43,8 @@ export interface Rotation {
   readonly strategy: string;
   readonly sticky_ttl_seconds?: number;
   readonly cooldown_seconds?: number;
+  /** When the row was soft-deleted; present only on a read that asks for deleted rows (ROOT). */
+  readonly deleted_at?: string | null;
 }
 
 export interface RotationProviderInstance {
@@ -51,6 +53,8 @@ export interface RotationProviderInstance {
   readonly provider_instance_id: string;
   readonly weight?: number;
   readonly priority?: number;
+  /** When the row was soft-deleted; present only on a read that asks for deleted rows (ROOT). */
+  readonly deleted_at?: string | null;
 }
 
 export class RegistryApi {
@@ -60,16 +64,16 @@ export class RegistryApi {
     return this.client.list<Extension>('extension');
   }
 
-  async searchExtensions(query: SearchRequest): Promise<ApiResponse<Page<Extension>>> {
-    return this.client.search<Extension>('extension', query);
+  async searchExtensions(criteria: SearchCriteria, query?: SearchQuery): Promise<ApiResponse<Page<Extension>>> {
+    return this.client.search<Extension>('extension', criteria, query);
   }
 
   async listAbilities(): Promise<ApiResponse<Page<Ability>>> {
     return this.client.list<Ability>('ability');
   }
 
-  async searchAbilities(query: SearchRequest): Promise<ApiResponse<Page<Ability>>> {
-    return this.client.search<Ability>('ability', query);
+  async searchAbilities(criteria: SearchCriteria, query?: SearchQuery): Promise<ApiResponse<Page<Ability>>> {
+    return this.client.search<Ability>('ability', criteria, query);
   }
 
   async listProviders(): Promise<ApiResponse<Page<ProviderRecord>>> {
@@ -80,15 +84,15 @@ export class RegistryApi {
     return this.client.list<ProviderInstance>('provider_instance');
   }
 
-  async listRotations(): Promise<ApiResponse<Page<Rotation>>> {
-    return this.client.list<Rotation>('rotation');
+  async listRotations(options?: RequestOptions): Promise<ApiResponse<Page<Rotation>>> {
+    return this.client.list<Rotation>('rotation', options);
   }
 
-  async searchRotations(query: SearchRequest): Promise<ApiResponse<Page<Rotation>>> {
-    return this.client.search<Rotation>('rotation', query);
+  async searchRotations(criteria: SearchCriteria, query?: SearchQuery): Promise<ApiResponse<Page<Rotation>>> {
+    return this.client.search<Rotation>('rotation', criteria, query);
   }
 
-  async listRotationProviderInstances(): Promise<ApiResponse<Page<RotationProviderInstance>>> {
-    return this.client.list<RotationProviderInstance>('rotation_provider_instance');
+  async listRotationProviderInstances(options?: RequestOptions): Promise<ApiResponse<Page<RotationProviderInstance>>> {
+    return this.client.list<RotationProviderInstance>('rotation_provider_instance', options);
   }
 }

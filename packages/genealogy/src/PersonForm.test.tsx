@@ -37,14 +37,14 @@ describe('PersonForm', () => {
     });
   });
 
-  it('asks for the year of birth, which the server needs, and saves nothing until it is given', async () => {
+  it('saves a birthday without its year as --MM-DD, and with it once it is given', async () => {
     const onSave = vi.fn(async () => Promise.resolve(null));
     const user = userEvent.setup();
     const view = render(<PersonForm submitLabel='Save' onSave={onSave} />);
     await enterBirthday(user, view, ['3', '14', '']);
     await user.click(view.getByRole('button', { name: 'Save' }));
-    expect(view.getByRole('alert')).toHaveTextContent('Add the year they were born.');
-    expect(onSave).not.toHaveBeenCalled();
+    expect(view.queryByRole('alert')).toBeNull();
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ birth_date: '--03-14' }));
     await user.type(view.getByLabelText(YEAR_FIELD), '1990');
     await user.click(view.getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ birth_date: '1990-03-14' }));
@@ -53,7 +53,7 @@ describe('PersonForm', () => {
   it('starts from the person being edited', () => {
     const view = render(
       <PersonForm
-        person={{ name: 'Ada', birth_date: '1815-12-10T00:00:00', death_date: null, gender: 'female', description: null }}
+        person={{ name: 'Ada', birth_date: '1815-12-10', death_date: null, gender: 'female', description: null }}
         submitLabel='Save'
         onSave={async () => Promise.resolve(null)}
       />,

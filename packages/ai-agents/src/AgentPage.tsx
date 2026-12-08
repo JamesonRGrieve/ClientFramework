@@ -43,7 +43,7 @@ function Section({
 /** The prompts put into each of the agent's turns. */
 function AgentContext({ agentId }: { agentId: string }): ReactElement {
   const client = useClient();
-  const { data: links = [], mutate } = useAgentContextPrompts(agentId);
+  const { data: links = [] } = useAgentContextPrompts(agentId);
   const { remove } = useAgentContextPromptActions(agentId);
   return (
     <PromptLinks
@@ -51,7 +51,6 @@ function AgentContext({ agentId }: { agentId: string }): ReactElement {
       unlink={remove}
       link={async (promptId) => {
         await linkContextPrompt(client, agentId, promptId);
-        await mutate();
       }}
     />
   );

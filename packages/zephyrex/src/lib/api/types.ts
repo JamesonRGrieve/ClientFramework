@@ -40,11 +40,6 @@ export interface ApiResponse<T> {
   readonly deprecation?: DeprecationInfo;
 }
 
-export interface PageRequest {
-  readonly page?: number;
-  readonly per_page?: number;
-}
-
 export interface Page<T> {
   readonly items: ReadonlyArray<T>;
   readonly total?: number;
@@ -52,40 +47,33 @@ export interface Page<T> {
   readonly per_page?: number;
 }
 
-export type NumericalOp = 'eq' | 'ne' | 'gt' | 'gte' | 'lt' | 'lte' | 'in' | 'nin';
-export type StringOp = 'eq' | 'ne' | 'contains' | 'startswith' | 'endswith' | 'in' | 'nin';
-export type DateOp = 'eq' | 'ne' | 'gt' | 'gte' | 'lt' | 'lte' | 'between';
-export type BooleanOp = 'eq' | 'ne';
+/** A value a search condition compares with: one, or a list (for `in`). */
+export type SearchValue = string | number | boolean | null | ReadonlyArray<string | number>;
 
-export interface NumericalSearch {
-  readonly op: NumericalOp;
-  readonly value: number | ReadonlyArray<number>;
-}
-export interface StringSearch {
-  readonly op: StringOp;
-  readonly value: string | ReadonlyArray<string>;
-}
-export interface DateSearch {
-  readonly op: DateOp;
-  readonly value: string | readonly [string, string];
-}
-export interface BooleanSearch {
-  readonly op: BooleanOp;
-  readonly value: boolean;
-}
+/**
+ * One field's conditions, by operator: `{ eq: 'a' }`, `{ inc: 'pea' }`, `{ gteq: 3, lt: 9 }`. Text takes eq,
+ * neq, inc, sw, ew and in; numbers eq, neq, lt, gt, lteq, gteq and in; dates eq, on, before, after
+ * and in; booleans eq and in; a field with a fixed set of values eq, neq and in.
+ */
+export type FieldCriteria = Readonly<Record<string, SearchValue>>;
 
-export type SearchPredicate = NumericalSearch | StringSearch | DateSearch | BooleanSearch;
+/**
+ * A search's criteria, field by field. The client sends them wrapped in the resource's key,
+ * `{ [resource]: criteria }`. A field the resource can't filter on, or an operator its type doesn't
+ * take, is refused with a 422 naming the operators it does.
+ */
+export type SearchCriteria = Readonly<Record<string, FieldCriteria>>;
 
-export interface SearchRequest extends PageRequest {
-  readonly filters?: Readonly<Record<string, SearchPredicate>>;
-  readonly order_by?: string;
-  readonly order?: 'asc' | 'desc';
-}
+/** A search's paging and order, sent in the query string as a list read takes them (`limit`, `sort_by`…). */
+export type SearchQuery = Readonly<Record<string, string | number | boolean | undefined>>;
+
+/** A JSON value the server sent as it is: an operation's result, a dead letter's payload. */
+type Json = string | number | boolean | null | readonly Json[] | { readonly [key: string]: Json };
 
 export interface OperationTracking {
   readonly tracking_id: string;
   readonly state: 'pending' | 'in_flight' | 'complete' | 'dlq';
-  readonly result?: unknown;
+  readonly result?: Json;
   readonly error?: ApiEnvelopeError;
 }
 
@@ -97,7 +85,7 @@ export interface DlqEntry {
   readonly error_message: string;
   readonly created_at: string;
   readonly attempts: number;
-  readonly payload?: unknown;
+  readonly payload?: Json;
 }
 
 export interface ServiceStatus {

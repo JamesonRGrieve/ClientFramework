@@ -32,7 +32,7 @@ const config: ZephyrexConfig = {
     defaultTheme: process.env.NEXT_PUBLIC_THEME_DEFAULT_MODE === 'light' ? 'light' : 'dark',
   },
   auth: {
-    privateRoutes: (process.env.PRIVATE_ROUTES ?? '/team,/provider').split(','),
+    privateRoutes: (process.env.PRIVATE_ROUTES ?? '/team,/provider,/admin').split(','),
     landingOnly: process.env.LANDING_ONLY === 'true',
   },
   // The pages this template mounts under src/app; an app lists its own.
@@ -50,16 +50,16 @@ const config: ZephyrexConfig = {
         { title: 'Privacy Policy', url: '/docs/privacy', icon: VenetianMask },
       ],
     },
-    // The root user's operations pages. The server answers them for root only; the entries show to
-    // everyone until the client can tell root apart (GET /v1/user's is_root).
-    { title: 'Health', url: '/admin/health', icon: Activity, group: 'Admin' },
-    { title: 'DLQ', url: '/admin/dlq', icon: AlertOctagon },
-    { title: 'Services', url: '/admin/services', icon: ListChecks },
-    { title: 'Rotations', url: '/admin/rotations', icon: Workflow },
-    { title: 'Extensions', url: '/admin/extensions', icon: Boxes },
-    { title: 'Root Providers', url: '/admin/providers', icon: KeyRound },
-    { title: 'Secret Vault', url: '/admin/secret-vault', icon: Vault },
-    { title: 'Observability', url: '/admin/observability', icon: Gauge },
+    // The ROOT account's operations pages: the server answers them for ROOT only, and the entries
+    // show only to ROOT (GET /v1/user's is_root), hidden while the user loads.
+    { title: 'Health', url: '/admin/health', icon: Activity, group: 'Admin', role: 'root' },
+    { title: 'DLQ', url: '/admin/dlq', icon: AlertOctagon, role: 'root' },
+    { title: 'Services', url: '/admin/services', icon: ListChecks, role: 'root' },
+    { title: 'Rotations', url: '/admin/rotations', icon: Workflow, role: 'root' },
+    { title: 'Extensions', url: '/admin/extensions', icon: Boxes, role: 'root' },
+    { title: 'Root Providers', url: '/admin/providers', icon: KeyRound, role: 'root' },
+    { title: 'Secret Vault', url: '/admin/secret-vault', icon: Vault, role: 'root' },
+    { title: 'Observability', url: '/admin/observability', icon: Gauge, role: 'root' },
   ],
 };
 

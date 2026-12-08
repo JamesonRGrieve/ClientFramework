@@ -12,6 +12,13 @@ pnpm add @zephyrex/genealogy
 
 Peer dependencies: `zephyrex`, `@jgrieve/forms`, `next`, `react`, `swr` and `zod`.
 
+## Server version
+
+This package needs a Zephyrex server at ca701ab2 or later. From that version the server stores a
+person's `birth_date` as text, `YYYY-MM-DD` or `--MM-DD` when the year is not known, and its
+migration converts the old values; the person form saves a birthday in those forms. An app pinned
+to an older server, which stores `birth_date` as a datetime, would save it in the wrong shape.
+
 ## Use
 
 ```typescript
