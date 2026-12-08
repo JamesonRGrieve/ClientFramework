@@ -52,15 +52,13 @@ function PersonDetails({
   onProblem: (problem: string | null) => void;
 }): ReactElement {
   const client = useClient();
-  const { mutate: refreshPersons } = usePersons();
   const { base, rebaseOnSave } = useEditBase(person);
   const update = useGuardedSave(
     useCallback(
       async (seen: Person, changes: Partial<Person>): Promise<void> => {
         await genealogyApi.updatePerson(client, seen, changes);
-        await refreshPersons();
       },
-      [client, refreshPersons],
+      [client],
     ),
     PersonSchema,
   );
@@ -92,7 +90,6 @@ export function PersonPage({ params }: { params: Record<string, string> }): Reac
   const client = useClient();
   const router = useRouter();
   const persons = usePersons();
-  const { mutate: refreshPersons } = persons;
   const people = persons.data ?? [];
   const person = people.find((candidate) => candidate.id === personId);
   const { data: user } = useUser();
@@ -103,10 +100,9 @@ export function PersonPage({ params }: { params: Record<string, string> }): Reac
     useCallback(
       async (seen: Person): Promise<void> => {
         await genealogyApi.deletePerson(client, seen);
-        await refreshPersons();
         router.push(GENEALOGY_PATH);
       },
-      [client, refreshPersons, router],
+      [client, router],
     ),
     PersonSchema,
   );

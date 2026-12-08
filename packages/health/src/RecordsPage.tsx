@@ -3,6 +3,7 @@
 
 import Link from 'next/link.js';
 import type { ReactElement } from 'react';
+import { PageHeader } from 'zephyrex/ui/page-header';
 import { Card, CardContent, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import type { HealthRow, RecordType } from './records';
 import { RecordsPanel } from './RecordsPanel';
@@ -12,12 +13,7 @@ import { HEALTH_PATH } from './routes';
 function Log<T extends HealthRow>({ type }: { type: RecordType<T> }): ReactElement {
   return (
     <main className='mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-10'>
-      <div className='grid gap-1'>
-        <Link href={HEALTH_PATH} className='text-sm text-muted-foreground underline'>
-          Health
-        </Link>
-        <h1 className='text-2xl font-semibold tracking-tight text-balance sm:text-3xl'>{type.plural}</h1>
-      </div>
+      <PageHeader title={type.plural} back={{ href: HEALTH_PATH, label: 'Health' }} />
       <Card>
         <CardHeader>
           <CardTitle>Log</CardTitle>

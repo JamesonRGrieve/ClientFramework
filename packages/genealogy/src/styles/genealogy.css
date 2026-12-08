@@ -102,6 +102,7 @@
   width: var(--spacing-genealogy-avatar);
   height: var(--spacing-genealogy-avatar);
   border-radius: 50%;
+
   /* The person colours' own initials colour (white on the light themes' deep tones, near-black on
      the dark themes' light ones). The theme token, not the raw variable: React Flow puts a `light`
      class on its wrapper, and zephyrex's `.light` redefines the raw variable inside it, so a dark

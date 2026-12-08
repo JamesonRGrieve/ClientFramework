@@ -2,7 +2,7 @@
 'use client';
 
 import useSWR, { type SWRResponse } from 'swr';
-import { useClient, type ZephyrexClient } from 'zephyrex';
+import { useClient, useProtectedKey, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 import {
   AccountSchema,
@@ -28,7 +28,7 @@ const ShareListSchema = z.object({ shares: z.array(ShareSchema) });
 export function useCalendarAccounts(): SWRResponse<CalendarAccount[], Error> {
   const client = useClient();
   return useSWR<CalendarAccount[], Error>(
-    client.url(ACCOUNTS),
+    useProtectedKey(ACCOUNTS),
     async () => AccountListSchema.parse(await client.get(ACCOUNTS)).accounts,
   );
 }
@@ -37,7 +37,7 @@ export function useCalendarAccounts(): SWRResponse<CalendarAccount[], Error> {
 export function useAvailabilityShares(): SWRResponse<AvailabilityShare[], Error> {
   const client = useClient();
   return useSWR<AvailabilityShare[], Error>(
-    client.url(SHARES),
+    useProtectedKey(SHARES),
     async () => ShareListSchema.parse(await client.get(SHARES)).shares,
   );
 }
@@ -46,7 +46,7 @@ export function useAvailabilityShares(): SWRResponse<AvailabilityShare[], Error>
 export function useSharedWithMe(): SWRResponse<AvailabilityShare[], Error> {
   const client = useClient();
   return useSWR<AvailabilityShare[], Error>(
-    client.url(SHARED_WITH_ME),
+    useProtectedKey(SHARED_WITH_ME),
     async () => ShareListSchema.parse(await client.get(SHARED_WITH_ME)).shares,
   );
 }

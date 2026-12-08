@@ -3,7 +3,17 @@
 
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse } from 'swr';
-import { ApiError, type GuardedSave, serverInstant, useClient, useGuardedSave, type ZephyrexClient } from 'zephyrex';
+import {
+  ApiError,
+  type GuardedSave,
+  recordApi,
+  serverInstant,
+  useClient,
+  useGuardedSave,
+  useList,
+  useProtectedKey,
+  type ZephyrexClient,
+} from 'zephyrex';
 import { PersonSchema } from 'zephyrex/pages/team';
 import { z } from 'zod';
 
@@ -65,12 +75,23 @@ export const MessageSchema = z.object({
 export type Message = z.infer<typeof MessageSchema>;
 
 const ConversationEnvelopeSchema = z.object({ conversation: ConversationSchema });
-const MessageEnvelopeSchema = z.object({ message: MessageSchema });
 
 const segment = encodeURIComponent;
 const conversationPath = (id: string): string => `${CONVERSATION_ENDPOINT}/${segment(id)}`;
 const participantsPath = (conversationId: string): string => `${conversationPath(conversationId)}/participants`;
-const messagePath = (id: string): string => `${MESSAGE_ENDPOINT}/${segment(id)}`;
+
+/** A group chat is made with its words; a change renames or redescribes it. */
+const conversationRecords = recordApi<
+  Conversation,
+  { name: string; description: string | null; is_group_chat: boolean },
+  Partial<Pick<Conversation, 'name' | 'description'>>
+>({ endpoint: CONVERSATION_ENDPOINT, resource: 'conversation', schema: ConversationSchema });
+/** A message is posted in a conversation, replying to another when given; a change edits only its text. */
+const messageRecords = recordApi<
+  Message,
+  { conversation_id: string; content: string; parent_id?: string },
+  { content?: string | undefined }
+>({ endpoint: MESSAGE_ENDPOINT, resource: 'message', schema: MessageSchema });
 
 /** Where a row with no timestamp sorts: before every other. */
 const NO_TIME = '1970-01-01T00:00:00';
@@ -84,18 +105,15 @@ const sentAt = ({ created_at: created }: Pick<Message, 'created_at'>): number =>
 
 /** Every conversation the user is in, the most recently changed first. */
 export function useConversations(): SWRResponse<Conversation[], Error> {
-  const client = useClient();
-  return useSWR<Conversation[], Error>(client.url(CONVERSATION_ENDPOINT), async () =>
-    (await client.list(CONVERSATION_ENDPOINT, 'conversations', ConversationSchema)).sort(
-      (a, b) => changedAt(b) - changedAt(a),
-    ),
-  );
+  return useList(CONVERSATION_ENDPOINT, 'conversations', ConversationSchema, {
+    sort: (a, b) => changedAt(b) - changedAt(a),
+  });
 }
 
 /** One conversation, or `null` when it doesn't exist or the user isn't in it (the server answers 404 for both). */
 export function useConversation(id: string): SWRResponse<Conversation | null, Error> {
   const client = useClient();
-  return useSWR<Conversation | null, Error>(client.url(conversationPath(id)), async () => {
+  return useSWR<Conversation | null, Error>(useProtectedKey(conversationPath(id)), async () => {
     try {
       return ConversationEnvelopeSchema.parse(await client.get(conversationPath(id))).conversation;
     } catch (error) {
@@ -112,23 +130,17 @@ export function useConversation(id: string): SWRResponse<Conversation | null, Er
  * user as the viewer may see them.
  */
 export function useParticipants(conversationId?: string): SWRResponse<Participant[], Error> {
-  const client = useClient();
   const params = conversationId === undefined ? WITH_USER : { conversation_id: conversationId, ...WITH_USER };
-  return useSWR<Participant[], Error>(client.url(PARTICIPANT_ENDPOINT, params), async () =>
-    client.list(PARTICIPANT_ENDPOINT, 'conversation_users', ParticipantSchema, params),
-  );
+  return useList(PARTICIPANT_ENDPOINT, 'conversation_users', ParticipantSchema, { params });
 }
 
 /** A conversation's messages, oldest first, with their authors; asked again every few seconds. */
 export function useMessages(conversationId: string): SWRResponse<Message[], Error> {
-  const client = useClient();
-  const params = { conversation_id: conversationId, ...WITH_USER };
-  return useSWR<Message[], Error>(
-    client.url(MESSAGE_ENDPOINT, params),
-    async () =>
-      (await client.list(MESSAGE_ENDPOINT, 'messages', MessageSchema, params)).sort((a, b) => sentAt(a) - sentAt(b)),
-    { refreshInterval: MESSAGE_REFRESH_MS },
-  );
+  return useList(MESSAGE_ENDPOINT, 'messages', MessageSchema, {
+    params: { conversation_id: conversationId, ...WITH_USER },
+    sort: (a, b) => sentAt(a) - sentAt(b),
+    swr: { refreshInterval: MESSAGE_REFRESH_MS },
+  });
 }
 
 /** Starts a group chat owned by the user; resolves to what the server stored. */
@@ -136,9 +148,7 @@ export async function createGroupChat(
   client: ZephyrexClient,
   chat: { name: string; description: string | null },
 ): Promise<Conversation> {
-  return ConversationEnvelopeSchema.parse(
-    await client.post(CONVERSATION_ENDPOINT, { conversation: { ...chat, is_group_chat: true } }),
-  ).conversation;
+  return conversationRecords.create(client, { ...chat, is_group_chat: true });
 }
 
 /**
@@ -162,11 +172,11 @@ export async function sendMessage(
   content: string,
   parentId: string | null,
 ): Promise<Message> {
-  return MessageEnvelopeSchema.parse(
-    await client.post(MESSAGE_ENDPOINT, {
-      message: { conversation_id: conversationId, content, ...(parentId === null ? {} : { parent_id: parentId }) },
-    }),
-  ).message;
+  return messageRecords.create(client, {
+    conversation_id: conversationId,
+    content,
+    ...(parentId === null ? {} : { parent_id: parentId }),
+  });
 }
 
 /**
@@ -203,24 +213,25 @@ export interface ConversationActions {
   remove: GuardedSave<Conversation>;
 }
 
-/** The writes to a conversation, each refreshing the conversations (and the conversation) shown. */
+/**
+ * The writes to a conversation. The conversations listed take each write through themselves; the
+ * conversation shown is read again after a change.
+ */
 export function useConversationActions(id: string): ConversationActions {
   const client = useClient();
-  const { mutate: refreshConversations } = useConversations();
   const { mutate: refreshConversation } = useConversation(id);
   const update = useCallback(
     async (seen: Conversation, changes: Partial<Conversation>): Promise<void> => {
-      await client.put(conversationPath(seen.id), { conversation: changes }, seen);
-      await Promise.all([refreshConversations(), refreshConversation()]);
+      await conversationRecords.update(client, seen, changes);
+      await refreshConversation();
     },
-    [client, refreshConversations, refreshConversation],
+    [client, refreshConversation],
   );
   const remove = useCallback(
     async (seen: Conversation): Promise<void> => {
-      await client.delete(conversationPath(seen.id), seen);
-      await refreshConversations();
+      await conversationRecords.remove(client, seen);
     },
-    [client, refreshConversations],
+    [client],
   );
   return { update: useGuardedSave(update, ConversationSchema), remove: useGuardedSave(remove, ConversationSchema) };
 }
@@ -232,23 +243,24 @@ export interface MessageActions {
   remove: GuardedSave<Message>;
 }
 
-/** The writes to a conversation's messages, each refreshing them. */
+/**
+ * The writes to a conversation's messages. Their list is held mounted here (the page's own reads
+ * share it) and takes each write through; it reads the authors with the rows, so it asks again.
+ */
 export function useMessageActions(conversationId: string): MessageActions {
   const client = useClient();
-  const { mutate: refreshMessages } = useMessages(conversationId);
+  useMessages(conversationId);
   const update = useCallback(
     async (seen: Message, changes: Partial<Message>): Promise<void> => {
-      await client.put(messagePath(seen.id), { message: { content: changes.content } }, seen);
-      await refreshMessages();
+      await messageRecords.update(client, seen, { content: changes.content });
     },
-    [client, refreshMessages],
+    [client],
   );
   const remove = useCallback(
     async (seen: Message): Promise<void> => {
-      await client.delete(messagePath(seen.id), seen);
-      await refreshMessages();
+      await messageRecords.remove(client, seen);
     },
-    [client, refreshMessages],
+    [client],
   );
   return { update: useGuardedSave(update, MessageSchema), remove: useGuardedSave(remove, MessageSchema) };
 }

@@ -57,6 +57,7 @@ export {
   SUPERADMIN_ROLE_ID,
 } from './hooks';
 export type { User, Role, Team, TeamMembership, ServerExtension, Provider, Notification } from './hooks';
+export type { RoleGate, RoleFlags } from './roleGate';
 export { activeTeamId, setActiveTeam } from './cookies';
 
 // Feature Hooks

@@ -4,6 +4,7 @@
 import { createContext, type JSX, type ReactNode, Suspense, useContext, useMemo } from 'react';
 import { useActiveExtensions } from './ExtensionRegistry';
 import { type Role, useRole } from './hooks';
+import { holdsRole } from './roleGate';
 import type { ManagementTab, ZephyrexClientExtension } from './types';
 import { byPriority } from './priority';
 import { devWarning } from '@/lib/log';
@@ -51,12 +52,7 @@ export function ManagementTabProvider({
 
 /** The tabs `role` may see: a tab without `requireRole` is for every signed-in user. */
 export function visibleTabs(tabs: readonly ManagementTab[], role: Role): ManagementTab[] {
-  return tabs.filter((tab) => {
-    if (tab.requireRole === undefined) {
-      return true;
-    }
-    return tab.requireRole === 'superadmin' ? role.isSuperAdmin : role.isAdmin;
-  });
+  return tabs.filter((tab) => tab.requireRole === undefined || holdsRole(tab.requireRole, role));
 }
 
 export const managementAnchor = (tab: ManagementTab): string => `manage-${tab.id}`;

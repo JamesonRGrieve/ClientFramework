@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
-import { withZephyrexApi } from 'zephyrex/testing';
+import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import { bookFixture, bookHandlers, bookOf } from './book.mocks';
 import { BookDetails } from './BookDetails';
 
@@ -10,7 +10,7 @@ const meta: Meta<typeof BookDetails> = {
   title: 'book/BookDetails',
   component: BookDetails,
   parameters: { nextjs: { appDirectory: true }, layout: 'centered', msw: { handlers: bookHandlers(store) } },
-  decorators: [withZephyrexApi],
+  decorators: [withSignedIn, withZephyrexApi],
 };
 export default meta;
 

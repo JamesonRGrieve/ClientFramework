@@ -21,14 +21,27 @@ describe('dateInput and dateField', () => {
     expect(dateField(DATE)).toBe(DATE);
     expect(dateField('')).toBeNull();
   });
+
+  it('keep a year-less birthday as --MM-DD, which the server stores', () => {
+    expect(dateInput('--03-14')).toBe('--03-14');
+    expect(dateField('--03-14')).toBe('--03-14');
+    expect(dateInput(DATE)).toBe(DATE);
+  });
+
+  it('read an impossible or unreadable date as none', () => {
+    expect(dateInput('1900-02-30T00:00:00')).toBe('');
+    expect(dateField('1900-02-30')).toBeNull();
+    expect(dateField('March')).toBeNull();
+  });
 });
 
 describe('lifeSpan', () => {
   it('shows the years that are known', () => {
-    expect(lifeSpan({ birth_date: '1815-12-10T00:00:00', death_date: '1852-11-27T00:00:00' })).toBe('1815–1852');
-    expect(lifeSpan({ birth_date: '1815-12-10T00:00:00', death_date: null })).toBe('b. 1815');
+    expect(lifeSpan({ birth_date: '1815-12-10', death_date: '1852-11-27T00:00:00' })).toBe('1815–1852');
+    expect(lifeSpan({ birth_date: '1815-12-10', death_date: null })).toBe('b. 1815');
     expect(lifeSpan({ birth_date: null, death_date: '1852-11-27T00:00:00' })).toBe('d. 1852');
     expect(lifeSpan({ birth_date: null, death_date: null })).toBe('');
+    expect(lifeSpan({ birth_date: '--12-10', death_date: null })).toBe('');
   });
 });
 

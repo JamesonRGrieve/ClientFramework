@@ -2,7 +2,7 @@
 // The shared ratchet core (zephyrex/gates/ratchet.mjs), driven the way a ratchet script drives it:
 // a child Node process, run in a scratch directory that holds the baseline.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -75,7 +75,9 @@ describe('ratchet: several counts in a JSON baseline', () => {
   it('may only rise when higher is better', () => {
     seed('{ "covered": 10, "total": 12 }');
     expect(run('ratchet', { ...spec, keys: ['covered'], higherIsBetter: true, current: { covered: 9, total: 12 } })).toBe(1);
-    expect(run('ratchet', { ...spec, keys: ['covered'], higherIsBetter: true, current: { covered: 11, total: 12 } })).toBe(0);
+    expect(run('ratchet', { ...spec, keys: ['covered'], higherIsBetter: true, current: { covered: 11, total: 12 } })).toBe(
+      0,
+    );
   });
 });
 
@@ -188,7 +190,10 @@ describe('findings: a failure names what to fix', () => {
 /** Runs a script with this body in the scratch dir, with these environment variables; its status and stderr. */
 function runWithEnv(body: string, env: Record<string, string> = {}): { status: number; stderr: string } {
   const script = join(dir, 'core-under-test.mjs');
-  writeFileSync(script, `import { concurrencyFromEnv, runJsonReport } from '${CORE}';\n${body}\n`);
+  writeFileSync(
+    script,
+    `import { concurrencyFromEnv, jobsFromEnv, requireFreshWorkspaceDists, runJsonReport, runJsonReportAsync, runPool } from '${CORE}';\n${body}\n`,
+  );
   const child = spawnSync(process.execPath, [script], { cwd: dir, env: { ...process.env, ...env }, encoding: 'utf8' });
   return { status: child.status ?? -1, stderr: child.stderr };
 }
@@ -221,6 +226,80 @@ describe('concurrencyFromEnv: a worker count from the environment', () => {
   });
 });
 
+describe('jobsFromEnv: how many units a pooled ratchet runs at once', () => {
+  const read = (value?: string) =>
+    runWithEnv(`console.error(jobsFromEnv('t', 'T_JOBS', 2));`, value === undefined ? {} : { T_JOBS: value });
+
+  it.each([
+    [undefined, '2'],
+    ['', '2'],
+    ['1', '1'],
+    [' 3 ', '3'],
+  ])('%j gives %s', (value, expected) => {
+    const { status, stderr } = read(value);
+    expect(status).toBe(0);
+    expect(stderr.trim()).toBe(expected);
+  });
+
+  it.each(['0', '-1', 'auto', '1.5'])('rejects %j with status 2 and names the variable', (value) => {
+    const { status, stderr } = read(value);
+    expect(status).toBe(2);
+    expect(stderr).toContain(`T_JOBS must be a whole number, 1 or more; got "${value}"`);
+  });
+});
+
+describe('runPool: units at most `jobs` at a time, results in order', () => {
+  it('never runs more than `jobs` at once, and keeps the order of the units', () => {
+    const { status, stderr } = runWithEnv(`
+      let running = 0;
+      let most = 0;
+      const results = await runPool([30, 5, 20, 1, 10], 2, async (ms, index) => {
+        running++;
+        most = Math.max(most, running);
+        await new Promise((done) => setTimeout(done, ms));
+        running--;
+        return index;
+      });
+      console.error(JSON.stringify({ results, most }));
+    `);
+    expect(status).toBe(0);
+    expect(JSON.parse(stderr)).toEqual({ results: [0, 1, 2, 3, 4], most: 2 });
+  });
+
+  it('runs every unit when there are fewer units than jobs', () => {
+    const { stderr } = runWithEnv(`console.error(JSON.stringify(await runPool(['a'], 4, async (unit) => unit)));`);
+    expect(JSON.parse(stderr)).toEqual(['a']);
+  });
+});
+
+describe('runJsonReportAsync: the same report, without blocking', () => {
+  it('reads two reports written at once, each from its own file', () => {
+    const { status, stderr } = runWithEnv(`
+      const reports = await Promise.all([
+        runJsonReportAsync('t', 'sleep 0.2; echo "[1]" > {out}'),
+        runJsonReportAsync('t', 'echo "[2]" > {out}'),
+      ]);
+      console.error(JSON.stringify(reports));
+    `);
+    expect(status).toBe(0);
+    expect(JSON.parse(stderr)).toEqual([[1], [2]]);
+  });
+
+  it('fails a crash with status 2, as runJsonReport does', () => {
+    const crashed = runWithEnv(`await runJsonReportAsync('t', 'echo "no such file" >&2; exit 3');`);
+    expect(crashed.status).toBe(2);
+    expect(crashed.stderr).toContain('wrote no report (it crashed)');
+    expect(crashed.stderr).toContain('no such file');
+  });
+
+  it('says a killed tool was probably killed for memory', () => {
+    const killed = runWithEnv(`await runJsonReportAsync('t', 'echo working; kill -KILL $$');`);
+    expect(killed.status).toBe(2);
+    expect(killed.stderr).toContain('was killed');
+    expect(killed.stderr).toContain('working');
+  });
+});
+
 describe('runJsonReport: a tool that wrote no report', () => {
   it('says a silent or killed tool was probably killed for memory', () => {
     const silent = runWithEnv(`runJsonReport('t', 'true');`);
@@ -240,5 +319,66 @@ describe('runJsonReport: a tool that wrote no report', () => {
     expect(crashed.stderr).toContain('wrote no report (it crashed)');
     expect(crashed.stderr).toContain('no such file');
     expect(crashed.stderr).not.toContain('OOM');
+  });
+
+  it('names V8 heap limit, not the OOM killer, for a worker out of heap', () => {
+    const heap = runWithEnv(
+      `runJsonReport('t', 'echo "Error [ERR_WORKER_OUT_OF_MEMORY]: Worker terminated due to reaching memory limit: JS heap out of memory" >&2; exit 2');`,
+    );
+    expect(heap.status).toBe(2);
+    expect(heap.stderr).toContain("a worker reached V8's heap limit");
+    expect(heap.stderr).toContain('LINT_BATCH=4');
+    expect(heap.stderr).toContain('ERR_WORKER_OUT_OF_MEMORY');
+    expect(heap.stderr).not.toContain('OOM');
+  });
+});
+
+describe('requireFreshWorkspaceDists: package programs read their workspace siblings from dist/', () => {
+  const file = (path: string, seconds: number, text = ''): void => {
+    mkdirSync(join(dir, path, '..'), { recursive: true });
+    writeFileSync(join(dir, path), text);
+    utimesSync(join(dir, path), seconds, seconds);
+  };
+  /** A workspace package with a compile script, one source file at `source` seconds, and its dist/ stamp at `built` (none if undefined). */
+  const pkg = (name: string, source: number, built?: number): void => {
+    file(`packages/${name}/package.json`, 1000, JSON.stringify({ scripts: { compile: 'node c.mjs' } }));
+    file(`packages/${name}/src/index.ts`, source);
+    if (built !== undefined) {
+      file(`packages/${name}/dist/package.json`, built);
+    }
+  };
+  const check = () => runWithEnv(`requireFreshWorkspaceDists('t');`);
+
+  it('passes in an app (no packages/), and when every dist/ is newer than its source', () => {
+    expect(check().status).toBe(0);
+    pkg('zephyrex', 1000, 2000);
+    pkg('ai-prompts', 1000, 2000);
+    expect(check().status).toBe(0);
+  });
+
+  it('skips packages that build nothing, and the sources a compile leaves out', () => {
+    file('packages/docs/package.json', 1000, JSON.stringify({ scripts: {} }));
+    file('packages/docs/src/a.ts', 3000);
+    pkg('zephyrex', 1000, 2000);
+    for (const path of ['lib/a.test.ts', 'lib/a.stories.tsx', 'lib/a.mocks.ts', '__tests__/b.ts']) {
+      file(`packages/zephyrex/src/${path}`, 3000);
+    }
+    expect(check().status).toBe(0);
+  });
+
+  it('fails with status 2, naming each missing or stale package, a sibling as well as zephyrex', () => {
+    pkg('zephyrex', 1000, 2000);
+    pkg('ai-prompts', 1000);
+    pkg('conversations', 3000, 2000);
+    const { status, stderr } = check();
+    expect(status).toBe(2);
+    expect(stderr).toContain(
+      '2 workspace package(s) have a dist/ missing or older than src/: compile them first (pnpm compile:stale)',
+    );
+    expect(stderr).toContain('missing: packages/ai-prompts/dist');
+    expect(stderr).toContain(
+      'stale: packages/conversations (1 newer source file(s), first packages/conversations/src/index.ts)',
+    );
+    expect(stderr).not.toContain('packages/zephyrex');
   });
 });

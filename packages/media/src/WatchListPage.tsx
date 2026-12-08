@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { PageHeader } from 'zephyrex/ui/page-header';
 import { ChoiceChip } from 'zephyrex/ui/choice-chip';
 import { chipGroup } from 'zephyrex/hooks/chipKeys';
 import { type ReactElement, type ReactNode, type SyntheticEvent, useId, useState } from 'react';
@@ -13,7 +14,8 @@ import { Card, CardContent, CardDescription, CardTitle } from 'zephyrex/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from 'zephyrex/ui/dialog';
 import { Input } from 'zephyrex/ui/input';
 import { SkeletonRows } from 'zephyrex/ui/skeleton';
-import { useMediaSearch, usePick, useWatchListActions, useWatchLists, type WatchListActions } from './mediaApi';
+import { TypeAhead } from 'zephyrex/ui/type-ahead';
+import { useMediaSearcher, usePick, useWatchListActions, useWatchLists, type WatchListActions } from './mediaApi';
 import { everyoneOn, type MediaItem, type MediaPerson, type Title, titleLabel, type WatchList } from './mediaModel';
 
 const LINK = 'underline underline-offset-4';
@@ -213,75 +215,42 @@ function Tonight({ list, nameOf }: { list: WatchList; nameOf: NameOf }): ReactNo
 }
 
 function AddTitles({ list, actions }: { list: WatchList; actions: WatchListActions }): ReactNode {
-  const fieldId = useId();
-  const [typed, setTyped] = useState('');
-  const [query, setQuery] = useState<string | null>(null);
-  const found = useMediaSearch(query);
+  const search = useMediaSearcher();
   const write = useWrite();
   const onList = new Set(list.titles.map((title) => title.id));
-  const search = (event: SyntheticEvent): void => {
-    event.preventDefault();
-    setQuery(typed);
-  };
   return (
     <section aria-label='Add films' className='grid gap-3'>
       <search>
-        <form onSubmit={search} className='flex gap-2'>
-          <label htmlFor={fieldId} className='sr-only'>
-            Find a film
-          </label>
-          <div className='relative flex-1'>
-            <svg
-              aria-hidden='true'
-              viewBox='0 0 24 24'
-              className='pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 fill-none stroke-current stroke-2 text-muted-foreground'
-            >
-              <circle cx='11' cy='11' r='7' />
-              <path d='m20 20-3.5-3.5' />
-            </svg>
-            <Input
-              id={fieldId}
-              type='search'
-              value={typed}
-              onChange={(event) => setTyped(event.target.value)}
-              placeholder='Find a film to add'
-              className='pl-9'
-            />
-          </div>
-          <Button type='submit' variant='outline' disabled={typed.trim() === ''}>
-            Search
-          </Button>
-        </form>
+        <TypeAhead label='Find a film' placeholder='Find a film to add' search={search}>
+          {(results) => (
+            <ul aria-label='Search results' className='grid gap-2 sm:grid-cols-2'>
+              {results.map((item) => (
+                <li key={item.id} className='flex items-center gap-3 rounded-lg border p-2'>
+                  <Poster item={item} size='small' />
+                  <span className='min-w-0 flex-1 text-sm font-medium'>{titleLabel(item)}</span>
+                  {onList.has(item.id) ? (
+                    <span className='text-xs text-muted-foreground'>On the list</span>
+                  ) : (
+                    <Button
+                      type='button'
+                      size='sm'
+                      variant='outline'
+                      disabled={write.busy}
+                      aria-label={`Add ${titleLabel(item)}`}
+                      onClick={() =>
+                        write.run(actions.add(list, item.id), 'The film could not be added.', `${titleLabel(item)} added`)
+                      }
+                    >
+                      Add
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </TypeAhead>
       </search>
-      {found.error !== undefined && <Problem problem={found.error.message} />}
       <Problem problem={write.problem} />
-      {found.data?.length === 0 && <p className='text-sm text-muted-foreground'>Nothing in the catalogue by that name.</p>}
-      {(found.data ?? []).length > 0 && (
-        <ul aria-label='Search results' className='grid gap-2 sm:grid-cols-2'>
-          {(found.data ?? []).map((item) => (
-            <li key={item.id} className='flex items-center gap-3 rounded-lg border p-2'>
-              <Poster item={item} size='small' />
-              <span className='min-w-0 flex-1 text-sm font-medium'>{titleLabel(item)}</span>
-              {onList.has(item.id) ? (
-                <span className='text-xs text-muted-foreground'>On the list</span>
-              ) : (
-                <Button
-                  type='button'
-                  size='sm'
-                  variant='outline'
-                  disabled={write.busy}
-                  aria-label={`Add ${titleLabel(item)}`}
-                  onClick={() =>
-                    write.run(actions.add(list, item.id), 'The film could not be added.', `${titleLabel(item)} added`)
-                  }
-                >
-                  Add
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
     </section>
   );
 }
@@ -344,9 +313,8 @@ function TitleRow({
             Take off
           </Button>
         )}
-        <button
-          type='button'
-          aria-pressed={wanted}
+        <ChoiceChip
+          pressed={wanted}
           disabled={write.busy || me === undefined}
           aria-label={`Want ${label}`}
           onClick={() => write.run(actions.want(list, title.title_id, !wanted), 'That could not be saved.')}
@@ -354,10 +322,9 @@ function TitleRow({
         >
           <span aria-hidden='true'>{wanted ? '♥' : '♡'}</span>
           Want
-        </button>
-        <button
-          type='button'
-          aria-pressed={watched}
+        </ChoiceChip>
+        <ChoiceChip
+          pressed={watched}
           disabled={write.busy}
           aria-label={`Watched ${label}`}
           onClick={() => write.run(actions.watched(list, title.title_id, !watched), 'That could not be saved.')}
@@ -365,7 +332,7 @@ function TitleRow({
         >
           <span aria-hidden='true'>{watched ? '✓' : '○'}</span>
           Watched
-        </button>
+        </ChoiceChip>
       </div>
     </li>
   );
@@ -400,9 +367,9 @@ function Titles({
           On the list <span className='font-normal text-muted-foreground'>· {String(list.titles.length)}</span>
         </h2>
         {watchedCount > 0 && (
-          <button type='button' aria-pressed={showWatched} onClick={() => setShowWatched(!showWatched)} className={CHIP}>
+          <ChoiceChip pressed={showWatched} onClick={() => setShowWatched(!showWatched)} className={CHIP}>
             Show watched ({String(watchedCount)})
-          </button>
+          </ChoiceChip>
         )}
       </div>
       <ul aria-label='On the list' className='divide-y'>
@@ -630,28 +597,28 @@ export function WatchListPage({ people = [], wrapStart = (form) => form }: Watch
   };
   return (
     <div className='grid gap-6'>
-      <div className='flex flex-wrap items-end justify-between gap-3'>
-        <div className='grid gap-1'>
-          <h1 className='text-2xl font-semibold tracking-tight text-balance sm:text-3xl'>Watch-list</h1>
-          <p className='text-muted-foreground'>
-            The films you want to see together, and tonight’s pick: something everyone on the list wants to watch.
-          </p>
-        </div>
-        {list !== undefined && (
-          <Dialog open={starting} onOpenChange={setStarting}>
-            <DialogTrigger asChild>
-              <Button variant='outline'>New list</Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Start another list</DialogTitle>
-                <DialogDescription>For another group you watch with. You can share it once it is started.</DialogDescription>
-              </DialogHeader>
-              {wrapStart(<StartList actions={actions} onStarted={started} first={false} />)}
-            </DialogContent>
-          </Dialog>
-        )}
-      </div>
+      <PageHeader
+        title='Watch-list'
+        description='The films you want to see together, and tonight’s pick: something everyone on the list wants to watch.'
+        actions={
+          list !== undefined ? (
+            <Dialog open={starting} onOpenChange={setStarting}>
+              <DialogTrigger asChild>
+                <Button variant='outline'>New list</Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Start another list</DialogTitle>
+                  <DialogDescription>
+                    For another group you watch with. You can share it once it is started.
+                  </DialogDescription>
+                </DialogHeader>
+                {wrapStart(<StartList actions={actions} onStarted={started} first={false} />)}
+              </DialogContent>
+            </Dialog>
+          ) : undefined
+        }
+      />
       {lists.error !== undefined && (
         <LoadProblem what='your watch-lists' error={lists.error} onRetry={async () => lists.mutate()} />
       )}

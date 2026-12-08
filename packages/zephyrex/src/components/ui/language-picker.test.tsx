@@ -2,9 +2,10 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { LanguagePicker, canonicalLanguage, languageName } from './language-picker';
+import { LanguagePicker, canonicalLanguage, languageLabel, languageName } from './language-picker';
 
 const LEGACY = 'English_Canada';
+const OWN_NAMES = ['de', 'en', 'fr'];
 
 function Picker({ value, onChange }: { value: string | null; onChange: (tag: string | null) => void }): React.JSX.Element {
   return (
@@ -53,7 +54,35 @@ describe('languageName', () => {
   });
 });
 
+describe('languageLabel', () => {
+  it('names a language in itself, then in the page’s language', () => {
+    expect(languageLabel('fr', 'en')).toEqual({ label: 'Français (French)', names: ['Français', 'French'] });
+    expect(languageLabel('de', 'fr').label).toBe('Deutsch (allemand)');
+  });
+
+  it('gives one name when the two agree', () => {
+    expect(languageLabel('en', 'en')).toEqual({ label: 'English', names: ['English'] });
+  });
+});
+
 describe('LanguagePicker', () => {
+  it('finds a language by its own name or by the page’s name for it', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <span id='language'>Language</span>
+        <LanguagePicker value={null} onChange={vi.fn()} labelledBy='language' locale='en' languages={OWN_NAMES} />
+      </>,
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Language' }));
+    const search = screen.getByPlaceholderText('Search languages');
+    await user.type(search, 'deutsch');
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Deutsch (German)de']);
+    await user.clear(search);
+    await user.type(search, 'french');
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Français (French)fr']);
+  });
+
   it('stores the chosen tag', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
 import { http, HttpResponse } from 'msw';
-import { withZephyrexApi } from 'zephyrex/testing';
+import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import { TeamInvitations } from './TeamInvitations';
 
 const TEAM = 't-alpha';
@@ -34,7 +34,7 @@ const meta: Meta<typeof TeamInvitations> = {
       ],
     },
   },
-  decorators: [withZephyrexApi],
+  decorators: [withSignedIn, withZephyrexApi],
   args: { teamId: TEAM, teamName: 'Analytical Engines', roles: [USER_ROLE, ADMIN_ROLE] },
 };
 export default meta;

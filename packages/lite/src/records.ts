@@ -150,6 +150,87 @@ function listWindow(request: NextRequest): { offset: number; limit: number } {
   return { offset: read('offset', 0), limit: read('limit', DEFAULT_LIST_LIMIT) };
 }
 
+const MICROS_PER_MILLI = 1000;
+const MICROS_PER_MINUTE = 60_000_000;
+const MINUTES_PER_HOUR = 60;
+const FRACTION_DIGITS = 6;
+const CHANGED_SINCE = 'updated_at__after';
+/** How long `YYYY-MM-DDTHH:MM:SS` is: the part a real date and time must give back unchanged. */
+const SECONDS_LENGTH = 'YYYY-MM-DDTHH:MM:SS'.length;
+/** How long an offset suffix (`+01:00`) is. */
+const OFFSET_LENGTH = '+HH:MM'.length;
+const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/u;
+const FRACTION = /^\.\d{1,6}$/u;
+const OFFSET = /^[+-]\d{2}:\d{2}$/u;
+
+/**
+ * What follows the seconds of a timestamp, split into its fraction and its offset in minutes east of
+ * UTC: nothing (naive, read as UTC), `Z` or `±HH:MM`, after an optional fraction of up to 6 digits.
+ * Null for anything else.
+ */
+function fractionAndOffset(rest: string): { fraction: string; east: number } | null {
+  let fraction = rest;
+  let east = 0;
+  if (rest.endsWith('Z')) {
+    fraction = rest.slice(0, -1);
+  } else if (OFFSET.test(rest.slice(-OFFSET_LENGTH))) {
+    const offset = rest.slice(-OFFSET_LENGTH);
+    fraction = rest.slice(0, -OFFSET_LENGTH);
+    const [hours = 0, minutes = 0] = offset.slice(1).split(':').map(Number);
+    if (minutes >= MINUTES_PER_HOUR) {
+      return null;
+    }
+    east = (offset.startsWith('-') ? -1 : 1) * (hours * MINUTES_PER_HOUR + minutes);
+  }
+  return fraction === '' || FRACTION.test(fraction) ? { fraction: fraction.slice(1), east } : null;
+}
+
+/**
+ * Microseconds since the epoch of a timestamp as the framework reads one (naive UTC, `Z` or an
+ * offset); null for anything else, a date or time that doesn't exist among it.
+ */
+function stampMicros(text: string): number | null {
+  const head = text.slice(0, SECONDS_LENGTH);
+  const tail = fractionAndOffset(text.slice(SECONDS_LENGTH));
+  if (!DATE_TIME.test(head) || tail === null) {
+    return null;
+  }
+  const [day = '', time = ''] = head.split('T');
+  const [year = 0, month = 1, date = 1] = day.split('-').map(Number);
+  const [hours = 0, minutes = 0, seconds = 0] = time.split(':').map(Number);
+  // setUTCFullYear, unlike Date.UTC, keeps years 0 to 99 as they are.
+  const stamp = new Date(0);
+  stamp.setUTCFullYear(year, month - 1, date);
+  stamp.setUTCHours(hours, minutes, seconds, 0);
+  // A date or time that doesn't exist (2026-02-30, 25:00) rolls over; the framework refuses it, and so does this.
+  if (stamp.toISOString().slice(0, SECONDS_LENGTH) !== head) {
+    return null;
+  }
+  const fraction = Number(tail.fraction.padEnd(FRACTION_DIGITS, '0'));
+  return stamp.getTime() * MICROS_PER_MILLI + fraction - tail.east * MICROS_PER_MINUTE;
+}
+
+/**
+ * The request's `updated_at__after` in microseconds since the epoch, or null without one. An
+ * unreadable value is the framework's 422.
+ */
+function changedAfter(request: NextRequest): number | null {
+  const raw = request.nextUrl.searchParams.get(CHANGED_SINCE);
+  if (raw === null) {
+    return null;
+  }
+  const after = stampMicros(raw);
+  if (after === null) {
+    throw validationError(`${CHANGED_SINCE} must be a datetime`, CHANGED_SINCE);
+  }
+  return after;
+}
+
+/** The rows whose `updated_at` is strictly after `after` (every row when it is null). */
+function changedRows<Row extends RecordRow>(rows: Row[], after: number | null): Row[] {
+  return after === null ? rows : rows.filter((row) => row.updatedAt.getTime() * MICROS_PER_MILLI > after);
+}
+
 type Handler = (request: NextRequest, context: { params: Promise<Record<string, string>> }) => Promise<NextResponse>;
 
 /** `GET` and `POST` on the collection, as `owner` sees it. */
@@ -162,7 +243,8 @@ export function collectionRoutes<Row extends RecordRow, Create, Update>(
       try {
         const user = await owner(request);
         const { offset, limit } = listWindow(request);
-        const rows = await spec.list(user.id, request.nextUrl.searchParams);
+        const after = changedAfter(request);
+        const rows = changedRows(await spec.list(user.id, request.nextUrl.searchParams), after);
         const page = rows.slice(offset, offset + limit);
         const body = {
           [spec.plural]: page.map((row) => toDto(spec, row)),

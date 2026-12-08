@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { parseBirthday } from 'zephyrex/ui/birthday-input';
 import type { Lineage, Person } from './genealogyApi';
 
 const DATE_CHARS = 10;
@@ -8,16 +9,31 @@ const YEAR_CHARS = 4;
 export const personName = (person: Pick<Person, 'name'> | undefined): string =>
   person?.name === null || person?.name === undefined || person.name.trim() === '' ? 'Unnamed person' : person.name;
 
-/** The date part of a server datetime ("1900-03-12T00:00:00" → "1900-03-12"), as a date input holds it. */
-export const dateInput = (value: string | null): string => (value === null ? '' : value.slice(0, DATE_CHARS));
+/**
+ * A stored date as a date field holds it: YYYY-MM-DD, or --MM-DD without a year. birth_date is stored
+ * in those forms; death_date is a server datetime whose time is dropped ("1900-03-12T00:00:00" →
+ * "1900-03-12"). '' when there is none or it is unreadable.
+ */
+export function dateInput(value: string | null): string {
+  const date = value === null ? '' : value.slice(0, DATE_CHARS);
+  return parseBirthday(date) === null ? '' : date;
+}
 
-/** A date input's value as the server takes it: the date, or null when it is empty. */
-export const dateField = (value: string): string | null => (value === '' ? null : value);
+/** A date field's value as the server takes it: the date (a birthday may lack its year), or null when it is empty or unreadable. */
+export function dateField(value: string): string | null {
+  return parseBirthday(value) === null ? null : value;
+}
+
+/** A stored date's year as text, or '' without one. */
+function yearOf(value: string | null): string {
+  const year = parseBirthday(dateInput(value))?.year ?? null;
+  return year === null ? '' : String(year).padStart(YEAR_CHARS, '0');
+}
 
 /** "1900–1975", "b. 1900", "d. 1975", or '' when neither year is known. */
 export function lifeSpan({ birth_date: birth, death_date: death }: Pick<Person, 'birth_date' | 'death_date'>): string {
-  const born = birth === null ? '' : birth.slice(0, YEAR_CHARS);
-  const died = death === null ? '' : death.slice(0, YEAR_CHARS);
+  const born = yearOf(birth);
+  const died = yearOf(death);
   if (born !== '' && died !== '') {
     return `${born}–${died}`;
   }

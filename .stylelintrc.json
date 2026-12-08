@@ -6,6 +6,8 @@
     "selector-class-pattern": null,
     "no-empty-source": null,
     "import-notation": "string",
+    "media-query-no-invalid": [true, { "ignoreFunctions": ["/^(--)?theme$/"] }],
+    "no-invalid-position-declaration": [true, { "ignoreAtRules": ["utility"] }],
     "at-rule-prelude-no-invalid": [
       true,
       {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { PageHeader } from 'zephyrex/ui/page-header';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { AgentMemories } from '@zephyrex/ai-memories';
 import Link from 'next/link.js';
@@ -42,7 +43,7 @@ function Section({
 /** The prompts put into each of the agent's turns. */
 function AgentContext({ agentId }: { agentId: string }): ReactElement {
   const client = useClient();
-  const { data: links = [], mutate } = useAgentContextPrompts(agentId);
+  const { data: links = [] } = useAgentContextPrompts(agentId);
   const { remove } = useAgentContextPromptActions(agentId);
   return (
     <PromptLinks
@@ -50,7 +51,6 @@ function AgentContext({ agentId }: { agentId: string }): ReactElement {
       unlink={remove}
       link={async (promptId) => {
         await linkContextPrompt(client, agentId, promptId);
-        await mutate();
       }}
     />
   );
@@ -62,11 +62,7 @@ export function AgentPage({ params }: { params: Record<string, string> }): React
   const { data: agent, error, isLoading, mutate } = useAgent(agentId);
 
   if (error !== undefined) {
-    return (
-      <div className='p-4'>
-        <LoadProblem what='the agent' error={error} onRetry={mutate} />
-      </div>
-    );
+    return <LoadProblem className='m-4' what='the agent' error={error} onRetry={mutate} />;
   }
   if (agent === undefined || agent === null) {
     return (
@@ -81,12 +77,7 @@ export function AgentPage({ params }: { params: Record<string, string> }): React
 
   return (
     <main className='mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-10'>
-      <div className='grid gap-1'>
-        <Link href={AGENTS_PATH} className='text-sm text-muted-foreground underline'>
-          Agents
-        </Link>
-        <h1 className='text-3xl font-semibold'>{agent.name}</h1>
-      </div>
+      <PageHeader title={agent.name} back={{ href: AGENTS_PATH, label: 'Agents' }} />
       <Section title='Run it'>
         <TakeTurn agentId={agent.id} />
       </Section>

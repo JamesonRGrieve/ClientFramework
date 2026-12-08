@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { ChoiceChip } from 'zephyrex/ui/choice-chip';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { SkeletonRows } from 'zephyrex/ui/skeleton';
 import { Button } from '@jgrieve/forms/components/ui/button';
@@ -140,16 +141,14 @@ function MapFilters({
   onThroughFriends: (on: boolean) => void;
   onIncludeEnded: (on: boolean) => void;
 }): ReactElement {
-  const chip =
-    'rounded-full border px-3 py-1 text-sm transition-colors hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-foreground text-muted-foreground';
   return (
     <fieldset aria-label='Show on the map' className='min-w-0 flex flex-wrap gap-2'>
-      <button type='button' aria-pressed={throughFriends} className={chip} onClick={() => onThroughFriends(!throughFriends)}>
+      <ChoiceChip pressed={throughFriends} onClick={() => onThroughFriends(!throughFriends)}>
         Through friends
-      </button>
-      <button type='button' aria-pressed={includeEnded} className={chip} onClick={() => onIncludeEnded(!includeEnded)}>
+      </ChoiceChip>
+      <ChoiceChip pressed={includeEnded} onClick={() => onIncludeEnded(!includeEnded)}>
         Past relationships
-      </button>
+      </ChoiceChip>
     </fieldset>
   );
 }

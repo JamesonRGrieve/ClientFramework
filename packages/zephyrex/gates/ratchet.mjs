@@ -8,10 +8,10 @@
  * numbers; a missing baseline is initialised. Exit status: 0 held or improved, 1 regressed (or a
  * strict metric broke), 2 the measurement or the baseline could not be read.
  */
-import { execSync } from 'node:child_process';
-import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { exec as execCallback, execSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { isAbsolute, relative, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 
 const UPDATE = process.argv.slice(2).includes('--update');
 
@@ -31,16 +31,84 @@ export function runTool(command, options) {
   return exec(command, options).printed;
 }
 
-/** runTool, with how the tool ended: its exit status, the signal that killed it, whether it was silent. */
-function exec(command, { stderr = true, maxBuffer = 256 * 1024 * 1024 } = {}) {
+/** runTool without blocking, so a pool (runPool) can run several at once. */
+export async function runToolAsync(command, options) {
+  return (await execAsync(command, options)).printed;
+}
+
+const MAX_BUFFER = 256 * 1024 * 1024;
+
+/** How a tool ended: what it printed, its exit status, the signal that killed it, whether it was silent. */
+function ended(error, out, err, stderr) {
+  return {
+    printed: `${out}${stderr ? err : ''}`,
+    status:
+      error === null
+        ? 0
+        : typeof error.status === 'number'
+          ? error.status
+          : typeof error.code === 'number'
+            ? error.code
+            : null,
+    signal: error?.signal ?? null,
+    silent: `${out}${err}`.trim() === '',
+  };
+}
+
+/** runTool, with how the tool ended (see ended). */
+function exec(command, { stderr = true, maxBuffer = MAX_BUFFER } = {}) {
   try {
-    const printed = execSync(command, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer, shell: '/bin/bash' });
-    return { printed, status: 0, signal: null, silent: printed === '' };
+    const out = execSync(command, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer, shell: '/bin/bash' });
+    return ended(null, out, '', stderr);
   } catch (error) {
-    const out = error.stdout?.toString() ?? '';
-    const err = error.stderr?.toString() ?? '';
-    return { printed: `${out}${stderr ? err : ''}`, status: error.status ?? null, signal: error.signal ?? null, silent: `${out}${err}`.trim() === '' };
+    return ended(error, error.stdout?.toString() ?? '', error.stderr?.toString() ?? '', stderr);
   }
+}
+
+/** exec without blocking. */
+function execAsync(command, { stderr = true, maxBuffer = MAX_BUFFER } = {}) {
+  return new Promise((done) => {
+    const child = execCallback(command, { encoding: 'utf8', maxBuffer, shell: '/bin/bash' }, (error, out, err) =>
+      done(ended(error, out ?? '', err ?? '', stderr)),
+    );
+    child.stdin?.end();
+  });
+}
+
+/**
+ * How many units a pooled ratchet runs at once, from the environment variable `variable` (a whole
+ * number, 1 or more). Unset or empty gives `fallback`; anything else fails the ratchet with status 2.
+ */
+export function jobsFromEnv(name, variable, fallback) {
+  const value = (process.env[variable] ?? '').trim();
+  if (value === '') {
+    return fallback;
+  }
+  if (!/^[1-9]\d*$/.test(value)) {
+    return fail(name, [`${variable} must be a whole number, 1 or more; got "${value}".`], 2);
+  }
+  return Number(value);
+}
+
+/**
+ * Runs `task` over `units`, at most `jobs` at a time, starting them in order; the results come back
+ * in the order of `units`. A ratchet whose units ran one after another left most of a lane idle:
+ * 2026-12-07, zc-prof2 (4 cores), lint's 7 ESLint runs took 316 s at about 2 cores and
+ * type-coverage's 37 programs 277 s at one, so the whole check's tasks took 735 s. Two at a time
+ * (zc-pool1, 2026-12-08): type-coverage 165 s at 1763 MB; lint 224 s but 6956 MB, and the whole
+ * check's 15 tasks 8043 MB of an 8 GB lane, so lint's default stays at one.
+ */
+export async function runPool(units, jobs, task) {
+  const results = new Array(units.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < units.length) {
+      const index = next++;
+      results[index] = await task(units[index], index);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(jobs, units.length) }, worker));
+  return results;
 }
 
 /**
@@ -68,8 +136,22 @@ export function concurrencyFromEnv(name, variable, fallback) {
  * missing or unparsable report means the tool crashed, which fails the ratchet with status 2.
  */
 export function runJsonReport(name, command) {
-  const out = resolve(tmpdir(), `zephyrex-gates-${name}-${process.pid}.json`);
-  const { printed, status, signal, silent } = exec(command.replaceAll('{out}', `"${out}"`));
+  const out = reportPath(name);
+  return readReport(name, out, exec(command.replaceAll('{out}', `"${out}"`)));
+}
+
+/** runJsonReport without blocking, so a pool (runPool) can run several at once. */
+export async function runJsonReportAsync(name, command) {
+  const out = reportPath(name);
+  return readReport(name, out, await execAsync(command.replaceAll('{out}', `"${out}"`)));
+}
+
+let reports = 0;
+/** A temp path for one report; a counter keeps runs in one process apart. */
+const reportPath = (name) => resolve(tmpdir(), `zephyrex-gates-${name}-${process.pid}-${reports++}.json`);
+
+/** The report a tool wrote to `out`, parsed; a missing or unparsable one fails the ratchet with status 2. */
+function readReport(name, out, { printed, status, signal, silent }) {
   if (!existsSync(out)) {
     // Killed outright (SIGKILL, or a shell's 137), or gone without a word: the kernel's OOM killer
     // is the usual cause, and it leaves the tool no chance to say so.
@@ -84,7 +166,20 @@ export function runJsonReport(name, command) {
         2,
       );
     }
-    fail(name, [`FAIL: the tool wrote no report (it crashed). End of its output:`, printed.slice(-2000)], 2);
+    // A worker past V8's heap limit (ERR_WORKER_OUT_OF_MEMORY) is not the cgroup's OOM killer:
+    // memory is free, one heap is full. ESLint then exits 2 without a report.
+    const heap = /JS heap out of memory|ERR_WORKER_OUT_OF_MEMORY/.test(printed);
+    fail(
+      name,
+      [
+        heap
+          ? `FAIL: the tool wrote no report: a worker reached V8's heap limit (memory was not the cgroup's). Lint: fewer packages per run (LINT_BATCH=4).`
+          : 'FAIL: the tool wrote no report (it crashed).',
+        'End of its output:',
+        printed.slice(-2000),
+      ],
+      2,
+    );
   }
   const raw = readFileSync(out, 'utf8');
   rmSync(out);
@@ -93,6 +188,75 @@ export function runJsonReport(name, command) {
     return JSON.parse(raw.slice(Math.max(0, raw.search(/[[{]/))));
   } catch (error) {
     return fail(name, ['could not parse the tool JSON report:', error.message, raw.slice(0, 1000)], 2);
+  }
+}
+
+/** Whether a workspace package builds a dist/: its package.json has a compile script. */
+function compiles(dir) {
+  try {
+    return JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).scripts?.compile !== undefined;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The workspace packages (packages/*, with a src/ and a compile script) whose dist/ is missing or
+ * older than a source file it compiles from, each as `{ dir, built, newer }`: `built` is 0 for a
+ * missing dist/, `newer` the newer source files. finish-dist writes dist/package.json after tsc, so
+ * its mtime stamps the whole build. An app, with no packages/, has none.
+ */
+export function staleWorkspaceDists(root = '.') {
+  const packages = join(root, 'packages');
+  if (!existsSync(packages)) {
+    return [];
+  }
+  // What a compile reads (tsconfig.compile.json, tsconfig.package.compile.json): no tests,
+  // stories, mock servers or docs.
+  const compiled = (file) => /\.(tsx?|css)$/.test(file) && !/\.(test|stories|mocks)\.tsx?$/.test(file);
+  return readdirSync(packages, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => join(packages, entry.name))
+    .filter((dir) => existsSync(join(dir, 'src')) && compiles(dir))
+    .map((dir) => {
+      const stamp = join(dir, 'dist/package.json');
+      const built = existsSync(stamp) ? statSync(stamp).mtimeMs : 0;
+      const newer = readdirSync(join(dir, 'src'), { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile() && compiled(entry.name) && !entry.parentPath.includes('__tests__'))
+        .map((entry) => join(entry.parentPath, entry.name))
+        .filter((file) => statSync(file).mtimeMs > built);
+      return { dir: relative(root, dir), built, newer: newer.map((file) => relative(root, file)) };
+    })
+    .filter((pkg) => pkg.built === 0 || pkg.newer.length > 0);
+}
+
+/**
+ * Fails the ratchet with status 2 when any workspace package's dist/ is missing or stale. Each
+ * package program reads its workspace siblings, zephyrex among them, from their declarations
+ * (tsconfig.package.json), so a stale dist/ leaves exports unresolved and moves the lint,
+ * type-coverage and tsc counts with no error of its own (2026-12-07: zc-chk3 lint 130 -> 298 on a
+ * two-day-old zephyrex dist/; zc-merge6 lint 130 -> 224 and 22 tsc errors with four packages'
+ * dist/ missing). `pnpm check` compiles the stale ones first; this catches a ratchet run on its own.
+ */
+export function requireFreshWorkspaceDists(name, root = '.') {
+  const stale = staleWorkspaceDists(root);
+  if (stale.length > 0) {
+    fail(
+      name,
+      [
+        `FAIL: ${stale.length} workspace package(s) have a dist/ missing or older than src/: compile them first (pnpm compile:stale).`,
+        'Package programs read their workspace siblings from dist/, so a stale one moves this count.',
+        ...stale
+          .slice(0, 10)
+          .map((pkg) =>
+            pkg.built === 0
+              ? `  missing: ${pkg.dir}/dist`
+              : `  stale: ${pkg.dir} (${pkg.newer.length} newer source file(s), first ${pkg.newer[0]})`,
+          ),
+        ...(stale.length > 10 ? [`  and ${stale.length - 10} more`] : []),
+      ],
+      2,
+    );
   }
 }
 

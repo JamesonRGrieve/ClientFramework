@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
 import { expect, within } from 'storybook/test';
-import { withZephyrexApi } from 'zephyrex/testing';
+import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import { genealogyHandlers, polyculeFixture } from './genealogy.mocks';
 import { type CardSection, PersonCard } from './PersonCard';
 
@@ -40,7 +40,7 @@ const meta: Meta<typeof PersonCard> = {
   component: PersonCard,
   tags: ['autodocs'],
   parameters: { layout: 'padded', msw: { handlers: genealogyHandlers(store) } },
-  decorators: [withZephyrexApi],
+  decorators: [withSignedIn, withZephyrexApi],
   args: { personId: 'ben', sections: SECTIONS, title: 'Ben’s card' },
 };
 export default meta;

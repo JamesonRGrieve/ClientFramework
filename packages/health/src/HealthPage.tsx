@@ -3,6 +3,7 @@
 
 import Link from 'next/link.js';
 import type { ReactElement } from 'react';
+import { PageHeader } from 'zephyrex/ui/page-header';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { minutesLabel } from './fields';
 import { useRecords } from './healthApi';
@@ -48,7 +49,7 @@ export function HealthPage(): ReactElement {
 
   return (
     <main className='mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-10'>
-      <h1 className='text-2xl font-semibold tracking-tight text-balance sm:text-3xl'>Health</h1>
+      <PageHeader title='Health' />
       <div className='grid gap-4 sm:grid-cols-2'>
         <Figure
           title='Activity'

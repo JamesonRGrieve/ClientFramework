@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { PageHeader } from 'zephyrex/ui/page-header';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { type ReactElement, type ReactNode, type SyntheticEvent, useId, useState } from 'react';
 import { useClient, writeProblem } from 'zephyrex';
@@ -258,12 +259,10 @@ export function MeetInTheMiddle({ known = [] }: MeetInTheMiddleProps): ReactNode
   };
   return (
     <div className='grid gap-6'>
-      <div className='grid gap-1'>
-        <h1 className='text-2xl font-semibold tracking-tight text-balance sm:text-3xl'>Meet in the middle</h1>
-        <p className='text-muted-foreground'>
-          The point halfway between everyone, how long each of you takes to get there, and places to meet nearby.
-        </p>
-      </div>
+      <PageHeader
+        title='Meet in the middle'
+        description='The point halfway between everyone, how long each of you takes to get there, and places to meet nearby.'
+      />
       {/* Once there is a result, the form sits beside it on a wide screen, so the map is in view. */}
       <div className={found === null ? 'grid gap-6' : 'grid items-start gap-6 xl:grid-cols-[24rem_minmax(0,1fr)]'}>
         <form

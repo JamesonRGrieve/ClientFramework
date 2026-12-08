@@ -113,10 +113,35 @@ export function languageName(tag: string, locale?: string): string {
   }
 }
 
+/** Text with its first letter capitalised as `tag`'s language does it (français → Français). */
+function capitalised(text: string, tag: string): string {
+  const [first = '', ...rest] = text;
+  try {
+    return first.toLocaleUpperCase(tag) + rest.join('');
+  } catch {
+    return text;
+  }
+}
+
 /**
- * A searchable single choice of language, named in the person's own language, storing a BCP 47 tag
- * in canonical case (`null` for none). It offers only tags the server accepts. A stored value from
- * before the server checked tags is shown as it is, and stays selectable, rather than blanked.
+ * How the picker labels a tag: in its own language, then in `locale`'s ("Français (French)"), so a
+ * person who can't read the page's language still finds theirs. When the two agree ("English" in
+ * English) or the browser can't name the tag in itself, the one name.
+ */
+export function languageLabel(tag: string, locale?: string): { label: string; names: string[] } {
+  const name = languageName(tag, locale);
+  const own = capitalised(languageName(tag, tag), tag);
+  if (own === tag || own.toLocaleLowerCase(tag) === name.toLocaleLowerCase(tag)) {
+    return { label: name, names: [name] };
+  }
+  return { label: `${own} (${name})`, names: [own, name] };
+}
+
+/**
+ * A searchable single choice of language, storing a BCP 47 tag in canonical case (`null` for none).
+ * Each language is named in itself and in the page's language, and a search matches either. It offers
+ * only tags the server accepts. A stored value from before the server checked tags is shown as it is,
+ * and stays selectable, rather than blanked.
  */
 export function LanguagePicker({
   value,
@@ -140,10 +165,14 @@ export function LanguagePicker({
 }): ReactElement {
   const [open, setOpen] = useState(false);
   const offered = [...new Set(languages.map(canonicalLanguage).filter((tag): tag is string => tag !== null))];
-  const options = offered.map((tag) => ({ tag, name: languageName(tag, locale) }));
+  const options = offered.map((tag) => ({ tag, ...languageLabel(tag, locale) }));
   // An older stored value the list doesn't hold, valid or not: first, under its own words.
   if (value !== null && value !== '' && !offered.includes(value)) {
-    options.unshift({ tag: value, name: canonicalLanguage(value) === null ? value : languageName(value, locale) });
+    options.unshift(
+      canonicalLanguage(value) === null
+        ? { tag: value, label: value, names: [value] }
+        : { tag: value, ...languageLabel(value, locale) },
+    );
   }
   const chosen = options.find((option) => option.tag === value);
   const choose = (tag: string | null): void => {
@@ -163,7 +192,7 @@ export function LanguagePicker({
           className={cn('w-full justify-between font-normal sm:w-72', className)}
         >
           <span className={cn('truncate', chosen === undefined && 'text-muted-foreground')}>
-            {chosen?.name ?? 'Choose a language'}
+            {chosen?.label ?? 'Choose a language'}
           </span>
           <ChevronsUpDown aria-hidden='true' className='size-4 shrink-0 opacity-50' />
         </Button>
@@ -180,14 +209,9 @@ export function LanguagePicker({
                 </CommandItem>
               )}
               {options.map((option) => (
-                <CommandItem
-                  key={option.tag}
-                  value={option.tag}
-                  keywords={[option.name]}
-                  onSelect={() => choose(option.tag)}
-                >
+                <CommandItem key={option.tag} value={option.tag} keywords={option.names} onSelect={() => choose(option.tag)}>
                   <Check aria-hidden='true' className={cn('size-4', option.tag === value ? 'opacity-100' : 'opacity-0')} />
-                  {option.name}
+                  {option.label}
                   <span className='ml-auto text-xs text-muted-foreground'>{option.tag}</span>
                 </CommandItem>
               ))}

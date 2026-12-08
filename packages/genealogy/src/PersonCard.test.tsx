@@ -19,6 +19,7 @@ const SECTIONS: readonly CardSection[] = [
 ];
 
 const VERSION = '2026-01-01T00:00:00';
+const ADD_TO_CARD = 'Add to the card';
 
 function withCard(): Store {
   const store = polyculeFixture();
@@ -94,7 +95,7 @@ describe('PersonCard', () => {
     const view = renderGenealogy(<PersonCard personId='ben' sections={sections} />, store);
     // An empty section waits in the "Add to the card" row until it is chosen.
     await user.click(
-      within(await view.findByRole('group', { name: 'Add to the card' })).getByRole('button', { name: /Personality/ }),
+      within(await view.findByRole('group', { name: ADD_TO_CARD })).getByRole('button', { name: /Personality/ }),
     );
     const personality = await view.findByRole('region', { name: 'Personality' });
     // Short codes are a grid to pick from.
@@ -110,6 +111,40 @@ describe('PersonCard', () => {
     await user.click(within(personality).getByRole('button', { name: 'Save' }));
     await vi.waitFor(() => {
       expect(within(personality).getByRole('listitem')).toHaveTextContent('ENFP');
+    });
+  });
+
+  it('adds a size through the size-key input, storing the catalogue label, with a number keypad for ring and shoe', async () => {
+    const store = withCard();
+    const user = userEvent.setup();
+    const sections: readonly CardSection[] = [
+      SECTIONS[0] ?? { name: 'allergies', title: 'Allergies', fields: [] },
+      {
+        name: 'sizes',
+        title: 'Sizes',
+        fields: [
+          { label: 'ring', units: ['US', 'EU'] },
+          { label: 'shirt', units: ['US', 'EU'] },
+        ],
+      },
+    ];
+    const view = renderGenealogy(<PersonCard personId='ben' sections={sections} />, store);
+    await user.click(within(await view.findByRole('group', { name: ADD_TO_CARD })).getByRole('button', { name: /Sizes/ }));
+    const form = within(await view.findByRole('region', { name: 'Sizes' })).getByRole('form', { name: 'Add to Sizes' });
+    expect(within(form).getByLabelText('Size of')).toHaveValue('Ring');
+    expect(within(form).getByLabelText('Size')).toHaveAttribute('inputmode', 'decimal');
+    await user.click(
+      within(within(form).getByRole('radiogroup', { name: 'Suggested sizes' })).getByRole('radio', { name: 'Shirt' }),
+    );
+    expect(within(form).getByLabelText('Size')).toHaveAttribute('inputmode', 'text');
+    await user.click(
+      within(within(form).getByRole('radiogroup', { name: 'Suggested sizes' })).getByRole('radio', { name: 'Ring' }),
+    );
+    await user.type(within(form).getByLabelText('Size'), '7');
+    await user.selectOptions(within(form).getByLabelText('Unit'), 'EU');
+    await user.click(within(form).getByRole('button', { name: 'Add' }));
+    await vi.waitFor(() => {
+      expect(store.attributes?.at(-1)).toMatchObject({ category: 'sizes', label: 'ring', value: '7', unit: 'EU' });
     });
   });
 
@@ -137,7 +172,7 @@ describe('PersonCard', () => {
     const view = renderGenealogy(<PersonCard personId='ben' sections={sections} />, store);
     // An empty section waits in the "Add to the card" row until it is chosen.
     await user.click(
-      within(await view.findByRole('group', { name: 'Add to the card' })).getByRole('button', { name: /Personality/ }),
+      within(await view.findByRole('group', { name: ADD_TO_CARD })).getByRole('button', { name: /Personality/ }),
     );
     const personality = await view.findByRole('region', { name: 'Personality' });
     const mind = within(personality).getByRole('group', { name: 'Extraversion or Introversion' });

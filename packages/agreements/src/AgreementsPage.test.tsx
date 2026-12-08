@@ -12,6 +12,7 @@ const PEOPLE = [
   { userId: ALEX_ID, name: 'Alex' },
   { userId: SAM_ID, name: 'Sam' },
 ];
+const DATE_AND_PEOPLE = 'Date and people';
 
 describe('listed', () => {
   it('joins names the way a sentence does', () => {
@@ -101,7 +102,7 @@ describe('AgreementsPage', () => {
     const store = agreementsFixture();
     const user = userEvent.setup();
     const view = renderAgreements(createElement(AgreementsPage, { people: PEOPLE, kinds: HOUSE_KINDS }), store);
-    const toggles = await view.findAllByRole('button', { name: 'Date and people' });
+    const toggles = await view.findAllByRole('button', { name: DATE_AND_PEOPLE });
     await user.click(nth(toggles, 1));
     await user.click(view.getByRole('button', { name: 'Add Sam' }));
     await vi.waitFor(() => {
@@ -120,11 +121,23 @@ describe('AgreementsPage', () => {
     });
   });
 
+  it('says so when the person added can no longer be seen, and adds nobody', async () => {
+    const store = agreementsFixture();
+    // Sam left the team after the page loaded: the server answers 404, as if Sam had no account.
+    store.unseen = [SAM_ID];
+    const user = userEvent.setup();
+    const view = renderAgreements(createElement(AgreementsPage, { people: PEOPLE, kinds: HOUSE_KINDS }), store);
+    await user.click(nth(await view.findAllByRole('button', { name: DATE_AND_PEOPLE }), 1));
+    await user.click(view.getByRole('button', { name: 'Add Sam' }));
+    expect(await view.findByText('User not found')).toBeInTheDocument();
+    expect(store.agreements[0]?.parties.map((p) => p.user_id)).not.toContain(SAM_ID);
+  });
+
   it('deletes an agreement for everyone, with a moment to take it back', async () => {
     const store = agreementsFixture();
     const user = userEvent.setup();
     const view = renderAgreements(createElement(AgreementsPage, { people: PEOPLE, kinds: HOUSE_KINDS }), store);
-    const toggles = await view.findAllByRole('button', { name: 'Date and people' });
+    const toggles = await view.findAllByRole('button', { name: DATE_AND_PEOPLE });
     await user.click(nth(toggles, 1));
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await user.click(view.getByRole('button', { name: 'Delete it for everyone' }));

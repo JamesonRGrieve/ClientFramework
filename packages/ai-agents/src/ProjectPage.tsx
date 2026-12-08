@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { PageHeader } from 'zephyrex/ui/page-header';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { useConversations } from '@zephyrex/conversations';
@@ -177,7 +178,7 @@ function ProjectDetails({ project }: { project: Project }): ReactElement {
 function ProjectConversations({ projectId }: { projectId: string }): ReactElement {
   const client = useClient();
   const id = useId();
-  const { data: filed = [], mutate: refreshFiled } = useProjectConversations(projectId);
+  const { data: filed = [] } = useProjectConversations(projectId);
   const { data: conversations = [] } = useConversations();
   const { unfile } = useProjectLinkActions(projectId);
   const [chosen, setChosen] = useState(TOP_LEVEL);
@@ -196,7 +197,6 @@ function ProjectConversations({ projectId }: { projectId: string }): ReactElemen
     settle(
       (async (): Promise<undefined> => {
         await fileConversation(client, projectId, chosen);
-        await refreshFiled();
         setChosen(TOP_LEVEL);
         return undefined;
       })(),
@@ -261,7 +261,7 @@ function ProjectConversations({ projectId }: { projectId: string }): ReactElemen
 /** The prompts put into the context of the project's conversations. */
 function ProjectContext({ projectId }: { projectId: string }): ReactElement {
   const client = useClient();
-  const { data: links = [], mutate } = useProjectContextPrompts(projectId);
+  const { data: links = [] } = useProjectContextPrompts(projectId);
   const { unlinkPrompt } = useProjectLinkActions(projectId);
   return (
     <PromptLinks
@@ -269,7 +269,6 @@ function ProjectContext({ projectId }: { projectId: string }): ReactElement {
       unlink={unlinkPrompt}
       link={async (promptId) => {
         await linkProjectPrompt(client, projectId, promptId);
-        await mutate();
       }}
     />
   );
@@ -281,11 +280,7 @@ export function ProjectPage({ params }: { params: Record<string, string> }): Rea
   const { data: project, error, isLoading, mutate } = useProject(projectId);
 
   if (error !== undefined) {
-    return (
-      <div className='p-4'>
-        <LoadProblem what='the project' error={error} onRetry={mutate} />
-      </div>
-    );
+    return <LoadProblem className='m-4' what='the project' error={error} onRetry={mutate} />;
   }
   if (project === undefined || project === null) {
     return (
@@ -300,13 +295,11 @@ export function ProjectPage({ params }: { params: Record<string, string> }): Rea
 
   return (
     <main className='mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-10'>
-      <div className='grid gap-1'>
-        <Link href={PROJECTS_PATH} className='text-sm text-muted-foreground underline'>
-          Projects
-        </Link>
-        <h1 className='text-3xl font-semibold'>{project.name}</h1>
-        {(project.description ?? '') !== '' && <p className='text-muted-foreground'>{project.description}</p>}
-      </div>
+      <PageHeader
+        title={project.name}
+        back={{ href: PROJECTS_PATH, label: 'Projects' }}
+        description={(project.description ?? '') === '' ? undefined : project.description}
+      />
       <Card>
         <CardHeader>
           <CardTitle>Conversations</CardTitle>

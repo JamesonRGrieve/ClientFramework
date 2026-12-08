@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
 import { http, HttpResponse } from 'msw';
-import { withZephyrexApi } from 'zephyrex/testing';
+import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import { API_KEYS_ENDPOINT, type ApiKey, ApiKeys } from './ApiKeys';
 
 const listing = (keys: ApiKey[]) => ({
@@ -17,7 +17,7 @@ const meta: Meta<typeof ApiKeys> = {
   component: ApiKeys,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },
-  decorators: [withZephyrexApi],
+  decorators: [withSignedIn, withZephyrexApi],
 };
 export default meta;
 

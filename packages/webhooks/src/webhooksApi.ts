@@ -3,7 +3,17 @@
 
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse } from 'swr';
-import { ApiError, type GuardedSave, serverInstant, useClient, useGuardedSave, type ZephyrexClient } from 'zephyrex';
+import {
+  ApiError,
+  type GuardedSave,
+  recordApi,
+  serverInstant,
+  useClient,
+  useGuardedSave,
+  useList,
+  useProtectedKey,
+  type ZephyrexClient,
+} from 'zephyrex';
 import { z } from 'zod';
 
 export const SUBSCRIPTION_ENDPOINT = '/v1/webhook-subscription';
@@ -51,21 +61,33 @@ export const DeliverySchema = z.object({
 });
 export type Delivery = z.infer<typeof DeliverySchema>;
 
-/** What a new subscription is made from. */
-export interface NewSubscription {
+/** What a new subscription is made from. A type, not an interface: it is sent as a JSON body, whose type needs an index signature. */
+export type NewSubscription = {
   target_url: string;
   event_types: string;
   secret: string;
   active: boolean;
-}
+};
 
 /** A subscription as it is edited: a new secret may be set, though none is ever read back. */
 const EditableSubscriptionSchema = SubscriptionSchema.extend({ secret: z.string().optional() });
 export type EditableSubscription = z.infer<typeof EditableSubscriptionSchema>;
 
+/** What a change to a subscription may send: its address, its events, whether it is on, and a new secret. */
+type SubscriptionChanges = Partial<Pick<EditableSubscription, 'target_url' | 'event_types' | 'active' | 'secret'>>;
+
 const SubscriptionEnvelopeSchema = z.object({ webhook_subscription: SubscriptionSchema });
 
-const subscriptionPath = (id: string): string => `${SUBSCRIPTION_ENDPOINT}/${encodeURIComponent(id)}`;
+/**
+ * The subscription writes. The secret is write-only: it goes into a new subscription or a change,
+ * never into the row read back.
+ */
+const subscriptionRecords = recordApi<Subscription, NewSubscription, SubscriptionChanges>({
+  endpoint: SUBSCRIPTION_ENDPOINT,
+  resource: 'webhook_subscription',
+  schema: SubscriptionSchema,
+});
+
 /** Where a delivery with no timestamp sorts: after every other. */
 const NO_TIME = '1970-01-01T00:00:00';
 const queuedAt = ({ created_at: created, next_attempt_at: next }: Delivery): number =>
@@ -74,18 +96,15 @@ const newestFirst = (a: Delivery, b: Delivery): number => queuedAt(b) - queuedAt
 
 /** The user's subscriptions. */
 export function useSubscriptions(): SWRResponse<Subscription[], Error> {
-  const client = useClient();
-  return useSWR<Subscription[], Error>(client.url(SUBSCRIPTION_ENDPOINT), async () =>
-    client.list(SUBSCRIPTION_ENDPOINT, 'webhook_subscriptions', SubscriptionSchema),
-  );
+  return useList(SUBSCRIPTION_ENDPOINT, 'webhook_subscriptions', SubscriptionSchema);
 }
 
 /** One subscription, or `null` when it doesn't exist or isn't the user's (the server answers 404 for both). */
 export function useSubscription(id: string): SWRResponse<Subscription | null, Error> {
   const client = useClient();
-  return useSWR<Subscription | null, Error>(client.url(subscriptionPath(id)), async () => {
+  return useSWR<Subscription | null, Error>(useProtectedKey(subscriptionRecords.path(id)), async () => {
     try {
-      return SubscriptionEnvelopeSchema.parse(await client.get(subscriptionPath(id))).webhook_subscription;
+      return SubscriptionEnvelopeSchema.parse(await client.get(subscriptionRecords.path(id))).webhook_subscription;
     } catch (error) {
       if (error instanceof ApiError && error.status === HTTP_NOT_FOUND) {
         return null;
@@ -97,20 +116,16 @@ export function useSubscription(id: string): SWRResponse<Subscription | null, Er
 
 /** A subscription's deliveries, newest first, read again every few seconds. */
 export function useDeliveries(subscriptionId: string): SWRResponse<Delivery[], Error> {
-  const client = useClient();
-  const params = { webhook_subscription_id: subscriptionId };
-  return useSWR<Delivery[], Error>(
-    client.url(DELIVERY_ENDPOINT, params),
-    async () => (await client.list(DELIVERY_ENDPOINT, 'webhook_deliveries', DeliverySchema, params)).sort(newestFirst),
-    { refreshInterval: DELIVERY_REFRESH_MS },
-  );
+  return useList(DELIVERY_ENDPOINT, 'webhook_deliveries', DeliverySchema, {
+    params: { webhook_subscription_id: subscriptionId },
+    sort: newestFirst,
+    swr: { refreshInterval: DELIVERY_REFRESH_MS },
+  });
 }
 
 /** Subscribes the user; resolves to what the server stored (without the secret). */
 export async function createSubscription(client: ZephyrexClient, subscription: NewSubscription): Promise<Subscription> {
-  // Spread to a plain object: an interface isn't known to fit a JSON body, its copy is.
-  const body = { webhook_subscription: { ...subscription } };
-  return SubscriptionEnvelopeSchema.parse(await client.post(SUBSCRIPTION_ENDPOINT, body)).webhook_subscription;
+  return subscriptionRecords.create(client, subscription);
 }
 
 export interface SubscriptionActions {
@@ -120,24 +135,25 @@ export interface SubscriptionActions {
   remove: GuardedSave<Subscription>;
 }
 
-/** The writes to subscription `id`, each refreshing the subscriptions (and the subscription) shown. */
+/**
+ * The writes to subscription `id`. The subscriptions listed take each write through themselves; the
+ * subscription shown is read again after a change.
+ */
 export function useSubscriptionActions(id: string): SubscriptionActions {
   const client = useClient();
-  const { mutate: refreshSubscriptions } = useSubscriptions();
   const { mutate: refreshSubscription } = useSubscription(id);
   const update = useCallback(
     async (seen: EditableSubscription, changes: Partial<EditableSubscription>): Promise<void> => {
-      await client.put(subscriptionPath(seen.id), { webhook_subscription: changes }, seen);
-      await Promise.all([refreshSubscriptions(), refreshSubscription()]);
+      await subscriptionRecords.update(client, seen, changes);
+      await refreshSubscription();
     },
-    [client, refreshSubscriptions, refreshSubscription],
+    [client, refreshSubscription],
   );
   const remove = useCallback(
     async (seen: Subscription): Promise<void> => {
-      await client.delete(subscriptionPath(seen.id), seen);
-      await refreshSubscriptions();
+      await subscriptionRecords.remove(client, seen);
     },
-    [client, refreshSubscriptions],
+    [client],
   );
   return {
     update: useGuardedSave(update, EditableSubscriptionSchema),

@@ -46,3 +46,16 @@ export const Chosen: Story = { render: () => <Language initial='en-CA' /> };
 
 /** A value stored before the server checked tags: shown as it is, still selectable. */
 export const OlderValue: Story = { render: () => <Language initial='English_Canada' /> };
+
+/** Found by its own name: someone who can't read the page's language types "Deutsch". */
+export const OwnName: Story = {
+  render: () => <Language initial={null} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('combobox', { name: 'Language' }));
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.type(body.getByPlaceholderText('Search languages'), 'deutsch');
+    await userEvent.click(body.getByRole('option', { name: /Deutsch \(German\)/ }));
+    await expect(canvas.getByText('de')).toBeInTheDocument();
+  },
+};

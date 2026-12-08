@@ -16,14 +16,16 @@ const tabs: ManagementTab[] = [
   { id: 'plain', label: 'Plain', component: Plain },
   { id: 'admin', label: 'Admin', component: AdminOnly, requireRole: 'admin' },
   { id: 'owner', label: 'Owner', component: Owner, requireRole: 'superadmin' },
+  { id: 'ops', label: 'Ops', component: Owner, requireRole: 'root' },
 ];
 
 describe('visibleTabs', () => {
   it('shows role-free tabs to everyone and gated tabs only to that role', () => {
     const ids = (role: Parameters<typeof visibleTabs>[1]): string[] => visibleTabs(tabs, role).map((tab) => tab.id);
-    expect(ids({ isAdmin: false, isSuperAdmin: false, roleId: null })).toEqual(['plain']);
-    expect(ids({ isAdmin: true, isSuperAdmin: false, roleId: ADMIN_ROLE_ID })).toEqual(['plain', 'admin']);
-    expect(ids({ isAdmin: true, isSuperAdmin: true, roleId: null })).toEqual(['plain', 'admin', 'owner']);
+    expect(ids({ isAdmin: false, isSuperAdmin: false, isRoot: false, roleId: null })).toEqual(['plain']);
+    expect(ids({ isAdmin: true, isSuperAdmin: false, isRoot: false, roleId: ADMIN_ROLE_ID })).toEqual(['plain', 'admin']);
+    expect(ids({ isAdmin: true, isSuperAdmin: true, isRoot: false, roleId: null })).toEqual(['plain', 'admin', 'owner']);
+    expect(ids({ isAdmin: false, isSuperAdmin: false, isRoot: true, roleId: null })).toEqual(['plain', 'ops']);
   });
 
   it('anchors each tab for linking', () => {

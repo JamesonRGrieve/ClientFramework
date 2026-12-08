@@ -2,6 +2,7 @@
 'use client';
 
 import { PersonAvatar } from 'zephyrex/ui/person-avatar';
+import { ChoiceChip } from 'zephyrex/ui/choice-chip';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { SkeletonRows } from 'zephyrex/ui/skeleton';
 import Link from 'next/link.js';
@@ -52,9 +53,6 @@ function PersonLink({ id, people }: { id: string; people: ReadonlyMap<string, Pe
   );
 }
 
-const CHIP =
-  'rounded-full border px-3 py-1 text-sm text-muted-foreground transition-colors hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-foreground';
-
 /**
  * A person's polycule: everyone they reach through partnerships, or the kinds of tie the app's
  * options walk (and friendships, when asked), and their metamours, the partners' partners who are not their own partners.
@@ -93,17 +91,12 @@ export function SocialCircle({ person, people }: { person: Person; people: Perso
       </CardHeader>
       <CardContent className='grid gap-4'>
         <fieldset aria-label='Show in the polycule' className='min-w-0 flex flex-wrap gap-2'>
-          <button
-            type='button'
-            aria-pressed={throughFriends}
-            className={CHIP}
-            onClick={() => setThroughFriends(!throughFriends)}
-          >
+          <ChoiceChip pressed={throughFriends} onClick={() => setThroughFriends(!throughFriends)}>
             Through friendships too
-          </button>
-          <button type='button' aria-pressed={includeEnded} className={CHIP} onClick={() => setIncludeEnded(!includeEnded)}>
+          </ChoiceChip>
+          <ChoiceChip pressed={includeEnded} onClick={() => setIncludeEnded(!includeEnded)}>
             Include ended relationships
-          </button>
+          </ChoiceChip>
         </fieldset>
         {error !== undefined && <LoadProblem what='the polycule' error={error} />}
         {error === undefined && groups.length === 0 && network.isLoading && (

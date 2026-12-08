@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
 import { http, HttpResponse } from 'msw';
-import { withZephyrexApi } from 'zephyrex/testing';
+import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import { MFA_ENDPOINT, type MfaMethod } from './mfaApi';
 import { MfaSettings } from './MfaSettings';
 
@@ -29,7 +29,7 @@ const meta: Meta<typeof MfaSettings> = {
   component: MfaSettings,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },
-  decorators: [withZephyrexApi],
+  decorators: [withSignedIn, withZephyrexApi],
 };
 export default meta;
 

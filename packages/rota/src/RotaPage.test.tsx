@@ -105,6 +105,18 @@ describe('RotaPage', () => {
     await vi.waitFor(() => expect(store.nights.find((night) => night.day_index === 0)).toBeUndefined());
   });
 
+  it('says so when the person a night goes to can no longer be seen, and leaves it open', async () => {
+    const store = rotaFixture();
+    // Sam left the team after the page loaded: the server answers 404, as if Sam had no account.
+    store.unseen = [SAM];
+    const view = renderRota(<RotaPage people={PEOPLE} />, store);
+    await userEvent.click(await view.findByText('The cycle'));
+    const fourth = view.getByRole('radiogroup', { name: 'Night 4 · Thu 1 Oct' });
+    await userEvent.click(within(fourth).getByRole('radio', { name: 'Sam' }));
+    expect(await view.findByText('User not found')).toBeInTheDocument();
+    expect(store.nights.find((night) => night.day_index === 3)).toBeUndefined();
+  });
+
   it('shows a member the rota without its cycle, and who keeps it', async () => {
     const store = rotaFixture();
     store.me = ALEX;

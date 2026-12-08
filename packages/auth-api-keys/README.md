@@ -9,7 +9,7 @@ page. It is the client half of the Zephyrex server's `auth_api_keys` extension.
 pnpm add @zephyrex/auth-api-keys
 ```
 
-Peer dependencies: `zephyrex`, `@jgrieve/forms`, `react`, `swr` and `zod`.
+Peer dependencies: `zephyrex`, `@jgrieve/forms`, `react` and `zod`.
 
 ## Use
 

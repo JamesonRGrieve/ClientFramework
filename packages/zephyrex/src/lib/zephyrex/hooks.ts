@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { HTTP_STATUS } from '../api/httpStatus';
 import { ApiError, StaleWriteError, type Versioned, type ZephyrexClient } from './client';
 import { activeTeamId, setActiveTeam, teamToActivate } from './cookies';
+import type { RoleFlags } from './roleGate';
 import { subscribeToSession } from './sessionSignal';
 import { useConfiguredClient, useHasAccounts } from './configuredClient';
 import { devWarning } from '@/lib/log';
@@ -77,6 +78,9 @@ const UserSchema = z.object({
   // The row's version: the same entry as useProfile's, which writes through it.
   created_at: optionalText,
   updated_at: optionalText,
+  // Whether this is the server's ROOT account: a hint for hiding root-only pages, which the server
+  // still refuses to everyone else. Absent from a server older than its is_root (9e85581d).
+  is_root: z.boolean().optional(),
 });
 export type User = z.infer<typeof UserSchema>;
 
@@ -104,9 +108,8 @@ const TeamMembershipSchema = z.object({
 });
 export type TeamMembership = z.infer<typeof TeamMembershipSchema>;
 
-export interface Role {
-  isAdmin: boolean;
-  isSuperAdmin: boolean;
+/** The viewer's role in a team, and whether they are the server's ROOT account (false until known). */
+export interface Role extends RoleFlags {
   roleId: string | null;
 }
 
@@ -123,13 +126,16 @@ export function useRole(teamId: string | null = activeTeamId()): Role {
       z.object({ user_teams: z.array(TeamMembershipSchema) }).parse(await client.get(`/v1/team/${teamId}/user`)).user_teams,
   );
   const roleId = members?.find((member) => member.user_id === user?.id)?.role_id ?? null;
+  // ROOT is the account, not a team role: false while the user loads, and for any other account.
+  const isRoot = user?.is_root === true;
   return useMemo(
     () => ({
       isAdmin: roleId === ADMIN_ROLE_ID || roleId === SUPERADMIN_ROLE_ID,
       isSuperAdmin: roleId === SUPERADMIN_ROLE_ID,
+      isRoot,
       roleId,
     }),
-    [roleId],
+    [roleId, isRoot],
   );
 }
 

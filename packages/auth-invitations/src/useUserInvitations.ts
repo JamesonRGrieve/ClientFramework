@@ -3,7 +3,7 @@
 
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse } from 'swr';
-import { type GuardedSave, setActiveTeam, useClient, useGuardedSave } from 'zephyrex';
+import { type GuardedSave, setActiveTeam, useClient, useGuardedSave, useProtectedKey } from 'zephyrex';
 import {
   type AnswerableInvitation,
   AnswerableInvitationSchema,
@@ -27,7 +27,7 @@ export interface UserInvitations {
 export function useUserInvitations(): UserInvitations {
   const client = useClient();
   const invitations = useSWR<PendingInvitation[], Error>(
-    client.url(USER_INVITATIONS_ENDPOINT),
+    useProtectedKey(USER_INVITATIONS_ENDPOINT),
     async () => PendingInvitationsResponseSchema.parse(await client.get(USER_INVITATIONS_ENDPOINT)).invitations,
   );
   const { mutate } = invitations;
