@@ -180,6 +180,20 @@ reads the filtered entries with `useNavItems()`.
 server never sends it, so nobody counts as ROOT: root entries and tabs stay hidden, and the template's
 `/admin` pages show their ROOT-only note to every account.
 
+`RequireRole` guards part of a page the same way, with a `gate` prop that takes the same values:
+
+```tsx
+<RequireRole gate='admin' fallback={<p>Only an admin can delete the team.</p>}>
+  <DeleteTeamButton />
+</RequireRole>
+```
+
+Its old `role` prop still works for one more set, with a console warning in development. It is
+deprecated because the a11y linters read any `role` attribute as an ARIA role (biome's
+`useValidAriaRole` flags `role='admin'`). To migrate, rename the prop: `<RequireRole role='admin'>`
+becomes `<RequireRole gate='admin'>`. A nav entry's `role` is a config field, not an attribute, and
+stays as it is.
+
 ## Hooks
 
 ```typescript
