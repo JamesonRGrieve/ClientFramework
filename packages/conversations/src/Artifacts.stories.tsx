@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
-import { withZephyrexApi } from 'zephyrex/testing';
+import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import { Artifacts } from './Artifacts';
 import { conversationHandlers, emptyStore, PLANS_ID } from './conversations.mocks';
 
@@ -8,7 +8,7 @@ const meta: Meta<typeof Artifacts> = {
   title: 'conversations/Artifacts',
   component: Artifacts,
   parameters: { nextjs: { appDirectory: true }, layout: 'centered', msw: { handlers: conversationHandlers() } },
-  decorators: [withZephyrexApi],
+  decorators: [withSignedIn, withZephyrexApi],
 };
 export default meta;
 

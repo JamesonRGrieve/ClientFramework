@@ -2,7 +2,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs';
 import { http, HttpResponse } from 'msw';
 import { expect, fn, userEvent, within } from 'storybook/test';
-import { withZephyrexApi } from 'zephyrex/testing';
+import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import { type SquareCard, SquareCheckout, type SquareSdk } from './SquareCheckout';
 
 const PAY = 'Pay $19.00';
@@ -48,7 +48,7 @@ const fakeSdk = (status = 'OK'): SquareSdk => ({
 const meta: Meta<typeof SquareCheckout> = {
   title: 'Payment/SquareCheckout',
   component: SquareCheckout,
-  decorators: [withZephyrexApi],
+  decorators: [withSignedIn, withZephyrexApi],
   parameters: { msw: { handlers: [PRODUCTS] } },
   args: {
     applicationId: 'sandbox-sq0idb-story',

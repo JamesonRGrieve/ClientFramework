@@ -2,7 +2,7 @@
 'use client';
 
 import useSWR, { type SWRResponse } from 'swr';
-import { useClient, type ZephyrexClient } from 'zephyrex';
+import { useClient, useProtectedKey, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 
 export const MFA_ENDPOINT = '/v1/user/mfa';
@@ -64,5 +64,5 @@ export const mfaApi = {
 /** The signed-in user's MFA methods. */
 export function useMfaMethods(): SWRResponse<MfaMethod[], Error> {
   const client = useClient();
-  return useSWR<MfaMethod[], Error>(client.url(MFA_ENDPOINT), async () => mfaApi.list(client));
+  return useSWR<MfaMethod[], Error>(useProtectedKey(MFA_ENDPOINT), async () => mfaApi.list(client));
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
-import { withZephyrexApi } from 'zephyrex/testing';
+import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import { familyFixture, genealogyHandlers, personOf } from './genealogy.mocks';
 import { Lineage } from './Lineage';
 
@@ -11,7 +11,7 @@ const meta: Meta<typeof Lineage> = {
   component: Lineage,
   tags: ['autodocs'],
   parameters: { layout: 'padded', msw: { handlers: genealogyHandlers() } },
-  decorators: [withZephyrexApi],
+  decorators: [withSignedIn, withZephyrexApi],
   args: { people: family.persons },
 };
 export default meta;

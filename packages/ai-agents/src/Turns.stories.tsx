@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
-import { withZephyrexApi } from 'zephyrex/testing';
+import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import { AGENT_ID, agentHandlers, agentsFixture } from './agents.mocks';
 import { Turns } from './Turns';
 
@@ -8,7 +8,7 @@ const meta: Meta<typeof Turns> = {
   title: 'ai-agents/Turns',
   component: Turns,
   parameters: { nextjs: { appDirectory: true }, layout: 'centered', msw: { handlers: agentHandlers() } },
-  decorators: [withZephyrexApi],
+  decorators: [withSignedIn, withZephyrexApi],
   args: { agentId: AGENT_ID },
 };
 export default meta;

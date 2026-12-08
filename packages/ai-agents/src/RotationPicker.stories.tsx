@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
-import { withZephyrexApi } from 'zephyrex/testing';
+import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import { agentHandlers } from './agents.mocks';
 import { RotationPicker } from './RotationPicker';
 
@@ -8,7 +8,7 @@ const meta: Meta<typeof RotationPicker> = {
   title: 'ai-agents/RotationPicker',
   component: RotationPicker,
   parameters: { nextjs: { appDirectory: true }, layout: 'centered', msw: { handlers: agentHandlers() } },
-  decorators: [withZephyrexApi],
+  decorators: [withSignedIn, withZephyrexApi],
   argTypes: { onChange: { action: 'chose' } },
 };
 export default meta;

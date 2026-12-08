@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
 import { expect, userEvent, within } from 'storybook/test';
-import { withZephyrexApi } from 'zephyrex/testing';
+import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import { genealogyHandlers, personOf, polyculeFixture } from './genealogy.mocks';
 import { SocialCircle } from './SocialCircle';
 
@@ -12,7 +12,7 @@ const meta: Meta<typeof SocialCircle> = {
   component: SocialCircle,
   tags: ['autodocs'],
   parameters: { layout: 'padded', msw: { handlers: genealogyHandlers(polycule) } },
-  decorators: [withZephyrexApi],
+  decorators: [withSignedIn, withZephyrexApi],
   args: { people: polycule.persons },
 };
 export default meta;

@@ -2,7 +2,7 @@
 'use client';
 
 import useSWR, { type SWRResponse } from 'swr';
-import { useClient, type ZephyrexClient } from 'zephyrex';
+import { useClient, useProtectedKey, type ZephyrexClient } from 'zephyrex';
 import { type Agreement, AgreementListSchema, AgreementSchema } from './agreementsModel';
 
 export const AGREEMENTS_ENDPOINT = '/v1/agreements';
@@ -13,7 +13,7 @@ const at = (...parts: string[]): string => [AGREEMENTS_ENDPOINT, ...parts.map(en
 export function useAgreements(): SWRResponse<Agreement[], Error> {
   const client = useClient();
   return useSWR<Agreement[], Error>(
-    client.url(MINE),
+    useProtectedKey(MINE),
     async () => AgreementListSchema.parse(await client.get(MINE)).agreements,
   );
 }

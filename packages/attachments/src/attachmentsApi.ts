@@ -3,7 +3,7 @@
 
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse, useSWRConfig } from 'swr';
-import { type Upload, type UploadRequest, useClient, useUpload } from 'zephyrex';
+import { type Upload, type UploadRequest, useClient, useProtectedKey, useUpload } from 'zephyrex';
 import { z } from 'zod';
 import {
   ASSET_ENDPOINT,
@@ -42,7 +42,7 @@ export function useAttachments(target: RecordRef | null, role?: string): SWRResp
   const client = useClient();
   const params = target === null ? null : ofParams(target, role);
   return useSWR<Attachment[], Error>(
-    params === null ? null : client.url(OF, params),
+    useProtectedKey(params === null ? null : OF, params ?? undefined),
     async () => z.object({ attachments: z.array(AttachmentSchema) }).parse(await client.get(OF, params ?? {})).attachments,
   );
 }

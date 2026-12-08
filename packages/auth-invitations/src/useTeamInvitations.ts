@@ -3,7 +3,7 @@
 
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse } from 'swr';
-import { type GuardedSave, useClient, useGuardedSave } from 'zephyrex';
+import { type GuardedSave, useClient, useGuardedSave, useProtectedKey } from 'zephyrex';
 import { z } from 'zod';
 import { type Invitee, InviteeSchema, type TeamInvitation, TeamInvitationSchema } from './teamInvitationsModel';
 
@@ -21,7 +21,7 @@ export function useTeamInvitations(teamId: string | undefined): SWRResponse<Invi
   const client = useClient();
   const params = { include: 'invitees' };
   return useSWR<InvitationWithInvitees[], Error>(
-    teamId === undefined || teamId === '' ? null : client.url(invitationsPath(teamId), params),
+    useProtectedKey(teamId === undefined || teamId === '' ? null : invitationsPath(teamId), params),
     async () =>
       (await client.list(invitationsPath(teamId ?? ''), 'invitations', InvitationWithInviteesSchema, params)).map(
         ({ invitees, ...invitation }) => ({ invitation, invitees }),

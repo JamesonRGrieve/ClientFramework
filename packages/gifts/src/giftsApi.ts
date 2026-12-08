@@ -2,7 +2,7 @@
 'use client';
 
 import useSWR, { type SWRResponse } from 'swr';
-import { recordApi, useClient, useList, type ZephyrexClient } from 'zephyrex';
+import { recordApi, useClient, useList, useProtectedKey, type ZephyrexClient } from 'zephyrex';
 import { type Gift, GiftSchema, type GiftStatus, ShopLinkSchema } from './giftsModel';
 
 export const GIFT_ENDPOINT = '/v1/gift';
@@ -18,7 +18,7 @@ export function useShopLink(query: string | null): SWRResponse<string, Error> {
   const client = useClient();
   const params = query === null || query.trim() === '' ? null : { q: query.trim() };
   return useSWR<string, Error>(
-    params === null ? null : client.url(SHOP_LINK, params),
+    useProtectedKey(params === null ? null : SHOP_LINK, params ?? undefined),
     async () => ShopLinkSchema.parse(await client.get(SHOP_LINK, params ?? {})).url,
   );
 }

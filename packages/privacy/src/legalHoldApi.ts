@@ -2,7 +2,7 @@
 'use client';
 
 import useSWR, { type SWRResponse } from 'swr';
-import { useClient, type ZephyrexClient } from 'zephyrex';
+import { useClient, useProtectedKey, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 
 /** The server's legal holds (the privacy extension): ROOT reads, places and releases them. */
@@ -31,9 +31,7 @@ export type LegalHold = z.infer<typeof LegalHoldSchema>;
 export function useLegalHold(userId: string | null): SWRResponse<LegalHold, Error> {
   const client = useClient();
   const path = userId === null || userId === '' ? null : legalHoldPath(userId);
-  return useSWR<LegalHold, Error>(path === null ? null : client.url(path), async () =>
-    LegalHoldSchema.parse(await client.get(path ?? '')),
-  );
+  return useSWR<LegalHold, Error>(useProtectedKey(path), async () => LegalHoldSchema.parse(await client.get(path ?? '')));
 }
 
 /** Holds `userId`'s data, for `reason`: nothing of theirs is erased or purged until it is released. */

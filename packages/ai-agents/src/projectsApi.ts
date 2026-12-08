@@ -3,7 +3,15 @@
 
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse } from 'swr';
-import { ApiError, type GuardedSave, useClient, useGuardedSave, useList, type ZephyrexClient } from 'zephyrex';
+import {
+  ApiError,
+  type GuardedSave,
+  useClient,
+  useGuardedSave,
+  useList,
+  useProtectedKey,
+  type ZephyrexClient,
+} from 'zephyrex';
 import { z } from 'zod';
 
 export const PROJECT_ENDPOINT = '/v1/project';
@@ -57,7 +65,7 @@ export function useProjects(): SWRResponse<Project[], Error> {
 /** One project, or `null` when it doesn't exist or isn't the user's to see (the server answers 404 for both). */
 export function useProject(id: string): SWRResponse<Project | null, Error> {
   const client = useClient();
-  return useSWR<Project | null, Error>(client.url(path(PROJECT_ENDPOINT, id)), async () => {
+  return useSWR<Project | null, Error>(useProtectedKey(path(PROJECT_ENDPOINT, id)), async () => {
     try {
       return ProjectEnvelopeSchema.parse(await client.get(path(PROJECT_ENDPOINT, id))).project;
     } catch (error) {

@@ -3,7 +3,16 @@
 
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse } from 'swr';
-import { ApiError, type GuardedSave, recordApi, useClient, useGuardedSave, useList, type ZephyrexClient } from 'zephyrex';
+import {
+  ApiError,
+  type GuardedSave,
+  recordApi,
+  useClient,
+  useGuardedSave,
+  useList,
+  useProtectedKey,
+  type ZephyrexClient,
+} from 'zephyrex';
 import { z } from 'zod';
 
 export const BOOK_ENDPOINT = '/v1/book';
@@ -77,7 +86,7 @@ export function useBooks(): SWRResponse<Book[], Error> {
 /** One book, or `null` when it doesn't exist or isn't the user's to see (the server answers 404 for both). */
 export function useBook(bookId: string): SWRResponse<Book | null, Error> {
   const client = useClient();
-  return useSWR<Book | null, Error>(client.url(bookPath(bookId)), async () => {
+  return useSWR<Book | null, Error>(useProtectedKey(bookPath(bookId)), async () => {
     try {
       return BookEnvelopeSchema.parse(await client.get(bookPath(bookId))).book;
     } catch (error) {

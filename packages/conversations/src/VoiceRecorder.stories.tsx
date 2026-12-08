@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
-import { withZephyrexApi } from 'zephyrex/testing';
+import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import { conversationHandlers, PLANS_ID } from './conversations.mocks';
 import { VoiceRecorder } from './VoiceRecorder';
 
@@ -8,7 +8,7 @@ const meta: Meta<typeof VoiceRecorder> = {
   title: 'conversations/VoiceRecorder',
   component: VoiceRecorder,
   parameters: { nextjs: { appDirectory: true }, layout: 'centered', msw: { handlers: conversationHandlers() } },
-  decorators: [withZephyrexApi],
+  decorators: [withSignedIn, withZephyrexApi],
 };
 export default meta;
 
