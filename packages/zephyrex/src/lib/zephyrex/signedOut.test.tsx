@@ -22,6 +22,7 @@ import { useProviderSettingCatalogue } from './providerSettings';
 import { useProviderExtensionLinks, useProviderInstanceDetail, useProviderInstances } from './useProviderInstances';
 import { useList } from './useList';
 import { useRootProviderStatus } from './useRootProviderStatus';
+import { useEntitlement } from './useEntitlement';
 import { useSdks } from './useSdks';
 import { useSearch } from './useSearch';
 import { withSession } from '@/testing/session';
@@ -52,6 +53,7 @@ const READS: [string, () => object][] = [
   ['useTeamMembers', () => useTeamMembers('t1')],
   ['useRoles', () => useRoles()],
   ['useProfile', () => useProfile()],
+  ['useEntitlement', () => useEntitlement()],
 ];
 
 const settle = async (): Promise<void> => {

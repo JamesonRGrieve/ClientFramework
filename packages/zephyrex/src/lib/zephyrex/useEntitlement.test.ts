@@ -94,12 +94,12 @@ describe('useEntitlement', () => {
     expect(result.current.data).toBeUndefined();
   });
 
-  it('still asks while signed out, as it always did', async () => {
-    serve();
+  it('asks nothing while signed out: there is no plan to read', async () => {
+    const calls = serve('entitlements');
     const { result } = renderHook(() => useEntitlement(), { wrapper: TestWrapper });
-    await waitFor(() => {
-      expect(result.current.data).toEqual(FREE);
-    });
+    await settle();
+    expect(calls).toEqual([]);
+    expect(result.current.data).toBeUndefined();
   });
 
   it('still asks a server (or a mock) that lists no extensions', async () => {
