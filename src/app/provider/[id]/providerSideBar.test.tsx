@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { render } from '@testing-library/react';
 import { useParams } from 'next/navigation.js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TestWrapper, testConfig } from 'zephyrex/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TestWrapper, testConfig, withSession } from 'zephyrex/testing';
 import { ProviderSidebar } from './providerSideBar';
 
 const HTTP_OK = 200;
@@ -45,7 +45,14 @@ const renderSidebar = (instanceId?: string): ReturnType<typeof render> => {
 };
 
 describe('ProviderSidebar', () => {
+  // The provider pages are signed-in pages: their hooks ask the API only with a session.
+  let signOut = (): void => undefined;
+  beforeEach(() => {
+    signOut = withSession();
+  });
+
   afterEach(() => {
+    signOut();
     vi.unstubAllGlobals();
     vi.mocked(useParams).mockReturnValue({});
   });
