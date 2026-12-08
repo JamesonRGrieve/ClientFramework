@@ -40,15 +40,15 @@
     "./package.json": "./package.json"
   },
   "peerDependencies": {
-    "react": "^19.2.8",
+    "react": "^19.3.1",
     "zephyrex": "workspace:^",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.3",
-    "react": "^19.3.0",
-    "vitest": "^5.0.2",
+    "react": "^19.3.1",
+    "vitest": "^5.1.2",
     "zephyrex": "workspace:^",
-    "zod": "^4.6.5"
+    "zod": "^4.6.7"
   }
 }
