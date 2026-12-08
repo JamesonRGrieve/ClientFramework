@@ -2,7 +2,8 @@
 /**
  * One account's answers never reach the next. Signing out is a client-side navigation, not a page
  * load, so the request cache outlives it: these sign A in, load A's teams, then hand the browser to B
- * (signed out first, or switched in another tab) and record every frame B's page renders.
+ * (signed out first, or switched in another tab) and record every frame B's page renders. Nothing
+ * renders the app again from outside: the session notice alone (sessionSignal) carries each change.
  */
 import { CSRF_COOKIE } from '@zephyrex/auth';
 import { act, render, waitFor } from '@testing-library/react';
@@ -11,6 +12,7 @@ import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useTeams } from './hooks';
 import { sessionCache } from './sessionCache';
+import { notifySessionChanged } from './sessionSignal';
 import { ZephyrexApp } from './ZephyrexApp';
 import { testConfig } from '@/testing/TestWrapper';
 
@@ -54,6 +56,25 @@ const signOut = (): void => {
   deleteCookie(CSRF_COOKIE, COOKIE_PATH);
 };
 
+/**
+ * This tab signs in or out, as @zephyrex/auth does: the cookie changes and the notice goes out. No
+ * test here renders the app again from outside: the notice alone must reach SessionScope.
+ */
+const inThisTab = (change: () => void): void => {
+  act(() => {
+    change();
+    notifySessionChanged();
+  });
+};
+
+/** Another tab signs in or out: this one hears nothing until it is looked at again. */
+const inAnotherTab = (change: () => void): void => {
+  change();
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+};
+
 /** The teams the session the request was sent with may see, answered when `held` (if any) settles. */
 let held: Promise<void> | null;
 
@@ -93,26 +114,27 @@ const asAda = async (): Promise<ReturnType<typeof render>> => {
 describe('the request cache across accounts', () => {
   it('B, signing in after A signed out, never sees A’s teams', async () => {
     const view = await asAda();
-    signOut();
-    view.rerender(app());
-    signInAs(B);
-    view.rerender(app());
+    inThisTab(signOut);
+    inThisTab(() => {
+      signInAs(B);
+    });
     await waitFor(() => expect(view.getByTestId('teams')).toHaveTextContent(BEA_TEAM));
     expect(shown.some((one) => one.includes(ADA_TEAM))).toBe(false);
   });
 
   it('signing out drops A’s answers at once: a frame signed out shows none', async () => {
     const view = await asAda();
-    signOut();
-    view.rerender(app());
+    inThisTab(signOut);
     expect(view.getByTestId('teams')).toHaveTextContent('');
+    expect(shown.length).toBeGreaterThan(0);
     expect(shown.every((one) => one === '')).toBe(true);
   });
 
   it('B, switched in from another tab with no sign-out seen here, never sees A’s teams', async () => {
     const view = await asAda();
-    signInAs(B);
-    view.rerender(app());
+    inAnotherTab(() => {
+      signInAs(B);
+    });
     await waitFor(() => expect(view.getByTestId('teams')).toHaveTextContent(BEA_TEAM));
     expect(shown.some((one) => one.includes(ADA_TEAM))).toBe(false);
   });
@@ -125,11 +147,11 @@ describe('the request cache across accounts', () => {
     const view = render(app());
     // A's request is in flight, held.
     await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalled());
-    signOut();
-    view.rerender(app());
-    signInAs(B);
-    held = null;
-    view.rerender(app());
+    inThisTab(signOut);
+    inThisTab(() => {
+      signInAs(B);
+      held = null;
+    });
     await act(async () => {
       release();
       await Promise.resolve();

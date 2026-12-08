@@ -5,6 +5,7 @@ import { csrfHeaders, etagOf, SESSION_CREDENTIALS, type Versioned } from '@zephy
 import { z } from 'zod';
 import { readRetryAfter, sendWithShortRateLimitRetry } from '../api/rateLimit';
 import { sessionIdentity } from './sessionCache';
+import { notifySessionChanged } from './sessionSignal';
 import { devWarning } from '@/lib/log';
 
 /** The wait a 429 without a readable Retry-After still carries. */
@@ -338,6 +339,8 @@ export class ZephyrexClient {
     }
     if (res.status === UNAUTHORIZED) {
       postSignedOut(sentAs);
+      // The server cleared the session's cookies with this answer: every session reader looks again.
+      notifySessionChanged();
     }
     if (res.status === PAYMENT_REQUIRED) {
       throw new PaymentRequiredError(await res.text());

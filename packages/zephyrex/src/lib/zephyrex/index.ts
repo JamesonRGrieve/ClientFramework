@@ -153,6 +153,7 @@ export {
 
 // Extension System
 export { useActiveExtensions, useExtensionsProblem, AutoSettingsPanel } from './ExtensionRegistry';
+export { notifySessionChanged, SESSION_CHANGED_EVENT } from './sessionSignal';
 export type { ExtensionsProblem } from './ExtensionRegistry';
 
 // Types

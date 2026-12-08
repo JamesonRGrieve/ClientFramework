@@ -16,6 +16,7 @@ import {
   StaleWriteError,
   ZephyrexClient,
 } from './client';
+import { SESSION_CHANGED_EVENT } from './sessionSignal';
 
 const BASE = 'https://api.example.com';
 const HTTP_OK = 200;
@@ -425,6 +426,19 @@ describe('on 401', () => {
     await expect(new fresh.ZephyrexClient({ baseUrl: BASE }).get('/v1/user')).rejects.toMatchObject({
       status: HTTP_UNAUTHORIZED,
     });
+  });
+
+  it('tells every session reader on the page to look again, each time', async () => {
+    const heard = vi.fn();
+    window.addEventListener(SESSION_CHANGED_EVENT, heard);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.resolve(new Response('', { status: HTTP_UNAUTHORIZED }))),
+    );
+    await expect(client().get('/v1/user')).rejects.toMatchObject({ status: HTTP_UNAUTHORIZED });
+    await expect(client().get('/v1/team')).rejects.toMatchObject({ status: HTTP_UNAUTHORIZED });
+    window.removeEventListener(SESSION_CHANGED_EVENT, heard);
+    expect(heard).toHaveBeenCalledTimes(2);
   });
 });
 

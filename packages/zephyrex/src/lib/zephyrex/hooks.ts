@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { HTTP_STATUS } from '../api/httpStatus';
 import { ApiError, StaleWriteError, type Versioned, type ZephyrexClient } from './client';
 import { activeTeamId, setActiveTeam, teamToActivate } from './cookies';
+import { subscribeToSession } from './sessionSignal';
 import { useConfiguredClient, useHasAccounts } from './ZephyrexProvider';
 
 // --- Client ---
@@ -25,18 +26,17 @@ export function useClient(): ZephyrexClient {
 
 // --- Session ---
 
-// The session cookie can't be observed for changes; each render reads it afresh.
-const subscribeToNothing = (): (() => void) => () => undefined;
 const signedOutOnServer = (): boolean => false;
 
 /**
  * Whether this browser holds a session, safe to render with: the server can't read the cookie, so
  * it renders signed out, and hydration does too before the client re-renders with the cookie.
  * Reading `hasSession()` during render instead makes the server and the first client render
- * disagree for a signed-in user, a hydration mismatch.
+ * disagree for a signed-in user, a hydration mismatch. Every reader re-renders when the session
+ * changes (`subscribeToSession`), memoised or not.
  */
 export function useHasSession(): boolean {
-  return useSyncExternalStore(subscribeToNothing, hasSession, signedOutOnServer);
+  return useSyncExternalStore(subscribeToSession, hasSession, signedOutOnServer);
 }
 
 /**
