@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
-import { withZephyrexApi } from 'zephyrex/testing';
+import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import { CHAIN_ID, chainHandlers, chainsFixture } from './chains.mocks';
 import { ChainRuns } from './ChainRuns';
 
@@ -8,7 +8,7 @@ const meta: Meta<typeof ChainRuns> = {
   title: 'ai-chains/ChainRuns',
   component: ChainRuns,
   parameters: { nextjs: { appDirectory: true }, layout: 'centered', msw: { handlers: chainHandlers() } },
-  decorators: [withZephyrexApi],
+  decorators: [withSignedIn, withZephyrexApi],
   args: { chainId: CHAIN_ID },
 };
 export default meta;

@@ -178,7 +178,7 @@ function ProjectDetails({ project }: { project: Project }): ReactElement {
 function ProjectConversations({ projectId }: { projectId: string }): ReactElement {
   const client = useClient();
   const id = useId();
-  const { data: filed = [], mutate: refreshFiled } = useProjectConversations(projectId);
+  const { data: filed = [] } = useProjectConversations(projectId);
   const { data: conversations = [] } = useConversations();
   const { unfile } = useProjectLinkActions(projectId);
   const [chosen, setChosen] = useState(TOP_LEVEL);
@@ -197,7 +197,6 @@ function ProjectConversations({ projectId }: { projectId: string }): ReactElemen
     settle(
       (async (): Promise<undefined> => {
         await fileConversation(client, projectId, chosen);
-        await refreshFiled();
         setChosen(TOP_LEVEL);
         return undefined;
       })(),
@@ -262,7 +261,7 @@ function ProjectConversations({ projectId }: { projectId: string }): ReactElemen
 /** The prompts put into the context of the project's conversations. */
 function ProjectContext({ projectId }: { projectId: string }): ReactElement {
   const client = useClient();
-  const { data: links = [], mutate } = useProjectContextPrompts(projectId);
+  const { data: links = [] } = useProjectContextPrompts(projectId);
   const { unlinkPrompt } = useProjectLinkActions(projectId);
   return (
     <PromptLinks
@@ -270,7 +269,6 @@ function ProjectContext({ projectId }: { projectId: string }): ReactElement {
       unlink={unlinkPrompt}
       link={async (promptId) => {
         await linkProjectPrompt(client, projectId, promptId);
-        await mutate();
       }}
     />
   );

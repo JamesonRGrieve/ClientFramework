@@ -3,7 +3,16 @@
 
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse } from 'swr';
-import { type GuardedSave, serverInstant, useClient, useGuardedSave, useList, type ZephyrexClient } from 'zephyrex';
+import {
+  type GuardedSave,
+  recordApi,
+  serverInstant,
+  useClient,
+  useGuardedSave,
+  useList,
+  useProtectedKey,
+  type ZephyrexClient,
+} from 'zephyrex';
 import { z } from 'zod';
 
 export const TRIGGER_ENDPOINT = '/v1/invocation-trigger';
@@ -116,8 +125,6 @@ const WebhookSecretSchema = z.object({
 });
 export type WebhookSecret = z.infer<typeof WebhookSecretSchema>;
 
-const TriggerEnvelopeSchema = z.object({ invocation_trigger: TriggerSchema });
-
 const path = (endpoint: string, id: string): string => `${endpoint}/${encodeURIComponent(id)}`;
 const NO_TIME = '1970-01-01T00:00:00';
 const newestFirst = (a: Turn, b: Turn): number =>
@@ -141,7 +148,7 @@ export function useTurns(agentId: string): SWRResponse<Turn[], Error> {
 export function useActivityTree(turnId: string): SWRResponse<ActivityNode[], Error> {
   const client = useClient();
   const at = `${ACTIVITY_ENDPOINT}/hierarchy/${encodeURIComponent(turnId)}`;
-  return useSWR<ActivityNode[], Error>(client.url(at), async () =>
+  return useSWR<ActivityNode[], Error>(useProtectedKey(at), async () =>
     activityNodes(HierarchySchema.parse(await client.get(at)).activities),
   );
 }
@@ -161,10 +168,16 @@ export type TriggerFields = Pick<
   | 'priority'
 >;
 
+/** A trigger is made for its agent; a change sends any of its own fields, never the agent. */
+const triggerRecords = recordApi<Trigger, TriggerFields & { agent_id: string }, Partial<TriggerFields>>({
+  endpoint: TRIGGER_ENDPOINT,
+  resource: 'invocation_trigger',
+  schema: TriggerSchema,
+});
+
 /** Makes a trigger for the agent; resolves to what the server stored (an email trigger with its address). */
 export async function createTrigger(client: ZephyrexClient, agentId: string, fields: TriggerFields): Promise<Trigger> {
-  const body = { invocation_trigger: { agent_id: agentId, ...fields } };
-  return TriggerEnvelopeSchema.parse(await client.post(TRIGGER_ENDPOINT, body)).invocation_trigger;
+  return triggerRecords.create(client, { agent_id: agentId, ...fields });
 }
 
 /** A new signing secret for a webhook trigger, shown once; the old one stops working. */
@@ -180,20 +193,19 @@ export async function takeTurn(client: ZephyrexClient, agentId: string, payload:
 /** Changing and removing the agent's triggers, each guarded by the trigger as loaded. */
 export function useTriggerActions(agentId: string): { update: GuardedSave<Trigger>; remove: GuardedSave<Trigger> } {
   const client = useClient();
-  const { mutate: refreshTriggers } = useTriggers(agentId);
+  // Their list is held mounted here (the page's own reads share it), so each write is taken through by it.
+  useTriggers(agentId);
   const update = useCallback(
     async (seen: Trigger, changes: Partial<Trigger>): Promise<void> => {
-      await client.put(path(TRIGGER_ENDPOINT, seen.id), { invocation_trigger: changes }, seen);
-      await refreshTriggers();
+      await triggerRecords.update(client, seen, changes);
     },
-    [client, refreshTriggers],
+    [client],
   );
   const remove = useCallback(
     async (seen: Trigger): Promise<void> => {
-      await client.delete(path(TRIGGER_ENDPOINT, seen.id), seen);
-      await refreshTriggers();
+      await triggerRecords.remove(client, seen);
     },
-    [client, refreshTriggers],
+    [client],
   );
   return { update: useGuardedSave(update, TriggerSchema), remove: useGuardedSave(remove, TriggerSchema) };
 }

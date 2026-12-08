@@ -369,12 +369,9 @@ export function Relatives({ person, people }: { person: Person; people: Person[]
   const { mutate } = useSWRConfig();
   const [adding, setAdding] = useState(false);
   const refresh = async (): Promise<void> => {
-    await Promise.all([
-      asSubject.mutate(),
-      asObject.mutate(),
-      // Every walk over the ties (circles, metamours, lineage, kinship, the merged map) is now stale.
-      mutate((key) => typeof key === 'string' && key.includes(`${PERSON_ENDPOINT}/`)),
-    ]);
+    // The relationship lists take the write through recordApi; every walk over the ties (circles,
+    // metamours, lineage, kinship, the merged map) is now stale.
+    await mutate((key) => typeof key === 'string' && key.includes(`${PERSON_ENDPOINT}/`));
   };
 
   return (

@@ -2,7 +2,7 @@
 'use client';
 
 import useSWR, { type SWRResponse } from 'swr';
-import { ApiError, useClient, useList } from 'zephyrex';
+import { ApiError, useClient, useList, useProtectedKey } from 'zephyrex';
 import { z } from 'zod';
 
 export const SOCIAL_PUBLICATION_ENDPOINT = '/v1/social_publication';
@@ -44,7 +44,7 @@ export function useSocialPublications(): SWRResponse<SocialPublication[], Error>
 export function useSocialPublication(publicationId: string): SWRResponse<SocialPublication | null, Error> {
   const client = useClient();
   const path = `${SOCIAL_PUBLICATION_ENDPOINT}/${encodeURIComponent(publicationId)}`;
-  return useSWR<SocialPublication | null, Error>(client.url(path), async () => {
+  return useSWR<SocialPublication | null, Error>(useProtectedKey(path), async () => {
     try {
       return PublicationEnvelopeSchema.parse(await client.get(path)).social_publication;
     } catch (error) {

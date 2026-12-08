@@ -2,7 +2,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs';
 import type { ReactElement } from 'react';
 import { useClient } from 'zephyrex';
-import { withZephyrexApi } from 'zephyrex/testing';
+import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import { AGENT_ID, agentHandlers, agentsFixture } from './agents.mocks';
 import { linkContextPrompt, useAgentContextPromptActions, useAgentContextPrompts } from './agentsApi';
 import { PromptLinks } from './PromptLinks';
@@ -28,7 +28,7 @@ const meta: Meta<typeof AgentLinks> = {
   title: 'ai-agents/PromptLinks',
   component: AgentLinks,
   parameters: { nextjs: { appDirectory: true }, layout: 'centered', msw: { handlers: agentHandlers() } },
-  decorators: [withZephyrexApi],
+  decorators: [withSignedIn, withZephyrexApi],
 };
 export default meta;
 

@@ -19,7 +19,7 @@ import {
   useTeams,
   useUser,
 } from './hooks';
-import { withSession } from '@/testing/session';
+import { withoutSession, withSession } from '@/testing/session';
 import { TestWrapper, testConfig } from '@/testing/TestWrapper';
 
 const HTTP_OK = 200;
@@ -114,7 +114,7 @@ describe('useRole', () => {
     serve({ '/v1/user': { user: ME }, '/v1/team/t1/user': members(ADMIN_ROLE_ID) });
     const { result } = renderHook(() => useRole('t1'), { wrapper: TestWrapper });
     await waitFor(() => {
-      expect(result.current).toEqual({ isAdmin: true, isSuperAdmin: false, roleId: ADMIN_ROLE_ID });
+      expect(result.current).toEqual({ isAdmin: true, isSuperAdmin: false, isRoot: false, roleId: ADMIN_ROLE_ID });
     });
   });
 
@@ -122,14 +122,31 @@ describe('useRole', () => {
     serve({ '/v1/user': { user: ME }, '/v1/team/t1/user': members(SUPERADMIN_ROLE_ID) });
     const { result } = renderHook(() => useRole('t1'), { wrapper: TestWrapper });
     await waitFor(() => {
-      expect(result.current).toEqual({ isAdmin: true, isSuperAdmin: true, roleId: SUPERADMIN_ROLE_ID });
+      expect(result.current).toEqual({ isAdmin: true, isSuperAdmin: true, isRoot: false, roleId: SUPERADMIN_ROLE_ID });
     });
+  });
+
+  it('reads ROOT from the user (is_root), with or without a team role', async () => {
+    serve({ '/v1/user': { user: { ...ME, is_root: true } } });
+    const { result } = renderHook(() => useRole(null), { wrapper: TestWrapper });
+    await waitFor(() => {
+      expect(result.current).toEqual({ isAdmin: false, isSuperAdmin: false, isRoot: true, roleId: null });
+    });
+  });
+
+  it('is not ROOT when the server says false, even as a superadmin', async () => {
+    serve({ '/v1/user': { user: { ...ME, is_root: false } }, '/v1/team/t1/user': members(SUPERADMIN_ROLE_ID) });
+    const { result } = renderHook(() => useRole('t1'), { wrapper: TestWrapper });
+    await waitFor(() => {
+      expect(result.current.isSuperAdmin).toBe(true);
+    });
+    expect(result.current.isRoot).toBe(false);
   });
 
   it('has no role without an active team', () => {
     const fetchMock = serve({ '/v1/user': { user: ME } });
     const { result } = renderHook(() => useRole(null), { wrapper: TestWrapper });
-    expect(result.current).toEqual({ isAdmin: false, isSuperAdmin: false, roleId: null });
+    expect(result.current).toEqual({ isAdmin: false, isSuperAdmin: false, isRoot: false, roleId: null });
     expect(fetchMock.mock.calls.map(([url]) => url)).not.toContainEqual(expect.stringContaining('/v1/team/'));
   });
 });
@@ -318,6 +335,8 @@ describe('useNotifications signed out', () => {
   });
 
   it('asks nothing without a session, so a signed-out page draws no 401s', async () => {
+    // The setup starts every test signed in; this one is a visitor's page.
+    withoutSession();
     const fetchMock = serve({});
     const { result } = renderHook(() => useNotifications(), { wrapper: TestWrapper });
     await act(async () => {

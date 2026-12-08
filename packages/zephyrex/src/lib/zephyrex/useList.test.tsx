@@ -9,11 +9,22 @@ import { listsOn } from './listCache';
 import { recordApi } from './recordApi';
 import { useList } from './useList';
 import { TestWrapper, testConfig } from '@/testing/TestWrapper';
+import { withSession } from '@/testing/session';
+
+// These hooks read what a session protects: a signed-out page asks nothing (signedOut.test).
+let signOut: () => void = () => undefined;
+beforeEach(() => {
+  signOut = withSession();
+});
+afterEach(() => {
+  signOut();
+});
 
 const BASE = testConfig.server.baseUrl;
 const ENDPOINT = '/v1/chain';
 const HTTP_OK = 200;
 const HTTP_NO_CONTENT = 204;
+const HTTP_NOT_FOUND = 404;
 const HTTP_PRECONDITION_FAILED = 412;
 /** Versions as the server writes them: UTC, no zone suffix. */
 const EARLIER = '2026-12-01T00:00:00';
@@ -23,6 +34,13 @@ const ChainSchema = z.object({ id: z.string(), name: z.string() });
 type Chain = z.infer<typeof ChainSchema>;
 
 const byName = (a: Chain, b: Chain): number => a.name.localeCompare(b.name);
+
+/**
+ * The calls a list made: a signed-in page's shell also reads `/v1/extension` (the extension
+ * registry), which is not the list's.
+ */
+const toList = <C extends [string, ...(RequestInit | undefined)[]]>(calls: C[]): C[] =>
+  calls.filter(([url]) => url.includes(ENDPOINT));
 
 /** Serve one page of `chains`; returns the fetch mock. */
 const serve = (chains: Chain[]): Mock<(url: string) => Promise<Response>> => {
@@ -50,7 +68,7 @@ describe('useList', () => {
       { wrapper: TestWrapper },
     );
     await waitFor(() => expect(result.current?.map((chain) => chain.name)).toEqual(['Alpha', 'Zeta']));
-    const url = new URL(String(fetchMock.mock.calls[0]?.[0]));
+    const url = new URL(String(toList(fetchMock.mock.calls)[0]?.[0]));
     expect(`${url.origin}${url.pathname}`).toBe(`${BASE}${ENDPOINT}`);
     expect(url.searchParams.get('agent_id')).toBe('a1');
   });
@@ -64,7 +82,7 @@ describe('useList', () => {
       await Promise.resolve();
     });
     expect(result.current.data).toBeUndefined();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(toList(fetchMock.mock.calls)).toEqual([]);
   });
 
   it('caches under client.url(endpoint, params), the key the packages’ list hooks use', async () => {
@@ -81,6 +99,26 @@ describe('useList', () => {
     );
     await waitFor(() => expect(result.current.shared).toEqual([{ id: '1', name: 'Alpha' }]));
     expect(result.current.listed).toEqual(result.current.shared);
+  });
+
+  it('reads deleted rows under a key of their own, never the live list’s', async () => {
+    const fetchMock = serve([{ id: '1', name: 'Alpha' }]);
+    const { result } = renderHook(
+      () => {
+        const client = useClient();
+        const live = useList(ENDPOINT, 'chains', ChainSchema, { params: { agent_id: 'a1' } });
+        const all = useList(ENDPOINT, 'chains', ChainSchema, { params: { agent_id: 'a1' }, includeDeleted: true });
+        const liveEntry = useSWR<Chain[], Error>(client.url(ENDPOINT, { agent_id: 'a1' }), null);
+        return { live: live.data, all: all.data, liveEntry: liveEntry.data };
+      },
+      { wrapper: TestWrapper },
+    );
+    await waitFor(() => expect(result.current.all).toBeDefined());
+    await waitFor(() => expect(result.current.live).toBeDefined());
+    const flags = toList(fetchMock.mock.calls).map(([url]) => new URL(String(url)).searchParams.get('include_deleted'));
+    expect(flags).toHaveLength(2);
+    expect(flags).toEqual(expect.arrayContaining(['true', null]));
+    expect(result.current.liveEntry).toEqual(result.current.live);
   });
 });
 
@@ -116,7 +154,7 @@ describe('useList writes through', () => {
     return fetchMock;
   };
   const reads = (fetchMock: Mock<(url: string, init?: RequestInit) => Promise<Response>>): number =>
-    fetchMock.mock.calls.filter(([, init]) => (init?.method ?? 'GET') === 'GET').length;
+    toList(fetchMock.mock.calls).filter(([, init]) => (init?.method ?? 'GET') === 'GET').length;
 
   /** A list of agent a1's tasks by name, with the client to write through. */
   const mountList = (params: Record<string, string> = { agent_id: 'a1' }) =>
@@ -194,6 +232,26 @@ describe('useList writes through', () => {
     });
     expect(names(result.current.list.data)).toEqual(['Alpha']);
     expect(reads(fetchMock)).toBe(1);
+  });
+
+  it('keeps a deleted row in a list that reads deleted rows, and asks again for it', async () => {
+    const deleted = { ...gamma, deleted_at: LATER };
+    const DeletedSchema = TaskSchema.extend({ deleted_at: z.string().nullable().optional() });
+    const fetchMock = serveWrites([alpha, gamma], null, HTTP_NO_CONTENT);
+    const { result } = renderHook(
+      () => ({
+        list: useList(ENDPOINT, 'chains', DeletedSchema, { params: { agent_id: 'a1' }, includeDeleted: true }),
+        client: useClient(),
+      }),
+      { wrapper: TestWrapper },
+    );
+    await waitFor(() => expect(names(result.current.list.data)).toEqual(['Alpha', 'Gamma']));
+    const second = serveWrites([alpha, deleted], null, HTTP_NO_CONTENT);
+    await act(async () => {
+      await tasks.remove(result.current.client, gamma);
+    });
+    await waitFor(() => expect(result.current.list.data?.find((task) => task.id === gamma.id)?.deleted_at).toBe(LATER));
+    expect(reads(fetchMock) + reads(second)).toBe(2);
   });
 
   it('reads the list again when a write is refused as stale (412)', async () => {
@@ -279,7 +337,7 @@ describe('useList write-through filters and unmounts', () => {
       await jobs.update(result.current.client, renamed, { done: null });
     });
     expect(result.current.list.data).toEqual([]);
-    expect(fetchMock.mock.calls.filter(([, init]) => (init?.method ?? 'GET') === 'GET')).toHaveLength(1);
+    expect(toList(fetchMock.mock.calls).filter(([, init]) => (init?.method ?? 'GET') === 'GET')).toHaveLength(1);
   });
 
   it('stops taking writes once unmounted', async () => {
@@ -307,13 +365,21 @@ describe('useList incremental', () => {
   const MINUTE_MS = 60_000;
   const SETTLE_MS = 20;
 
-  /** Lists `all` on a full read and `changed` on a changed-since read; returns every URL asked. */
+  /**
+   * Lists `all` on a full read and `changed` on a changed-since read, as a server without the
+   * changes feed does (its feed route answers 404); returns every list URL asked.
+   */
   const serveChanges = (all: Row[], changed: Row[]): string[] => {
     const asked: string[] = [];
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
-        asked.push(url);
+        if (url.includes(`${ENDPOINT}/changes`)) {
+          return Promise.resolve(new Response('', { status: HTTP_NOT_FOUND }));
+        }
+        if (url.includes(ENDPOINT)) {
+          asked.push(url);
+        }
         const chains = new URL(url).searchParams.has(AFTER) ? changed : all;
         return Promise.resolve(
           new Response(JSON.stringify({ chains, pagination: { has_more: false, next_cursor: null } }), {

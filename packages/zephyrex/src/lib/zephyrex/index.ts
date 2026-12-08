@@ -20,14 +20,26 @@ export {
   etagOf,
   isAbortError,
   LIST_MAX_ROWS,
+  SIGNED_OUT_MESSAGE,
 } from './client';
-export type { ZephyrexClientConfig, JsonValue, JsonBody, JsonRecord, ListOptions, ReadOptions, Versioned } from './client';
+export type {
+  ZephyrexClientConfig,
+  IntegrityCode,
+  JsonValue,
+  JsonBody,
+  JsonRecord,
+  ListOptions,
+  ReadOptions,
+  Versioned,
+} from './client';
 
 // Data Hooks
 export {
   ClientProvider,
   useClient,
   useHasSession,
+  useMayAsk,
+  useProtectedKey,
   useUser,
   useRole,
   useTeams,
@@ -42,6 +54,7 @@ export {
   SUPERADMIN_ROLE_ID,
 } from './hooks';
 export type { User, Role, Team, TeamMembership, ServerExtension, Provider, Notification } from './hooks';
+export type { RoleGate, RoleFlags } from './roleGate';
 export { activeTeamId, setActiveTeam } from './cookies';
 
 // Feature Hooks
@@ -75,7 +88,7 @@ export { recordApi } from './recordApi';
 export type { RecordApi, RecordApiOptions, RecordRow } from './recordApi';
 export { useList } from './useList';
 export type { ListResponse, ListWrites, UseListOptions } from './useList';
-export { listChanges } from './listChanges';
+export { changesFeed, listChanges } from './listChanges';
 export type { Changes, FetchChanges } from './listChanges';
 export {
   useProviderExtensionLinks,

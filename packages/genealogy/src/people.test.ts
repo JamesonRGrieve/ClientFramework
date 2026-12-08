@@ -1,15 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import {
-  byGeneration,
-  dateField,
-  dateInput,
-  generationTitle,
-  lifeSpan,
-  missingYear,
-  personName,
-  REQUIRE_BIRTH_YEAR,
-} from './people';
+import { byGeneration, dateField, dateInput, generationTitle, lifeSpan, personName } from './people';
 
 const UNNAMED = 'Unnamed person';
 const DATE = '1900-03-12';
@@ -31,12 +22,10 @@ describe('dateInput and dateField', () => {
     expect(dateField('')).toBeNull();
   });
 
-  it('keep a year-less birthday in the field, but send none while the server needs the year', () => {
-    expect(REQUIRE_BIRTH_YEAR).toBe(true);
+  it('keep a year-less birthday as --MM-DD, which the server stores', () => {
     expect(dateInput('--03-14')).toBe('--03-14');
-    expect(missingYear('--03-14')).toBe(true);
-    expect(missingYear(DATE)).toBe(false);
-    expect(dateField('--03-14')).toBeNull();
+    expect(dateField('--03-14')).toBe('--03-14');
+    expect(dateInput(DATE)).toBe(DATE);
   });
 
   it('read an impossible or unreadable date as none', () => {
@@ -48,8 +37,8 @@ describe('dateInput and dateField', () => {
 
 describe('lifeSpan', () => {
   it('shows the years that are known', () => {
-    expect(lifeSpan({ birth_date: '1815-12-10T00:00:00', death_date: '1852-11-27T00:00:00' })).toBe('1815–1852');
-    expect(lifeSpan({ birth_date: '1815-12-10T00:00:00', death_date: null })).toBe('b. 1815');
+    expect(lifeSpan({ birth_date: '1815-12-10', death_date: '1852-11-27T00:00:00' })).toBe('1815–1852');
+    expect(lifeSpan({ birth_date: '1815-12-10', death_date: null })).toBe('b. 1815');
     expect(lifeSpan({ birth_date: null, death_date: '1852-11-27T00:00:00' })).toBe('d. 1852');
     expect(lifeSpan({ birth_date: null, death_date: null })).toBe('');
     expect(lifeSpan({ birth_date: '--12-10', death_date: null })).toBe('');

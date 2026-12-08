@@ -5,7 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type Entitlement, ENTITLEMENT_PATH, hasFeature, limitOf, useEntitlement, withinLimit } from './useEntitlement';
 import { type Call, recordingFetch, serverExtensions } from '@/testing/msw';
-import { withSession } from '@/testing/session';
+import { withoutSession, withSession } from '@/testing/session';
 import { TestWrapper } from '@/testing/TestWrapper';
 
 const SETTLE_MS = 50;
@@ -94,12 +94,14 @@ describe('useEntitlement', () => {
     expect(result.current.data).toBeUndefined();
   });
 
-  it('still asks while signed out, as it always did', async () => {
-    serve();
+  it('asks nothing while signed out: there is no plan to read', async () => {
+    // The setup starts every test signed in; the cleanup (run after) signs back in.
+    signOut = withoutSession();
+    const calls = serve('entitlements');
     const { result } = renderHook(() => useEntitlement(), { wrapper: TestWrapper });
-    await waitFor(() => {
-      expect(result.current.data).toEqual(FREE);
-    });
+    await settle();
+    expect(calls).toEqual([]);
+    expect(result.current.data).toBeUndefined();
   });
 
   it('still asks a server (or a mock) that lists no extensions', async () => {

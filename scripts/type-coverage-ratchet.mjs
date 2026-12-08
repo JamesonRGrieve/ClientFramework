@@ -19,7 +19,14 @@
  * program, not once per package (2026-12-06: 167643 of 168586 with both ignored).
  */
 import { globSync } from 'node:fs';
-import { fail, ratchet, requireFreshWorkspaceDists, runTool } from '../packages/zephyrex/gates/ratchet.mjs';
+import {
+  fail,
+  jobsFromEnv,
+  ratchet,
+  requireFreshWorkspaceDists,
+  runPool,
+  runToolAsync,
+} from '../packages/zephyrex/gates/ratchet.mjs';
 
 requireFreshWorkspaceDists('type-coverage');
 
@@ -30,23 +37,28 @@ const programs = [
   'tsconfig.template.json --ignore-files "packages/**"',
 ];
 
-let covered = 0;
-let total = 0;
-// Each position typed `any`, as type-coverage prints it: `path:line:column: name`.
-const untyped = [];
-for (const program of programs) {
-  // --detail lists every untyped position (without it type-coverage prints only the totals). The
-  // output runs to megabytes: the core's 256 MiB buffer holds it, and it reaches the log only
-  // through a failure's list.
-  const printed = runTool(`./node_modules/.bin/type-coverage --strict --detail -p ${program}`, { stderr: false });
+// TYPE_COVERAGE_JOBS programs at a time (default 2): each is one thread, and zephyrex's, the largest,
+// stays under 3 GB (zc-pool1, 2026-12-08: 165 s at 1763 MB, against 277 s one at a time). --detail
+// lists every untyped position (without it type-coverage prints only the
+// totals). The output runs to megabytes: the core's 256 MiB buffer holds it, and it reaches the
+// log only through a failure's list.
+const measured = await runPool(programs, jobsFromEnv('type-coverage', 'TYPE_COVERAGE_JOBS', 2), async (program) => {
+  const printed = await runToolAsync(`./node_modules/.bin/type-coverage --strict --detail -p ${program}`, { stderr: false });
   const match = /\((\d+)\s*\/\s*(\d+)\)\s+[\d.]+%/.exec(printed);
   if (match === null) {
     fail('type-coverage', [`could not parse type-coverage output for ${program}:`, printed], 2);
   }
-  covered += Number(match[1]);
-  total += Number(match[2]);
-  untyped.push(...printed.split('\n').filter((line) => /^\S.*:\d+:\d+: /.test(line)));
+  // Each position typed `any`, as type-coverage prints it: `path:line:column: name`.
+  const untyped = printed.split('\n').filter((line) => /^\S.*:\d+:\d+: /.test(line));
+  return { tsconfig: program.split(' ')[0], covered: Number(match[1]), total: Number(match[2]), untyped };
+});
+// Each program's own count, so two trees that sum differently can be compared program by program.
+for (const { tsconfig, covered, total } of measured) {
+  console.log(`[type-coverage-ratchet] ${tsconfig}: ${covered} / ${total}`);
 }
+const covered = measured.reduce((sum, program) => sum + program.covered, 0);
+const total = measured.reduce((sum, program) => sum + program.total, 0);
+const untyped = measured.flatMap((program) => program.untyped);
 ratchet({
   name: 'type-coverage',
   baseline: '.type-coverage-baseline',

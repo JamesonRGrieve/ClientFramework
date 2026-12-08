@@ -73,7 +73,7 @@ function ShopSearch({ query }: { query: string }): ReactNode {
   );
 }
 
-function AddGift({ people, onAdded }: { people: readonly GiftPerson[]; onAdded: () => Promise<unknown> }): ReactNode {
+function AddGift({ people }: { people: readonly GiftPerson[] }): ReactNode {
   // The form lives in a dialog the list's header opens; it closes once the gift is saved.
   const [open, setOpen] = useState(false);
   const client = useClient();
@@ -108,7 +108,6 @@ function AddGift({ people, onAdded }: { people: readonly GiftPerson[]; onAdded: 
         setNote('');
         setOpen(false);
         notify('Gift added', `${title.trim()} for ${forName}`);
-        await onAdded();
       }
     })();
   };
@@ -221,15 +220,7 @@ function AddGift({ people, onAdded }: { people: readonly GiftPerson[]; onAdded: 
   );
 }
 
-function GiftRow({
-  gift,
-  selection,
-  onChanged,
-}: {
-  gift: Gift;
-  selection: RowSelection;
-  onChanged: () => Promise<unknown>;
-}): ReactNode {
+function GiftRow({ gift, selection }: { gift: Gift; selection: RowSelection }): ReactNode {
   const client = useClient();
   const statusId = useId();
   const [problem, setProblem] = useState<string | null>(null);
@@ -244,19 +235,13 @@ function GiftRow({
       if (failed === null && done !== undefined) {
         notify(done);
       }
-      await onChanged();
       setBusy(false);
     })();
   };
   const link = gift.url ?? null;
   // Edits the title or note in place; the reason it failed, or null.
-  const change = async (changes: { title?: string; note?: string }, fallback: string): Promise<string | null> => {
-    const failed = await writeProblem(giftsApi.edit(client, gift, changes), fallback);
-    if (failed === null) {
-      await onChanged();
-    }
-    return failed;
-  };
+  const change = async (changes: { title?: string; note?: string }, fallback: string): Promise<string | null> =>
+    writeProblem(giftsApi.edit(client, gift, changes), fallback);
   if (leaving && problem === null) {
     return null;
   }
@@ -359,7 +344,7 @@ function GiftRow({
   );
 }
 
-function Ideas({ ideas, onSaved }: { ideas: readonly GiftIdea[]; onSaved: () => Promise<unknown> }): ReactNode {
+function Ideas({ ideas }: { ideas: readonly GiftIdea[] }): ReactNode {
   const client = useClient();
   const [problem, setProblem] = useState<string | null>(null);
   const [saved, setSaved] = useState<readonly string[]>([]);
@@ -380,7 +365,6 @@ function Ideas({ ideas, onSaved }: { ideas: readonly GiftIdea[]; onSaved: () => 
       if (failed === null) {
         notify('Saved to your list', idea.title);
         setSaved((current) => [...current, keyOf(idea)]);
-        await onSaved();
       }
     })();
   };
@@ -431,14 +415,12 @@ function BulkGifts({
   people,
   selection,
   onHide,
-  onChanged,
 }: {
   gifts: readonly Gift[];
   people: readonly GiftPerson[];
   selection: RowSelection;
   /** Hides the gifts while their deletion can still be undone, or shows them again. */
   onHide: (ids: readonly string[], hide: boolean) => void;
-  onChanged: () => Promise<unknown>;
 }): ReactNode {
   const client = useClient();
   const [busy, setBusy] = useState(false);
@@ -457,7 +439,6 @@ function BulkGifts({
         notify(done);
         selection.clear();
       }
-      await onChanged();
       setBusy(false);
     })();
   };
@@ -468,19 +449,19 @@ function BulkGifts({
     deferWithUndo(
       `${giftCount(chosen.length)} deleted`,
       () => {
-        void writeProblem(
-          chosen.reduce<Promise<unknown>>(async (before, gift) => {
-            await before;
-            return giftsApi.remove(client, gift);
-          }, Promise.resolve()),
-          'The gifts could not be deleted.',
-        ).then(async (failed) => {
+        void (async (): Promise<void> => {
+          const failed = await writeProblem(
+            chosen.reduce<Promise<unknown>>(async (before, gift) => {
+              await before;
+              return giftsApi.remove(client, gift);
+            }, Promise.resolve()),
+            'The gifts could not be deleted.',
+          );
           setProblem(failed);
           if (failed !== null) {
             onHide(ids, false);
           }
-          return onChanged();
-        });
+        })();
       },
       () => {
         onHide(ids, false);
@@ -571,7 +552,6 @@ export interface GiftsPageProps {
 /** A private list of gifts for the people in your life, with links to the shop. */
 export function GiftsPage({ people = [], ideas = [], ideasLoading = false }: GiftsPageProps): ReactNode {
   const gifts = useGifts();
-  const refresh = async (): Promise<unknown> => gifts.mutate();
   const selection = useSelection();
   // Deleted together, within their undo window: hidden until the notice goes or Undo brings them back.
   const { shown, pending, hide: hideGifts, show: showGifts } = useHidden(gifts.data ?? NO_GIFTS, giftId);
@@ -604,7 +584,7 @@ export function GiftsPage({ people = [], ideas = [], ideasLoading = false }: Gif
               {ideasLoading && ideas.length === 0 ? (
                 <SkeletonRows rows={2} label='Loading ideas' />
               ) : (
-                <Ideas ideas={ideas} onSaved={refresh} />
+                <Ideas ideas={ideas} />
               )}
             </CardContent>
           </Card>
@@ -615,14 +595,14 @@ export function GiftsPage({ people = [], ideas = [], ideasLoading = false }: Gif
               <CardTitle>Your gift list</CardTitle>
               <CardDescription>What you mean to give, and whether you have bought or given it yet.</CardDescription>
             </div>
-            <AddGift people={people} onAdded={refresh} />
+            <AddGift people={people} />
           </CardHeader>
           <CardContent ref={rowList} className='grid gap-6'>
             {gifts.error !== undefined && (
               <LoadProblem what='your gift list' error={gifts.error} onRetry={async () => gifts.mutate()} />
             )}
             {gifts.error === undefined && gifts.data === undefined && <SkeletonRows rows={3} label='Loading your gifts' />}
-            <BulkGifts gifts={shown} people={people} selection={selection} onHide={hide} onChanged={refresh} />
+            <BulkGifts gifts={shown} people={people} selection={selection} onHide={hide} />
             {gifts.data !== undefined && shown.length === 0 && !pending && (
               <p className='rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground'>
                 {ideas.length > 0
@@ -646,7 +626,7 @@ export function GiftsPage({ people = [], ideas = [], ideasLoading = false }: Gif
                   </h2>
                   <ul className='divide-y'>
                     {theirs.map((gift) => (
-                      <GiftRow key={gift.id} gift={gift} selection={selection} onChanged={refresh} />
+                      <GiftRow key={gift.id} gift={gift} selection={selection} />
                     ))}
                   </ul>
                 </section>

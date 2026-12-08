@@ -9,6 +9,7 @@ import { TestWrapper, testConfig, wrapperWith } from '@/testing/TestWrapper';
 
 const HTTP_OK = 200;
 const HTTP_UNAUTHORIZED = 401;
+const HTTP_FORBIDDEN = 403;
 const PROFILE = { id: 'u1', email: 'ada@example.com', first_name: 'Ada', last_name: 'Lovelace', timezone: 'Europe/London' };
 
 const YOUR_TEAMS = 'Your teams';
@@ -64,8 +65,11 @@ describe('Manage', () => {
     expect(within(teams).getByRole('link', { name: 'Analytical Engines' })).toHaveAttribute('href', '/team/t1');
     expect(view.getByRole('form', { name: 'Change password' })).toBeInTheDocument();
     expect(view.getByText('Two-factor authentication')).toBeInTheDocument();
-    // No export route on the server yet, so no dead download button.
-    expect(view.queryByRole('link', { name: 'Download my data' })).toBeNull();
+    // The server's self-service export, downloaded straight from the link.
+    expect(view.getByRole('link', { name: 'Download my data' })).toHaveAttribute(
+      'href',
+      `${testConfig.server.baseUrl}/v1/privacy/export`,
+    );
   });
 
   it('deletes the account over the version it loaded, says what the server kept, then signs out', async () => {
@@ -168,6 +172,19 @@ describe('Manage', () => {
     expect(view.getByRole('combobox', { name: 'Timezone' })).toHaveValue('');
     expect(view.getByRole('button', { name: `Use this device’s timezone (${detectTimezone()})` })).toBeInTheDocument();
     expect(fetchMock.mock.calls.filter(([, init]) => (init?.method ?? 'GET') !== 'GET')).toEqual([]);
+  });
+
+  it('says the teams could not be loaded, rather than leaving them out as if there were none', async () => {
+    serve({ ...ACCOUNT, '/v1/team': { status: HTTP_FORBIDDEN, body: { detail: 'Not allowed to list teams' } } });
+    const view = render(
+      <TestWrapper>
+        <Manage heading='Your account' />
+      </TestWrapper>,
+    );
+    const problem = await view.findByRole('alert');
+    expect(problem).toHaveTextContent('Your teams could not be loaded.');
+    expect(problem).toHaveTextContent('Not allowed to list teams');
+    expect(view.queryByRole('list', { name: YOUR_TEAMS })).toBeNull();
   });
 
   it('says why the account could not be loaded', async () => {

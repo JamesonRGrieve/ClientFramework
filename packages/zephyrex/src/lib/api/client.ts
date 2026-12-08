@@ -2,7 +2,7 @@
 import { csrfHeaders, SESSION_CREDENTIALS } from '@zephyrex/auth';
 import { parseErrorResponse } from './errors';
 import { extractCorrelationId, mintTraceparent, parseDeprecation, parseRateLimit } from './headers';
-import type { ApiResponse, DeprecationInfo, HttpMethod, Page, RateLimitInfo, SearchRequest } from './types';
+import type { ApiResponse, DeprecationInfo, HttpMethod, Page, RateLimitInfo, SearchCriteria, SearchQuery } from './types';
 
 const NO_CONTENT = 204;
 const STATUS_OK = 200;
@@ -28,6 +28,11 @@ export interface RequestOptions {
   signal?: AbortSignal;
   headers?: Record<string, string>;
   query?: Record<string, string | number | boolean | undefined>;
+  /**
+   * Also answer soft-deleted rows, each with `deleted_at` (ROOT only: anyone else gets a 403). Sent
+   * as `?include_deleted=true` only when true, on a search too, where it is a query parameter.
+   */
+  includeDeleted?: boolean;
 }
 
 const buildQuery = (query?: RequestOptions['query']): string => {
@@ -80,7 +85,8 @@ export class ApiClient {
     body?: RequestBody,
     options: RequestOptions = {},
   ): Promise<ApiResponse<T>> {
-    const response = await this.fetchImpl(`${this.baseUrl}${path}${buildQuery(options.query)}`, {
+    const query = options.includeDeleted === true ? { ...options.query, include_deleted: true } : options.query;
+    const response = await this.fetchImpl(`${this.baseUrl}${path}${buildQuery(query)}`, {
       method,
       headers: await this.headersFor(method, body !== undefined, options.headers),
       body: body === undefined ? null : JSON.stringify(body),
@@ -160,8 +166,24 @@ export class ApiClient {
     return this.get<Page<T>>(`/v1/${resource}`, options);
   }
 
-  async search<T>(resource: string, query: SearchRequest, options?: RequestOptions): Promise<ApiResponse<Page<T>>> {
-    return this.post<Page<T>>(`/v1/${resource}/search`, query, options);
+  /**
+   * POSTs `criteria` wrapped in the resource's key, `{ [resource]: criteria }`, to its search route,
+   * with paging and order (`query`) in the query string, as the generated SDKs do.
+   */
+  async search<T>(
+    resource: string,
+    criteria: SearchCriteria,
+    query?: SearchQuery,
+    options: RequestOptions = {},
+  ): Promise<ApiResponse<Page<T>>> {
+    return this.post<Page<T>>(
+      `/v1/${resource}/search`,
+      { [resource]: criteria },
+      {
+        ...options,
+        query: { ...options.query, ...query },
+      },
+    );
   }
 
   async read<T>(resource: string, id: string, options?: RequestOptions): Promise<ApiResponse<T>> {

@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { within } from '@testing-library/react';
+import { render, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { withSession } from 'zephyrex/testing';
-import { entitlementsFixture } from './entitlements.mocks';
+import { TestWrapper, withSession } from 'zephyrex/testing';
+import { fetchFrom } from 'zephyrex/testing/msw';
+import { entitlementsFixture, entitlementsHandlers } from './entitlements.mocks';
 import { limitText, PlanSeats } from './PlanSeats';
 import { renderEntitlements } from './testing.mocks';
 
 const GIVE_SEAT = 'Give a seat';
+const ACCOUNT_ID = 'Account ID';
 
 describe('limitText', () => {
   it('reads null as unlimited', () => {
@@ -26,6 +29,25 @@ describe('PlanSeats', () => {
   afterEach(() => {
     signOut();
     vi.unstubAllGlobals();
+  });
+
+  it('shows a plain member whose seats the server refuses (403) no seats, not a problem', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        fetchFrom([
+          http.get('*/v1/entitlement/seats', () => HttpResponse.json({ detail: 'Forbidden' }, { status: 403 })),
+          ...entitlementsHandlers(entitlementsFixture()),
+        ]),
+      ),
+    );
+    const view = render(
+      <TestWrapper>
+        <PlanSeats />
+      </TestWrapper>,
+    );
+    expect(await view.findByText('No seats given yet.')).toBeInTheDocument();
+    expect(view.queryByRole('button', { name: /retry|try again/iu })).toBeNull();
   });
 
   it('shows the plan, what it unlocks and its limits', async () => {
@@ -48,7 +70,7 @@ describe('PlanSeats', () => {
     const form = await view.findByRole('form', { name: GIVE_SEAT });
     await user.click(within(form).getByRole('button', { name: GIVE_SEAT }));
     expect(view.getByText('Enter the account to share with.')).toBeInTheDocument();
-    await user.type(within(form).getByLabelText('Account ID'), 'user-kim');
+    await user.type(within(form).getByLabelText(ACCOUNT_ID), 'user-kim');
     await user.click(within(form).getByRole('button', { name: GIVE_SEAT }));
     await vi.waitFor(() => {
       expect(store.seats.map((seat) => seat.user_id)).toEqual(['user-sam', 'user-kim']);
@@ -64,9 +86,21 @@ describe('PlanSeats', () => {
     const user = userEvent.setup();
     const view = renderEntitlements(<PlanSeats />);
     const form = await view.findByRole('form', { name: GIVE_SEAT });
-    await user.type(within(form).getByLabelText('Account ID'), 'user-sam');
+    await user.type(within(form).getByLabelText(ACCOUNT_ID), 'user-sam');
     await user.click(within(form).getByRole('button', { name: GIVE_SEAT }));
     expect(await view.findByText('That account already has your seat')).toBeInTheDocument();
+  });
+
+  it('says so when the account is not one the giver can see', async () => {
+    const store = entitlementsFixture();
+    store.unseen = ['user-stranger'];
+    const user = userEvent.setup();
+    const view = renderEntitlements(<PlanSeats />, store);
+    const form = await view.findByRole('form', { name: GIVE_SEAT });
+    await user.type(within(form).getByLabelText(ACCOUNT_ID), 'user-stranger');
+    await user.click(within(form).getByRole('button', { name: GIVE_SEAT }));
+    expect(await view.findByText('User not found')).toBeInTheDocument();
+    expect(store.seats.map((seat) => seat.user_id)).toEqual(['user-sam']);
   });
 
   it('offers no seats once they are all given', async () => {

@@ -3,7 +3,16 @@
 
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse } from 'swr';
-import { ApiError, type GuardedSave, useClient, useGuardedSave, useList, type ZephyrexClient } from 'zephyrex';
+import {
+  ApiError,
+  type GuardedSave,
+  recordApi,
+  useClient,
+  useGuardedSave,
+  useList,
+  useProtectedKey,
+  type ZephyrexClient,
+} from 'zephyrex';
 import { z } from 'zod';
 
 export const PROMPT_ENDPOINT = '/v1/prompt';
@@ -43,18 +52,35 @@ export type Argument = z.infer<typeof ArgumentSchema>;
 export const BuiltPromptSchema = z.object({ text: z.string(), missing: z.array(z.string()) });
 export type BuiltPrompt = z.infer<typeof BuiltPromptSchema>;
 
-/** What a new prompt is made from. */
-export interface NewPrompt {
+/** What a new prompt is made from. A type, not an interface: it is sent as a JSON body, whose type needs an index signature. */
+export type NewPrompt = {
   name: string;
   description: string | null;
   content: string;
-}
+};
+
+/** What a change to a prompt may send: its words, and whether it is a favourite. */
+type PromptChanges = Partial<Pick<Prompt, 'name' | 'description' | 'content' | 'favourite'>>;
+
+/** What a new argument is made from: the prompt it belongs to, its variable and its default. */
+type NewArgument = { prompt_id: string; name: string; default_value: string | null };
+
+/** An argument's variable never changes; only its default does. */
+type ArgumentChanges = Partial<Pick<Argument, 'default_value'>>;
 
 const PromptEnvelopeSchema = z.object({ prompt: PromptSchema });
-const ArgumentEnvelopeSchema = z.object({ prompt_argument: ArgumentSchema });
 
-const promptPath = (id: string): string => `${PROMPT_ENDPOINT}/${encodeURIComponent(id)}`;
-const argumentPath = (id: string): string => `${ARGUMENT_ENDPOINT}/${encodeURIComponent(id)}`;
+const promptRecords = recordApi<Prompt, NewPrompt, PromptChanges>({
+  endpoint: PROMPT_ENDPOINT,
+  resource: 'prompt',
+  schema: PromptSchema,
+});
+const argumentRecords = recordApi<Argument, NewArgument, ArgumentChanges>({
+  endpoint: ARGUMENT_ENDPOINT,
+  resource: 'prompt_argument',
+  schema: ArgumentSchema,
+});
+const promptPath = promptRecords.path;
 
 /** Favourites first, then by name. */
 const byFavouriteThenName = (a: Prompt, b: Prompt): number =>
@@ -68,7 +94,7 @@ export function usePrompts(): SWRResponse<Prompt[], Error> {
 /** One prompt, or `null` when it doesn't exist or isn't the user's to see (the server answers 404 for both). */
 export function usePrompt(id: string): SWRResponse<Prompt | null, Error> {
   const client = useClient();
-  return useSWR<Prompt | null, Error>(client.url(promptPath(id)), async () => {
+  return useSWR<Prompt | null, Error>(useProtectedKey(promptPath(id)), async () => {
     try {
       return PromptEnvelopeSchema.parse(await client.get(promptPath(id))).prompt;
     } catch (error) {
@@ -90,8 +116,7 @@ export function useArguments(promptId: string): SWRResponse<Argument[], Error> {
 
 /** Stores a prompt as the user's; resolves to what the server stored. */
 export async function createPrompt(client: ZephyrexClient, prompt: NewPrompt): Promise<Prompt> {
-  const body = { prompt: { ...prompt } };
-  return PromptEnvelopeSchema.parse(await client.post(PROMPT_ENDPOINT, body)).prompt;
+  return promptRecords.create(client, prompt);
 }
 
 /** Gives a prompt an argument for variable `name`, with `defaultValue` (null: required). */
@@ -101,8 +126,7 @@ export async function createArgument(
   name: string,
   defaultValue: string | null,
 ): Promise<Argument> {
-  const body = { prompt_argument: { prompt_id: promptId, name, default_value: defaultValue } };
-  return ArgumentEnvelopeSchema.parse(await client.post(ARGUMENT_ENDPOINT, body)).prompt_argument;
+  return argumentRecords.create(client, { prompt_id: promptId, name, default_value: defaultValue });
 }
 
 /** The prompt filled from `variables`, then its arguments' defaults. */
@@ -121,24 +145,25 @@ export interface PromptActions {
   remove: GuardedSave<Prompt>;
 }
 
-/** The writes to prompt `id`, each refreshing the prompts (and the prompt) shown. */
+/**
+ * The writes to prompt `id`. The prompts listed take each write through themselves; the prompt
+ * shown is read again after a change.
+ */
 export function usePromptActions(id: string): PromptActions {
   const client = useClient();
-  const { mutate: refreshPrompts } = usePrompts();
   const { mutate: refreshPrompt } = usePrompt(id);
   const update = useCallback(
     async (seen: Prompt, changes: Partial<Prompt>): Promise<void> => {
-      await client.put(promptPath(seen.id), { prompt: changes }, seen);
-      await Promise.all([refreshPrompts(), refreshPrompt()]);
+      await promptRecords.update(client, seen, changes);
+      await refreshPrompt();
     },
-    [client, refreshPrompts, refreshPrompt],
+    [client, refreshPrompt],
   );
   const remove = useCallback(
     async (seen: Prompt): Promise<void> => {
-      await client.delete(promptPath(seen.id), seen);
-      await refreshPrompts();
+      await promptRecords.remove(client, seen);
     },
-    [client, refreshPrompts],
+    [client],
   );
   return { update: useGuardedSave(update, PromptSchema), remove: useGuardedSave(remove, PromptSchema) };
 }
@@ -150,23 +175,24 @@ export interface ArgumentActions {
   remove: GuardedSave<Argument>;
 }
 
-/** The writes to `promptId`'s arguments, each refreshing them. */
+/**
+ * The writes to `promptId`'s arguments. Their list is held mounted here (the page's own reads share
+ * it), so each write is taken through by it.
+ */
 export function useArgumentActions(promptId: string): ArgumentActions {
   const client = useClient();
-  const { mutate: refreshArguments } = useArguments(promptId);
+  useArguments(promptId);
   const update = useCallback(
     async (seen: Argument, changes: Partial<Argument>): Promise<void> => {
-      await client.put(argumentPath(seen.id), { prompt_argument: changes }, seen);
-      await refreshArguments();
+      await argumentRecords.update(client, seen, changes);
     },
-    [client, refreshArguments],
+    [client],
   );
   const remove = useCallback(
     async (seen: Argument): Promise<void> => {
-      await client.delete(argumentPath(seen.id), seen);
-      await refreshArguments();
+      await argumentRecords.remove(client, seen);
     },
-    [client, refreshArguments],
+    [client],
   );
   return { update: useGuardedSave(update, ArgumentSchema), remove: useGuardedSave(remove, ArgumentSchema) };
 }

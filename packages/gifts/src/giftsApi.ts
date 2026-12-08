@@ -2,7 +2,7 @@
 'use client';
 
 import useSWR, { type SWRResponse } from 'swr';
-import { recordApi, useClient, useList, type ZephyrexClient } from 'zephyrex';
+import { recordApi, useClient, useList, useProtectedKey, type ZephyrexClient } from 'zephyrex';
 import { type Gift, GiftSchema, type GiftStatus, ShopLinkSchema } from './giftsModel';
 
 export const GIFT_ENDPOINT = '/v1/gift';
@@ -18,7 +18,7 @@ export function useShopLink(query: string | null): SWRResponse<string, Error> {
   const client = useClient();
   const params = query === null || query.trim() === '' ? null : { q: query.trim() };
   return useSWR<string, Error>(
-    params === null ? null : client.url(SHOP_LINK, params),
+    useProtectedKey(params === null ? null : SHOP_LINK, params ?? undefined),
     async () => ShopLinkSchema.parse(await client.get(SHOP_LINK, params ?? {})).url,
   );
 }
@@ -35,7 +35,10 @@ export type NewGift = {
 /** What can change on a gift after it is saved: its words, and who it is for. */
 export type GiftChanges = { title?: string; note?: string; for_name?: string; for_ref?: string | null };
 
-const giftRecords = recordApi<Gift, NewGift>({ endpoint: GIFT_ENDPOINT, resource: 'gift', schema: GiftSchema });
+/** What an update may send: a change to its words, or a move along (idea, bought, given). */
+type GiftUpdate = GiftChanges & { status?: GiftStatus };
+
+const giftRecords = recordApi<Gift, NewGift, GiftUpdate>({ endpoint: GIFT_ENDPOINT, resource: 'gift', schema: GiftSchema });
 
 export const giftsApi = {
   add: async (client: ZephyrexClient, gift: NewGift): Promise<Gift> => giftRecords.create(client, gift),

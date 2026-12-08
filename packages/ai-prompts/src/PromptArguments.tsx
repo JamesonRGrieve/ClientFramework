@@ -112,7 +112,6 @@ export function PromptArguments({ prompt }: { prompt: Prompt }): ReactElement {
     setProblem(null);
     const adding = (async (): Promise<void> => {
       await createArgument(client, prompt.id, name, null);
-      await refreshArguments();
     })();
     void writeProblem(adding, `${name} could not be added.`).then(setProblem);
   };

@@ -2,7 +2,7 @@
 import { act, type RenderHookResult, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { StaleWriteError } from './client';
+import { ApiError, StaleWriteError } from './client';
 import { type GuardedSave, useGuardedSave } from './useGuardedSave';
 import { type WriteNotice, useWriteNotice } from './useWriteNotice';
 
@@ -16,6 +16,8 @@ const AGENT: Agent = { id: 'a1', name: 'Scout', updated_at: '2026-10-03T18:00:00
 const AgentSchema = z.object({ id: z.string(), name: z.string(), updated_at: z.string() });
 const SAVED = 'Saved.';
 const FAILURE = 'The agent could not be saved.';
+const HTTP_CONFLICT = 409;
+const TAKEN = 'Name is taken';
 
 /** A guarded save and the notice that reports it, as a page holds them. */
 const page = (
@@ -58,9 +60,37 @@ describe('useWriteNotice', () => {
   });
 
   it("shows a failed write's message as an alert", async () => {
-    const { result } = page(async () => Promise.reject(new Error('Name is taken')));
+    const { result } = page(async () => Promise.reject(new Error(TAKEN)));
     await act(async () => result.current.notice.settle(result.current.save.save(AGENT, { name: 'Ranger' }), SAVED, FAILURE));
-    expect(result.current.notice.notice).toEqual({ children: 'Name is taken', tone: 'alert' });
+    expect(result.current.notice.notice).toEqual({ children: TAKEN, tone: 'alert' });
+  });
+
+  it('puts the fields a refused write names beside them, and clears them on the next write', async () => {
+    const clash = new ApiError(
+      HTTP_CONFLICT,
+      JSON.stringify({ detail: { message: TAKEN, code: 'conflict', fields: ['name'] } }),
+    );
+    const writes = vi.fn<() => Promise<unknown>>().mockRejectedValueOnce(clash).mockResolvedValueOnce(undefined);
+    const { result } = page(writes);
+    await act(async () => result.current.notice.settle(result.current.save.save(AGENT, { name: 'Ranger' }), SAVED, FAILURE));
+    expect(result.current.notice.notice).toEqual({ children: TAKEN, tone: 'alert' });
+    expect(result.current.notice.fields).toEqual({ name: 'Already in use' });
+    await act(async () => result.current.notice.settle(result.current.save.save(AGENT, { name: 'Rover' }), SAVED, FAILURE));
+    expect(result.current.notice.fields).toEqual({});
+  });
+
+  it('says a row others still refer to is still in use', async () => {
+    const inUse = new ApiError(
+      HTTP_CONFLICT,
+      JSON.stringify({ detail: { message: 'FK violation on agent', code: 'still_referenced' } }),
+    );
+    const { result } = renderHook(() => useWriteNotice());
+    await act(async () => result.current.settle(Promise.reject(inUse), SAVED, FAILURE));
+    expect(result.current.notice).toEqual({
+      children: 'This is still in use elsewhere, so it can’t be deleted.',
+      tone: 'alert',
+    });
+    expect(result.current.fields).toEqual({});
   });
 
   it('says nothing of a write its caller cancelled', async () => {

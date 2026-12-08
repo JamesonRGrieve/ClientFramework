@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { type ConflictField, serverInstant, type Versioned } from 'zephyrex';
+import { type ConflictField, type RecordRow, serverInstant } from 'zephyrex';
 import type { z } from 'zod';
 import { type Draft, type FieldSpec, sameInstant } from './fields';
 
-/** A row of the health log: an id and its version. */
-export type HealthRow = { readonly id: string } & Versioned;
+/** A row of the health log: an id, its version and JSON fields, as recordApi writes them. */
+export type HealthRow = RecordRow;
 
 /**
  * One kind of record in the user's health log: where it lives on the server, its form's fields,

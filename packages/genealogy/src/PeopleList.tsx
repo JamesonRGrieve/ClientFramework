@@ -43,7 +43,7 @@ const FAMILY_KINDS: ReadonlySet<string> = new Set([ANCESTRY, SIBLING_OF]);
 const SUBLINE = 'block truncate text-xs font-normal text-muted-foreground';
 
 /** Adding someone: the person form in a dialog, then straight to them. */
-function AddPerson({ onAdded }: { onAdded: () => Promise<unknown> }): ReactElement {
+function AddPerson(): ReactElement {
   const client = useClient();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -64,7 +64,6 @@ function AddPerson({ onAdded }: { onAdded: () => Promise<unknown> }): ReactEleme
           onSave={async (fields) => {
             try {
               const added = await genealogyApi.createPerson(client, fields);
-              await onAdded();
               setOpen(false);
               notify('Added', personName(added));
               // Straight to them, where how they are connected is recorded next.
@@ -228,7 +227,7 @@ export function PeopleList({ title }: { title?: string } = {}): ReactElement {
           </span>
         )}
         <span className='ml-auto'>
-          <AddPerson onAdded={async () => persons.mutate()} />
+          <AddPerson />
         </span>
       </div>
       {persons.error !== undefined && (
@@ -242,7 +241,6 @@ export function PeopleList({ title }: { title?: string } = {}): ReactElement {
           <StartWithYou
             heading='Start with you'
             description='Nobody is recorded yet. Add yourself first, then the people in your life.'
-            onStarted={async () => persons.mutate()}
           />
         </div>
       )}

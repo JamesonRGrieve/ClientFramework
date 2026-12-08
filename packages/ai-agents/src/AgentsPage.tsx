@@ -20,7 +20,6 @@ import { agentPagePath } from './routes';
 function NewAgentForm(): ReactElement {
   const client = useClient();
   const router = useRouter();
-  const { mutate: refreshAgents } = useAgents();
   const nameId = useId();
   const [name, setName] = useState('');
   const [rotationId, setRotationId] = useState<string | null>(null);
@@ -36,7 +35,6 @@ function NewAgentForm(): ReactElement {
     setPending(true);
     const creating = (async (): Promise<void> => {
       const agent = await createAgent(client, { name: name.trim(), rotation_id: rotationId });
-      await refreshAgents();
       router.push(agentPagePath(agent.id));
     })();
     void (async (): Promise<void> => {

@@ -6,10 +6,13 @@ import useSWR, { type SWRResponse } from 'swr';
 import {
   ApiError,
   type GuardedSave,
+  type RecordApi,
+  type RecordRow,
+  recordApi,
   useClient,
   useGuardedSave,
   useList,
-  type Versioned,
+  useProtectedKey,
   type ZephyrexClient,
 } from 'zephyrex';
 import { z } from 'zod';
@@ -100,7 +103,38 @@ export type ConversationSeat = z.infer<typeof ConversationSeatSchema>;
 
 const AgentEnvelopeSchema = z.object({ agent: AgentSchema });
 
-const path = (endpoint: string, id: string): string => `${endpoint}/${encodeURIComponent(id)}`;
+/** What a change to an agent may send: its name, whether it is a favourite, its rotation and image. */
+type AgentChanges = Partial<Pick<Agent, 'name' | 'favourite' | 'rotation_id' | 'image_url'>>;
+
+const agentRecords = recordApi<Agent, NewAgent, AgentChanges>({
+  endpoint: AGENT_ENDPOINT,
+  resource: 'agent',
+  schema: AgentSchema,
+});
+/** A grant is made for an agent and an ability; a change turns it on or off. */
+const grants = recordApi<
+  AgentAbility,
+  { agent_id: string; ability_id: string; enabled: boolean },
+  Partial<Pick<AgentAbility, 'enabled'>>
+>({ endpoint: AGENT_ABILITY_ENDPOINT, resource: 'agent_ability', schema: AgentAbilitySchema });
+/** A working memory is made for an agent; a change sends its key or its content. */
+const memories = recordApi<
+  ShortTermMemory,
+  { agent_id: string; key: string; content: string },
+  Partial<Pick<ShortTermMemory, 'key' | 'content'>>
+>({ endpoint: AGENT_MEMORY_ENDPOINT, resource: 'agent_memory', schema: ShortTermMemorySchema });
+/** A context prompt link is made and removed, never changed. */
+const contextPrompts = recordApi<AgentContextPrompt, { agent_id: string; prompt_id: string }>({
+  endpoint: AGENT_CONTEXT_PROMPT_ENDPOINT,
+  resource: 'agent_context_prompt',
+  schema: AgentContextPromptSchema,
+});
+/** A seat is made for an agent in a conversation; a change turns it, or its answering, on or off. */
+const seats = recordApi<
+  ConversationSeat,
+  { agent_id: string; conversation_id: string; active: boolean; auto_respond: boolean },
+  Partial<Pick<ConversationSeat, 'active' | 'auto_respond'>>
+>({ endpoint: CONVERSATION_AGENT_ENDPOINT, resource: 'conversation_agent', schema: ConversationSeatSchema });
 
 /** Favourites first, then by name. */
 const byFavouriteThenName = (a: Agent, b: Agent): number =>
@@ -114,9 +148,9 @@ export function useAgents(): SWRResponse<Agent[], Error> {
 /** One agent, or `null` when it doesn't exist or isn't the user's to see (the server answers 404 for both). */
 export function useAgent(id: string): SWRResponse<Agent | null, Error> {
   const client = useClient();
-  return useSWR<Agent | null, Error>(client.url(path(AGENT_ENDPOINT, id)), async () => {
+  return useSWR<Agent | null, Error>(useProtectedKey(agentRecords.path(id)), async () => {
     try {
-      return AgentEnvelopeSchema.parse(await client.get(path(AGENT_ENDPOINT, id))).agent;
+      return AgentEnvelopeSchema.parse(await client.get(agentRecords.path(id))).agent;
     } catch (error) {
       if (error instanceof ApiError && error.status === HTTP_NOT_FOUND) {
         return null;
@@ -164,26 +198,28 @@ export async function seatInConversation(
   conversationId: string,
   autoRespond: boolean,
 ): Promise<void> {
-  await client.post(CONVERSATION_AGENT_ENDPOINT, {
-    conversation_agent: { agent_id: agentId, conversation_id: conversationId, active: true, auto_respond: autoRespond },
+  await seats.create(client, {
+    agent_id: agentId,
+    conversation_id: conversationId,
+    active: true,
+    auto_respond: autoRespond,
   });
 }
 
-/** What a new agent is made from. */
-export interface NewAgent {
+/** What a new agent is made from. A type, not an interface: it is sent as a JSON body, whose type needs an index signature. */
+export type NewAgent = {
   name: string;
   rotation_id: string | null;
-}
+};
 
 /** Makes an agent the user's; resolves to what the server stored. */
 export async function createAgent(client: ZephyrexClient, agent: NewAgent): Promise<Agent> {
-  const body = { agent: { ...agent } };
-  return AgentEnvelopeSchema.parse(await client.post(AGENT_ENDPOINT, body)).agent;
+  return agentRecords.create(client, agent);
 }
 
 /** Grants the agent an ability (enabled). */
 export async function grantAbility(client: ZephyrexClient, agentId: string, abilityId: string): Promise<void> {
-  await client.post(AGENT_ABILITY_ENDPOINT, { agent_ability: { agent_id: agentId, ability_id: abilityId, enabled: true } });
+  await grants.create(client, { agent_id: agentId, ability_id: abilityId, enabled: true });
 }
 
 /** Puts a working memory in the agent's every turn. */
@@ -193,12 +229,12 @@ export async function addShortTermMemory(
   key: string,
   content: string,
 ): Promise<void> {
-  await client.post(AGENT_MEMORY_ENDPOINT, { agent_memory: { agent_id: agentId, key, content } });
+  await memories.create(client, { agent_id: agentId, key, content });
 }
 
 /** Puts a prompt's text in the agent's every turn, after those already linked. */
 export async function linkContextPrompt(client: ZephyrexClient, agentId: string, promptId: string): Promise<void> {
-  await client.post(AGENT_CONTEXT_PROMPT_ENDPOINT, { agent_context_prompt: { agent_id: agentId, prompt_id: promptId } });
+  await contextPrompts.create(client, { agent_id: agentId, prompt_id: promptId });
 }
 
 export interface AgentActions {
@@ -208,63 +244,64 @@ export interface AgentActions {
   remove: GuardedSave<Agent>;
 }
 
-/** The writes to agent `id`, each refreshing the agents (and the agent) shown. */
+/**
+ * The writes to agent `id`. The agents listed take each write through themselves; the agent shown
+ * is read again after a change.
+ */
 export function useAgentActions(id: string): AgentActions {
   const client = useClient();
-  const { mutate: refreshAgents } = useAgents();
   const { mutate: refreshAgent } = useAgent(id);
   const update = useCallback(
     async (seen: Agent, changes: Partial<Agent>): Promise<void> => {
-      await client.put(path(AGENT_ENDPOINT, seen.id), { agent: changes }, seen);
-      await Promise.all([refreshAgents(), refreshAgent()]);
+      await agentRecords.update(client, seen, changes);
+      await refreshAgent();
     },
-    [client, refreshAgents, refreshAgent],
+    [client, refreshAgent],
   );
   const remove = useCallback(
     async (seen: Agent): Promise<void> => {
-      await client.delete(path(AGENT_ENDPOINT, seen.id), seen);
-      await refreshAgents();
+      await agentRecords.remove(client, seen);
     },
-    [client, refreshAgents],
+    [client],
   );
   return { update: useGuardedSave(update, AgentSchema), remove: useGuardedSave(remove, AgentSchema) };
 }
 
 /**
- * Changing and removing the rows of one of an agent's lists (`endpoint`, each sent under `single`),
- * each guarded by the row as loaded, refreshing the list after.
+ * Changing and removing the rows of one of an agent's lists through `records`, each guarded by the
+ * row as loaded. The list takes each write through itself. `records` takes a change as any part of
+ * a row, of which it sends what was given.
  */
-function useRowActions<T extends Versioned & { id: string }>(
-  endpoint: string,
-  single: string,
+function useRowActions<T extends RecordRow>(
+  records: RecordApi<T, never, Partial<T>>,
   schema: z.ZodType<T>,
-  refresh: () => Promise<unknown>,
 ): { update: GuardedSave<T>; remove: GuardedSave<T> } {
   const client = useClient();
   const update = useCallback(
     async (seen: T, changes: Partial<T>): Promise<void> => {
-      await client.put(path(endpoint, seen.id), { [single]: { ...changes } }, seen);
-      await refresh();
+      await records.update(client, seen, changes);
     },
-    [client, endpoint, single, refresh],
+    [client, records],
   );
   const remove = useCallback(
     async (seen: T): Promise<void> => {
-      await client.delete(path(endpoint, seen.id), seen);
-      await refresh();
+      await records.remove(client, seen);
     },
-    [client, endpoint, refresh],
+    [client, records],
   );
   return { update: useGuardedSave(update, schema), remove: useGuardedSave(remove, schema) };
 }
+
+// Each of the hooks below holds its list mounted (the page's own reads share it), so each write is
+// taken through by it.
 
 /** Enabling, disabling and revoking the agent's grants. */
 export function useAgentAbilityActions(agentId: string): {
   update: GuardedSave<AgentAbility>;
   remove: GuardedSave<AgentAbility>;
 } {
-  const { mutate } = useAgentAbilities(agentId);
-  return useRowActions(AGENT_ABILITY_ENDPOINT, 'agent_ability', AgentAbilitySchema, mutate);
+  useAgentAbilities(agentId);
+  return useRowActions(grants, AgentAbilitySchema);
 }
 
 /** Changing and forgetting the agent's working memories. */
@@ -272,8 +309,8 @@ export function useShortTermMemoryActions(agentId: string): {
   update: GuardedSave<ShortTermMemory>;
   remove: GuardedSave<ShortTermMemory>;
 } {
-  const { mutate } = useShortTermMemories(agentId);
-  return useRowActions(AGENT_MEMORY_ENDPOINT, 'agent_memory', ShortTermMemorySchema, mutate);
+  useShortTermMemories(agentId);
+  return useRowActions(memories, ShortTermMemorySchema);
 }
 
 /** Changing and ending the agent's conversation seats. */
@@ -281,13 +318,13 @@ export function useConversationSeatActions(agentId: string): {
   update: GuardedSave<ConversationSeat>;
   remove: GuardedSave<ConversationSeat>;
 } {
-  const { mutate } = useConversationSeats(agentId);
-  return useRowActions(CONVERSATION_AGENT_ENDPOINT, 'conversation_agent', ConversationSeatSchema, mutate);
+  useConversationSeats(agentId);
+  return useRowActions(seats, ConversationSeatSchema);
 }
 
 /** Unlinking the agent's context prompts. */
 export function useAgentContextPromptActions(agentId: string): { remove: GuardedSave<AgentContextPrompt> } {
-  const { mutate } = useAgentContextPrompts(agentId);
-  const { remove } = useRowActions(AGENT_CONTEXT_PROMPT_ENDPOINT, 'agent_context_prompt', AgentContextPromptSchema, mutate);
+  useAgentContextPrompts(agentId);
+  const { remove } = useRowActions(contextPrompts, AgentContextPromptSchema);
   return { remove };
 }

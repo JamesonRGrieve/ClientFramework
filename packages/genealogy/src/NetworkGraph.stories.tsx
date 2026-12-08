@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
 import { expect, within } from 'storybook/test';
-import { withZephyrexApi } from 'zephyrex/testing';
+import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import type { Network } from './genealogyApi';
 import { polyculeFixture } from './genealogy.mocks';
 import { NetworkGraph } from './NetworkGraph';
@@ -33,7 +33,7 @@ const meta: Meta<typeof NetworkGraph> = {
   component: NetworkGraph,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },
-  decorators: [withZephyrexApi],
+  decorators: [withSignedIn, withZephyrexApi],
   args: { graph: fromNetwork(ring, people) },
 };
 export default meta;

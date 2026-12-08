@@ -6,10 +6,12 @@ import useSWR, { type SWRResponse } from 'swr';
 import {
   ApiError,
   type GuardedSave,
+  recordApi,
   serverInstant,
   useClient,
   useGuardedSave,
   useList,
+  useProtectedKey,
   type ZephyrexClient,
 } from 'zephyrex';
 import { z } from 'zod';
@@ -141,7 +143,7 @@ export function useChains(): SWRResponse<Chain[], Error> {
 /** One chain, or `null` when it doesn't exist or isn't the user's to see (the server answers 404 for both). */
 export function useChain(id: string): SWRResponse<Chain | null, Error> {
   const client = useClient();
-  return useSWR<Chain | null, Error>(client.url(path(CHAIN_ENDPOINT, id)), async () => {
+  return useSWR<Chain | null, Error>(useProtectedKey(path(CHAIN_ENDPOINT, id)), async () => {
     try {
       return ChainEnvelopeSchema.parse(await client.get(path(CHAIN_ENDPOINT, id))).chain;
     } catch (error) {
@@ -175,24 +177,40 @@ export function useStepResults(runId: string): SWRResponse<StepResult[], Error> 
   });
 }
 
-/** What a new chain is made from; its bounds are the server's defaults until raised. */
-export interface NewChain {
+/** What a new chain is made from; its bounds are the server's defaults until raised. A type, not an interface: it is sent as a JSON body, whose type needs an index signature. */
+export type NewChain = {
   name: string;
   description: string | null;
-}
-
-/** Makes a chain the user's; resolves to what the server stored. */
-export async function createChain(client: ZephyrexClient, chain: NewChain): Promise<Chain> {
-  const body = { chain: { ...chain } };
-  return ChainEnvelopeSchema.parse(await client.post(CHAIN_ENDPOINT, body)).chain;
-}
+};
 
 /** A step's fields as the user sets them; the server checks them against its kind. */
 export type StepFields = Omit<ChainStep, 'id' | 'chain_id' | 'created_at' | 'updated_at'>;
 
+/** What a change to a chain may send: its words, whether it is a favourite, and its bounds. */
+type ChainChanges = Partial<
+  Pick<Chain, 'name' | 'description' | 'favourite' | 'max_steps' | 'timeout_seconds' | 'max_output_characters'>
+>;
+
+const chainRecords = recordApi<Chain, NewChain, ChainChanges>({
+  endpoint: CHAIN_ENDPOINT,
+  resource: 'chain',
+  schema: ChainSchema,
+});
+/** A step is made in its chain; a change sends any of its own fields, never the chain. */
+const stepRecords = recordApi<ChainStep, StepFields & { chain_id: string }, Partial<StepFields>>({
+  endpoint: CHAIN_STEP_ENDPOINT,
+  resource: 'chain_step',
+  schema: ChainStepSchema,
+});
+
+/** Makes a chain the user's; resolves to what the server stored. */
+export async function createChain(client: ZephyrexClient, chain: NewChain): Promise<Chain> {
+  return chainRecords.create(client, chain);
+}
+
 /** Adds a step to the chain. */
 export async function addStep(client: ZephyrexClient, chainId: string, fields: StepFields): Promise<void> {
-  await client.post(CHAIN_STEP_ENDPOINT, { chain_step: { chain_id: chainId, ...fields } });
+  await stepRecords.create(client, { chain_id: chainId, ...fields });
 }
 
 /** A run's starting variables: each name an identifier, each value any JSON. */
@@ -215,24 +233,25 @@ export interface ChainActions {
   remove: GuardedSave<Chain>;
 }
 
-/** The writes to chain `id`, each refreshing the chains (and the chain) shown. */
+/**
+ * The writes to chain `id`. The chains listed take each write through themselves; the chain shown is
+ * read again after a change.
+ */
 export function useChainActions(id: string): ChainActions {
   const client = useClient();
-  const { mutate: refreshChains } = useChains();
   const { mutate: refreshChain } = useChain(id);
   const update = useCallback(
     async (seen: Chain, changes: Partial<Chain>): Promise<void> => {
-      await client.put(path(CHAIN_ENDPOINT, seen.id), { chain: changes }, seen);
-      await Promise.all([refreshChains(), refreshChain()]);
+      await chainRecords.update(client, seen, changes);
+      await refreshChain();
     },
-    [client, refreshChains, refreshChain],
+    [client, refreshChain],
   );
   const remove = useCallback(
     async (seen: Chain): Promise<void> => {
-      await client.delete(path(CHAIN_ENDPOINT, seen.id), seen);
-      await refreshChains();
+      await chainRecords.remove(client, seen);
     },
-    [client, refreshChains],
+    [client],
   );
   return { update: useGuardedSave(update, ChainSchema), remove: useGuardedSave(remove, ChainSchema) };
 }
@@ -240,20 +259,19 @@ export function useChainActions(id: string): ChainActions {
 /** Changing and removing the chain's steps, each guarded by the step as loaded. */
 export function useChainStepActions(chainId: string): { update: GuardedSave<ChainStep>; remove: GuardedSave<ChainStep> } {
   const client = useClient();
-  const { mutate: refreshSteps } = useChainSteps(chainId);
+  // Their list is held mounted here (the page's own reads share it), so each write is taken through by it.
+  useChainSteps(chainId);
   const update = useCallback(
     async (seen: ChainStep, changes: Partial<ChainStep>): Promise<void> => {
-      await client.put(path(CHAIN_STEP_ENDPOINT, seen.id), { chain_step: changes }, seen);
-      await refreshSteps();
+      await stepRecords.update(client, seen, changes);
     },
-    [client, refreshSteps],
+    [client],
   );
   const remove = useCallback(
     async (seen: ChainStep): Promise<void> => {
-      await client.delete(path(CHAIN_STEP_ENDPOINT, seen.id), seen);
-      await refreshSteps();
+      await stepRecords.remove(client, seen);
     },
-    [client, refreshSteps],
+    [client],
   );
   return { update: useGuardedSave(update, ChainStepSchema), remove: useGuardedSave(remove, ChainStepSchema) };
 }

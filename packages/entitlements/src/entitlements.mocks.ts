@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An in-memory entitlements server for the package's tests and stories (never compiled into dist):
 // the plan, its seats (each taken back against its version) and the products for sale, with the
-// server's refusals for a second seat for one account and a seat past the plan's.
+// server's refusals for a second seat for one account, a seat for an account the giver
+// cannot see and a seat past the plan's.
 import { http, HttpResponse, type RequestHandler } from 'msw';
 import type { Entitlement } from 'zephyrex';
 import { notFound, refuseStale, versionStamp } from 'zephyrex/testing/msw';
@@ -10,6 +11,7 @@ import type { PlanProduct, Seat } from './entitlementsApi';
 
 const CONFLICT = 409;
 const PAYMENT_REQUIRED = 402;
+const NOT_FOUND = 404;
 const SeatRequestSchema = z.object({ user_id: z.string() });
 
 /** When the fixture's rows were recorded: their version until a test or story changes one. */
@@ -19,6 +21,8 @@ export interface EntitlementsStore {
   entitlement: Entitlement;
   seats: Seat[];
   products: PlanProduct[];
+  /** Whom the giver cannot see (no shared team): a seat for them is a 404, as on the server. */
+  unseen: string[];
 }
 
 /** A Team plan with three seats, one given, and a Business plan and extra storage for sale. */
@@ -53,6 +57,7 @@ export function entitlementsFixture(): EntitlementsStore {
         needs_subject: true,
       },
     ],
+    unseen: [],
   };
 }
 
@@ -67,6 +72,9 @@ export function entitlementsHandlers(store: EntitlementsStore = entitlementsFixt
     http.get('*/v1/entitlement/seats', () => HttpResponse.json({ seats: store.seats })),
     http.post('*/v1/entitlement/seats', async ({ request }) => {
       const { user_id: userId } = SeatRequestSchema.parse(await request.json());
+      if (store.unseen.includes(userId)) {
+        return HttpResponse.json({ detail: 'User not found' }, { status: NOT_FOUND });
+      }
       if (store.seats.some((row) => row.user_id === userId)) {
         return HttpResponse.json({ detail: 'That account already has your seat' }, { status: CONFLICT });
       }

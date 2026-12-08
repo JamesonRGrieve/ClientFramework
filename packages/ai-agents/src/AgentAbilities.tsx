@@ -45,7 +45,6 @@ function AbilityRow({
 }): ReactElement {
   const id = useId();
   const client = useClient();
-  const { mutate: refreshGrants } = useAgentAbilities(agentId);
   const { update } = useAgentAbilityActions(agentId);
   const [problem, setProblem] = useState<string | null>(null);
   const allowed = grant?.enabled === true;
@@ -56,7 +55,6 @@ function AbilityRow({
       grant === undefined
         ? (async (): Promise<void> => {
             await grantAbility(client, agentId, ability.id);
-            await refreshGrants();
           })()
         : update.save(grant, { enabled: !grant.enabled });
     void writeProblem(changing, 'The ability could not be changed.').then(setProblem);

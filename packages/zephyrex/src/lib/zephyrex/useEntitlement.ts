@@ -3,7 +3,7 @@
 
 import useSWR, { type SWRResponse } from 'swr';
 import { z } from 'zod';
-import { useClient, useHasSession, useServerExtensions } from './hooks';
+import { useClient, useProtectedKey, useServerExtensions } from './hooks';
 
 /** The server's entitlements extension: the signed-in user's plan. */
 export const ENTITLEMENT_PATH = '/v1/entitlement';
@@ -40,22 +40,22 @@ export function withinLimit(entitlement: Entitlement, limit: string, count: numb
 const ENTITLEMENTS_EXTENSION = 'entitlements';
 
 /**
- * The signed-in user's plan, its features, limits and seats. Not asked of a server that, asked
- * while signed in, lists its extensions without entitlements: it sells no plans, and would only
- * answer 404 (`data` stays undefined). Signed out, or where the list is empty or unanswered, it is
- * asked as it always was. An app that already knows plans do not apply passes `enabled: false`
- * (the server-rendered first pass cannot see the session, so it would otherwise ask once).
+ * The signed-in user's plan, its features, limits and seats. Signed out there is no plan to read,
+ * so nothing is asked (`data` stays undefined), as with every read a session protects. Not asked
+ * of a server that lists its extensions without entitlements either: it sells no plans, and would
+ * only answer 404. Where the list is empty or unanswered, it is asked. An app that already knows
+ * plans do not apply passes `enabled: false`.
  */
 export function useEntitlement({ enabled = true }: { enabled?: boolean } = {}): SWRResponse<Entitlement, Error> {
   const client = useClient();
-  const signedIn = useHasSession();
+  const planned = useProtectedKey(ENTITLEMENT_PATH);
   const extensions = useServerExtensions();
   const listed = extensions.data;
   const sellsNoPlans =
     listed !== undefined && listed.length > 0 && !listed.some((extension) => extension.name === ENTITLEMENTS_EXTENSION);
-  // Signed in, the list is coming: wait for it rather than ask a server that may sell no plans.
-  const waiting = signedIn && listed === undefined && extensions.error === undefined;
-  return useSWR<Entitlement, Error>(!enabled || waiting || sellsNoPlans ? null : client.url(ENTITLEMENT_PATH), async () =>
+  // The list is coming: wait for it rather than ask a server that may sell no plans.
+  const waiting = listed === undefined && extensions.error === undefined;
+  return useSWR<Entitlement, Error>(!enabled || waiting || sellsNoPlans ? null : planned, async () =>
     EntitlementSchema.parse(await client.get(ENTITLEMENT_PATH)),
   );
 }

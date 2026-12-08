@@ -5,17 +5,17 @@ import { useCallback, useState } from 'react';
 import useSWR, { type KeyedMutator } from 'swr';
 import { z } from 'zod';
 import { StaleWriteError } from '../../../client';
-import { useClient } from '../../../hooks';
+import { useClient, useProtectedKey } from '../../../hooks';
 import { type Conflict, useGuardedSave } from '../../../useGuardedSave';
 import { type ProfileChanges, type UserProfile, UserProfileResponseSchema, UserProfileSchema } from './profileModel';
 
 export const PROFILE_ENDPOINT = '/v1/user';
 
 /**
- * Where the user downloads everything the server holds about them. The server has the export but
- * no route yet: until it has one this stays null, and the account page offers no download.
+ * Where the user downloads everything the server holds about them: the server's self-service
+ * export, at most five times an hour (past that it answers 429).
  */
-const DATA_EXPORT: { readonly endpoint: string | null } = { endpoint: null };
+const DATA_EXPORT = '/v1/privacy/export';
 
 const PasswordChangeResponseSchema = z.object({ message: z.string() });
 
@@ -50,8 +50,8 @@ export interface ProfileState {
    * Resolves with what it keeps, and until when; the profile is not asked for again after it.
    */
   deleteAccount: () => Promise<Retained>;
-  /** Where to download the user's data; null while the server offers no export. */
-  exportUrl: string | null;
+  /** Where to download the user's data (at most five times an hour). */
+  exportUrl: string;
 }
 
 /** The signed-in user's own profile, with the self-service writes the server allows. */
@@ -59,7 +59,7 @@ export function useProfile(): ProfileState {
   const client = useClient();
   const [deleted, setDeleted] = useState(false);
   const { data, error, isLoading, mutate } = useSWR<UserProfile, Error>(
-    client.url(PROFILE_ENDPOINT),
+    useProtectedKey(PROFILE_ENDPOINT),
     async () => UserProfileResponseSchema.parse(await client.get(PROFILE_ENDPOINT)).user,
     // Once the account is deleted its session is gone too: asking again (on focus, say) would only
     // draw a 401. Paused, not dropped, so the profile stays until the page moves on.
@@ -109,7 +109,7 @@ export function useProfile(): ProfileState {
     return retained;
   }, [client, data]);
 
-  const exportUrl = DATA_EXPORT.endpoint === null ? null : client.url(DATA_EXPORT.endpoint);
+  const exportUrl = client.url(DATA_EXPORT);
 
   return {
     profile: data,

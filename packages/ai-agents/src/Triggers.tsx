@@ -203,7 +203,6 @@ function Field({
 function NewTriggerForm({ agentId }: { agentId: string }): ReactElement {
   const client = useClient();
   const ids = { instructions: useId(), oneShot: useId() };
-  const { mutate: refreshTriggers } = useTriggers(agentId);
   const [draft, setDraft] = useState<TriggerDraft>(NEW_TRIGGER);
   const [problem, setProblem] = useState<string | null>(null);
   const set = <K extends keyof TriggerDraft>(field: K, value: TriggerDraft[K]): void => {
@@ -220,7 +219,6 @@ function NewTriggerForm({ agentId }: { agentId: string }): ReactElement {
     }
     const making = (async (): Promise<void> => {
       await createTrigger(client, agentId, triggerFields(draft));
-      await refreshTriggers();
       setDraft(NEW_TRIGGER);
     })();
     void writeProblem(making, 'The trigger could not be made.').then(setProblem);

@@ -3,7 +3,16 @@
 
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse } from 'swr';
-import { ApiError, type GuardedSave, recordApi, useClient, useGuardedSave, useList, type ZephyrexClient } from 'zephyrex';
+import {
+  ApiError,
+  type GuardedSave,
+  recordApi,
+  useClient,
+  useGuardedSave,
+  useList,
+  useProtectedKey,
+  type ZephyrexClient,
+} from 'zephyrex';
 import { z } from 'zod';
 
 export const BOOK_ENDPOINT = '/v1/book';
@@ -77,7 +86,7 @@ export function useBooks(): SWRResponse<Book[], Error> {
 /** One book, or `null` when it doesn't exist or isn't the user's to see (the server answers 404 for both). */
 export function useBook(bookId: string): SWRResponse<Book | null, Error> {
   const client = useClient();
-  return useSWR<Book | null, Error>(client.url(bookPath(bookId)), async () => {
+  return useSWR<Book | null, Error>(useProtectedKey(bookPath(bookId)), async () => {
     try {
       return BookEnvelopeSchema.parse(await client.get(bookPath(bookId))).book;
     } catch (error) {
@@ -120,27 +129,24 @@ export interface BookActions {
   remove: GuardedSave<Book>;
 }
 
-/** The writes to a book, each refreshing the books (and the book) shown. */
+/**
+ * The writes to a book. A mounted list of books takes each one through recordApi; the book itself
+ * (read on its own, not as a list) is given the stored row.
+ */
 export function useBookActions(bookId: string): BookActions {
   const client = useClient();
-  const { mutate: refreshBooks } = useBooks();
-  const { mutate: refreshBook } = useBook(bookId);
-  const refresh = useCallback(async (): Promise<void> => {
-    await Promise.all([refreshBooks(), refreshBook()]);
-  }, [refreshBooks, refreshBook]);
+  const { mutate: setBook } = useBook(bookId);
   const update = useCallback(
     async (seen: Book, changes: Partial<Book>): Promise<void> => {
-      await bookRecords.update(client, seen, changes);
-      await refresh();
+      await setBook(await bookRecords.update(client, seen, changes), { revalidate: false });
     },
-    [client, refresh],
+    [client, setBook],
   );
   const remove = useCallback(
     async (seen: Book): Promise<void> => {
       await bookRecords.remove(client, seen);
-      await refreshBooks();
     },
-    [client, refreshBooks],
+    [client],
   );
   return { update: useGuardedSave(update, BookSchema), remove: useGuardedSave(remove, BookSchema) };
 }
@@ -152,23 +158,20 @@ export interface ChapterActions {
   remove: GuardedSave<Chapter>;
 }
 
-/** The writes to `bookId`'s chapters, each refreshing them. */
-export function useChapterActions(bookId: string): ChapterActions {
+/** The writes to a book's chapters; its mounted chapter lists take each one through recordApi. */
+export function useChapterActions(): ChapterActions {
   const client = useClient();
-  const { mutate: refreshChapters } = useChapters(bookId);
   const update = useCallback(
     async (seen: Chapter, changes: Partial<Chapter>): Promise<void> => {
       await chapterRecords.update(client, seen, changes);
-      await refreshChapters();
     },
-    [client, refreshChapters],
+    [client],
   );
   const remove = useCallback(
     async (seen: Chapter): Promise<void> => {
       await chapterRecords.remove(client, seen);
-      await refreshChapters();
     },
-    [client, refreshChapters],
+    [client],
   );
   return { update: useGuardedSave(update, ChapterSchema), remove: useGuardedSave(remove, ChapterSchema) };
 }

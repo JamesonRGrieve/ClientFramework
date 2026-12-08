@@ -7,6 +7,7 @@ import {
   scopeProviderInstances,
   useClient,
   useList,
+  useProtectedKey,
   useProviderExtensionLinks,
   useProviderInstances,
   useProviders,
@@ -149,7 +150,7 @@ export function useSalesReport(days: ReportPeriod, storeId: string | null): SWRR
   const client = useClient();
   const params = { days: String(days), ...(storeId === null ? {} : { provider_instance_id: storeId }) };
   const path = `${ORDER_ENDPOINT}/report`;
-  return useSWR<SalesReport, Error>(client.url(path, params), async () =>
+  return useSWR<SalesReport, Error>(useProtectedKey(path, params), async () =>
     SalesReportSchema.parse(await client.get(path, params)),
   );
 }

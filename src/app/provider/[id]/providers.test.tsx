@@ -2,9 +2,9 @@
 import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useParams } from 'next/navigation.js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProviderSettingSpec } from 'zephyrex';
-import { TestWrapper, testConfig } from 'zephyrex/testing';
+import { TestWrapper, testConfig, withSession } from 'zephyrex/testing';
 import Providers, { fallbackText, instanceChanges, shownValue } from './providers';
 
 const HTTP_OK = 200;
@@ -40,7 +40,14 @@ describe('instanceChanges', () => {
 });
 
 describe('Providers', () => {
+  // The provider pages are signed-in pages: their hooks ask the API only with a session.
+  let signOut = (): void => undefined;
+  beforeEach(() => {
+    signOut = withSession();
+  });
+
   afterEach(() => {
+    signOut();
     vi.unstubAllGlobals();
     vi.mocked(useParams).mockReturnValue({});
   });
@@ -139,7 +146,13 @@ describe('fallbackText and shownValue', () => {
 });
 
 describe('Providers with a settings catalogue', () => {
+  let signOut = (): void => undefined;
+  beforeEach(() => {
+    signOut = withSession();
+  });
+
   afterEach(() => {
+    signOut();
     vi.unstubAllGlobals();
     vi.mocked(useParams).mockReturnValue({});
   });

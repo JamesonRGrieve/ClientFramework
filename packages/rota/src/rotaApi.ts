@@ -3,7 +3,7 @@
 
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse, useSWRConfig } from 'swr';
-import { useClient } from 'zephyrex';
+import { useClient, useProtectedKey } from 'zephyrex';
 import { z } from 'zod';
 import { type Rota, RotaSchema, ScheduleSchema, type ScheduledNight, type Swap, SwapSchema } from './rotaModel';
 
@@ -21,7 +21,7 @@ const rotaPath = (rotaId: string): string => `${ROTAS}/${encodeURIComponent(rota
 export function useMyRotas(): SWRResponse<Rota[], Error> {
   const client = useClient();
   return useSWR<Rota[], Error>(
-    client.url(`${ROTAS}/mine`),
+    useProtectedKey(`${ROTAS}/mine`),
     async () => RotaListSchema.parse(await client.get(`${ROTAS}/mine`)).rotas,
   );
 }
@@ -32,7 +32,7 @@ export function useSchedule(rotaId: string, start: string, days: number): SWRRes
   const path = `${rotaPath(rotaId)}/schedule`;
   const params = { start, days: String(days) };
   return useSWR<ScheduledNight[], Error>(
-    client.url(path, params),
+    useProtectedKey(path, params),
     async () => ScheduleSchema.parse(await client.get(path, params)).nights,
   );
 }
@@ -41,7 +41,7 @@ export function useSchedule(rotaId: string, start: string, days: number): SWRRes
 export function useSwaps(rotaId: string): SWRResponse<Swap[], Error> {
   const client = useClient();
   const path = `${rotaPath(rotaId)}/swaps`;
-  return useSWR<Swap[], Error>(client.url(path), async () => SwapListSchema.parse(await client.get(path)).swaps);
+  return useSWR<Swap[], Error>(useProtectedKey(path), async () => SwapListSchema.parse(await client.get(path)).swaps);
 }
 
 export interface RotaActions {

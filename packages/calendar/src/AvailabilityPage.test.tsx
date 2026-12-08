@@ -18,6 +18,7 @@ const CONNECT = { name: 'Connect a calendar' };
 const PASSWORD = 'App password';
 const CALDAV = /^CalDAV/;
 const ADDRESS = 'Calendar address';
+const SHARE_WITH = 'Share with';
 const PRESSED = 'aria-pressed';
 
 describe('AvailabilityPage', () => {
@@ -155,7 +156,7 @@ describe('AvailabilityPage', () => {
     const store = calendarFixture();
     const user = userEvent.setup();
     const view = renderCalendar(<AvailabilityPage people={PEOPLE} />, store);
-    await user.click(within(view.getByRole('radiogroup', { name: 'Share with' })).getByRole('radio', { name: 'Sam' }));
+    await user.click(within(view.getByRole('radiogroup', { name: SHARE_WITH })).getByRole('radio', { name: 'Sam' }));
     await user.click(view.getByRole('button', { name: 'Share' }));
     await vi.waitFor(() => {
       expect(store.shares).toContainEqual({ user_id: SAM, can_book: false });
@@ -174,6 +175,19 @@ describe('AvailabilityPage', () => {
     await vi.waitFor(() => {
       expect(store.shares.map((share) => share.user_id)).toEqual([SAM]);
     });
+  });
+
+  it('says so when the person chosen can no longer be seen, and keeps the page', async () => {
+    const store = calendarFixture();
+    // Sam left the team after the page loaded: the server answers 404, as if Sam had no account.
+    store.unseen = [SAM];
+    const user = userEvent.setup();
+    const view = renderCalendar(<AvailabilityPage people={PEOPLE} />, store);
+    await user.click(within(view.getByRole('radiogroup', { name: SHARE_WITH })).getByRole('radio', { name: 'Sam' }));
+    await user.click(view.getByRole('button', { name: 'Share' }));
+    expect(await view.findByText('User not found')).toBeInTheDocument();
+    expect(store.shares).toEqual([{ user_id: ALEX, can_book: true }]);
+    expect(view.getByRole('radiogroup', { name: SHARE_WITH })).toBeInTheDocument();
   });
 });
 

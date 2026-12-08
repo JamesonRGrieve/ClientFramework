@@ -80,16 +80,42 @@ describe('ApiClient', () => {
     });
     const client = new ApiClient({ fetchImpl, onRateLimit, onDeprecation });
     const cancel = new AbortController();
-    await client.search('watch_item', { filters: {} }, { signal: cancel.signal });
+    await client.search('watch_item', {}, undefined, { signal: cancel.signal });
     await client.read('watch_item', 'w1', { signal: cancel.signal });
     expect(fetchImpl.mock.calls.map(([, init]) => init?.signal)).toEqual([cancel.signal, cancel.signal]);
 
     cancel.abort();
-    const failure = client.search('watch_item', { filters: {} }, { signal: cancel.signal });
+    const failure = client.search('watch_item', {}, undefined, { signal: cancel.signal });
     await expect(failure).rejects.toMatchObject({ name: 'AbortError' });
     await expect(failure).rejects.not.toBeInstanceOf(ApiError);
     expect(onRateLimit).not.toHaveBeenCalled();
     expect(onDeprecation).not.toHaveBeenCalled();
+  });
+
+  it('asks for deleted rows as a query parameter, on a search too, and only when includeDeleted is true', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => Promise.resolve(json({ items: [] })));
+    const client = new ApiClient({ fetchImpl });
+    await client.search('watch_item', {}, undefined, { includeDeleted: true });
+    await client.read('watch_item', 'w1', { includeDeleted: true });
+    await client.list('watch_item', { includeDeleted: true, query: { limit: 5 } });
+    await client.list('watch_item', { includeDeleted: false });
+    expect(fetchImpl.mock.calls.map(([url]) => (url instanceof Request ? url.url : url.toString()))).toEqual([
+      '/v1/watch_item/search?include_deleted=true',
+      '/v1/watch_item/w1?include_deleted=true',
+      '/v1/watch_item?limit=5&include_deleted=true',
+      '/v1/watch_item',
+    ]);
+    expect(fetchImpl.mock.calls[0]?.[1]?.body).toBe(JSON.stringify({ watch_item: {} }));
+  });
+
+  it('searches with the criteria under the resource’s key and the paging in the query string', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => Promise.resolve(json({ items: [] })));
+    const client = new ApiClient({ fetchImpl });
+    await client.search('watch_item', { title: { inc: 'dune' }, year: { gteq: 1984 } }, { limit: 20, sort_by: 'title' });
+    const [url, init] = fetchImpl.mock.calls[0] ?? [];
+    expect(url).toBe('/v1/watch_item/search?limit=20&sort_by=title');
+    expect(init?.method).toBe('POST');
+    expect(init?.body).toBe(JSON.stringify({ watch_item: { title: { inc: 'dune' }, year: { gteq: 1984 } } }));
   });
 });
 

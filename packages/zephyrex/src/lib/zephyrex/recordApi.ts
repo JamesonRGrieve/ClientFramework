@@ -15,17 +15,26 @@ export interface RecordApiOptions<T extends RecordRow> {
   schema: z.ZodType<T>;
 }
 
-/** Create, change and delete one resource's rows over the session client. */
-export interface RecordApi<T extends RecordRow, New extends JsonRecord = Partial<T>> {
+/**
+ * Create, change and delete one resource's rows over the session client. `T` is a row as read;
+ * `Create` is what a new row is sent with, and `Update` what a change may send (any part of
+ * `Create` unless given). A write-only field, such as a recovery answer, belongs in `Create` and
+ * not in `T`; a read-only one, such as `created_at`, only in `T`, so a write can't send it.
+ */
+export interface RecordApi<
+  T extends RecordRow,
+  Create extends JsonRecord = Partial<T>,
+  Update extends JsonRecord = Partial<Create>,
+> {
   /** Where row `id` is: `${endpoint}/${id}`, the id encoded. */
   path: (id: string) => string;
   /** Stores a new row; resolves to the row as the server stored it. */
-  create: (client: ZephyrexClient, row: New) => Promise<T>;
+  create: (client: ZephyrexClient, row: Create) => Promise<T>;
   /**
    * Writes `changes` over `seen`, guarded by its version (If-Match): a row changed since it was read
    * is refused with StaleWriteError, as every write through the client is. Resolves to the stored row.
    */
-  update: (client: ZephyrexClient, seen: T, changes: Partial<T>) => Promise<T>;
+  update: (client: ZephyrexClient, seen: T, changes: Update) => Promise<T>;
   /** Deletes `seen`, guarded by its version like `update`. */
   remove: (client: ZephyrexClient, seen: T) => Promise<void>;
 }
@@ -40,12 +49,17 @@ export interface RecordApi<T extends RecordRow, New extends JsonRecord = Partial
  * patched into its cached rows (in its sort order), a deleted row leaves them, and nothing is
  * fetched again. A list whose query the row can't be checked against asks again instead, as does
  * every list after a failed write. So a hook that writes through this needs no `mutate()` after.
+ *
+ * A write the database refuses rejects with an ApiError that says why: `fieldErrors` holds a
+ * problem per field for a unique clash or a missing value (show it beside the field, or pass the
+ * write to `useWriteNotice().settle`, whose `fields` does), and a delete of a row others still refer
+ * to reads as a plain "still in use" message. A stale write is still a StaleWriteError (412).
  */
-export function recordApi<T extends RecordRow, New extends JsonRecord = Partial<T>>({
-  endpoint,
-  resource,
-  schema,
-}: RecordApiOptions<T>): RecordApi<T, New> {
+export function recordApi<
+  T extends RecordRow,
+  Create extends JsonRecord = Partial<T>,
+  Update extends JsonRecord = Partial<Create>,
+>({ endpoint, resource, schema }: RecordApiOptions<T>): RecordApi<T, Create, Update> {
   const envelope = z.object({ [resource]: schema });
   const stored = (answer: JsonValue): T => {
     const row = new Map(Object.entries(envelope.parse(answer))).get(resource);

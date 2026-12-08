@@ -3,6 +3,7 @@
 
 import { csrfHeaders, etagOf, SESSION_CREDENTIALS, type Versioned } from '@zephyrex/auth';
 import { z } from 'zod';
+import { sessionIdentity } from './sessionCache';
 import { devWarning } from '@/lib/log';
 
 const MAX_RETRIES = 3;
@@ -38,53 +39,110 @@ export class RateLimitError extends Error {
     this.name = 'RateLimitError';
   }
 }
+/** Why the database refused a write (409 or 422), as the server names it. */
+export type IntegrityCode = 'conflict' | 'invalid_reference' | 'missing_field' | 'still_referenced';
 
-/** The server's error body: a message, or a message with the rules a refused value broke. */
-const ErrorBodySchema = z.object({
-  detail: z.union([z.string(), z.object({ message: z.string(), failed: z.array(z.string()).optional() })]),
-});
+const IntegrityCodeSchema = z.enum(['conflict', 'invalid_reference', 'missing_field', 'still_referenced']);
 
 /**
- * `body`'s `detail` and `failed`, when it is the server's error shape. A body that is plain text is
- * the message itself (its start). A body that is JSON without a detail (`{}`, `{"error": …}`), or
- * an empty one, says nothing a person can read, so the message names the status instead.
+ * The server's error body: a message, or a message with the rules a refused value broke, or a
+ * refused write's code and the columns it names, or a refused filter's `error` (a field that can't
+ * be filtered, an operator its type doesn't take, a value outside its choices). Some refusals
+ * (include_deleted's 403) send the message alone as the whole body, a bare JSON string.
  */
-function errorDetail(status: number, body: string): { detail: string; failed: string[] } {
-  const unreadable = { detail: `The server answered ${String(status)}`, failed: [] };
+const ErrorBodySchema = z.union([
+  z.string(),
+  z.object({
+    detail: z.union([
+      z.string(),
+      z.object({
+        message: z.string(),
+        failed: z.array(z.string()).optional(),
+        // Read leniently: a code this client doesn't know is simply none.
+        code: IntegrityCodeSchema.optional().catch(undefined),
+        fields: z.array(z.string()).optional(),
+      }),
+      z.object({ error: z.string() }).transform(({ error }) => error),
+    ]),
+  }),
+]);
+
+interface ErrorDetail {
+  detail: string;
+  failed: readonly string[];
+  code: IntegrityCode | null;
+  fields: readonly string[];
+}
+
+/**
+ * `body`'s message, `failed`, `code` and `fields`, when it is the server's error shape. A body that
+ * is plain text is the message itself (its start). A body that is JSON without a detail (`{}`,
+ * `{"error": …}`), or an empty one, says nothing a person can read, so the message names the status.
+ */
+function errorDetail(status: number, body: string): ErrorDetail {
+  const said = (detail: string): ErrorDetail => ({ detail, failed: [], code: null, fields: [] });
+  const unreadable = said(`The server answered ${String(status)}`);
   if (body.trim() === '') {
     return unreadable;
   }
   try {
     const parsed = ErrorBodySchema.safeParse(JSON.parse(body));
-    if (parsed.success) {
-      const { detail } = parsed.data;
-      return typeof detail === 'string' ? { detail, failed: [] } : { detail: detail.message, failed: detail.failed ?? [] };
+    if (!parsed.success) {
+      return unreadable;
     }
-    return unreadable;
+    if (typeof parsed.data === 'string') {
+      return said(parsed.data);
+    }
+    const { detail } = parsed.data;
+    return typeof detail === 'string'
+      ? said(detail)
+      : { detail: detail.message, failed: detail.failed ?? [], code: detail.code ?? null, fields: detail.fields ?? [] };
   } catch {
     // Not JSON: the body is the message.
   }
-  return { detail: body.slice(0, ERROR_PREVIEW_CHARS), failed: [] };
+  return said(body.slice(0, ERROR_PREVIEW_CHARS));
 }
+
+/** What a form shows beside a field the database refused, by code. */
+const FIELD_PROBLEMS: Partial<Record<IntegrityCode, string>> = {
+  conflict: 'Already in use',
+  missing_field: 'Required',
+};
+
+/** The notice for a delete refused because other rows still refer to the row. */
+const STILL_REFERENCED = 'This is still in use elsewhere, so it can’t be deleted.';
 
 /**
  * A non-2xx answer. Its message is the server's `detail`, fit to show the user; `failed` names the
  * rules a refused value broke (e.g. the password policy's), when the server listed them.
+ *
+ * A write the database refused carries its `code` and the columns it names in `fields` (none when
+ * the database didn't say). `fieldErrors` turns a unique clash (`conflict`) or a missing value
+ * (`missing_field`) into a problem per field, for a form to show beside each; a delete of a row
+ * others still refer to (`still_referenced`) reads as a plain "still in use" message.
+ *
+ * The answer's body is read for these and not kept: a refused write's 422 can echo the values sent
+ * (a password among them), and an error travels far, into logs and error reporting.
  */
 export class ApiError extends Error {
   readonly status: number;
-  readonly body: string;
   readonly detail: string;
   readonly failed: readonly string[];
+  readonly code: IntegrityCode | null;
+  readonly fields: readonly string[];
+  readonly fieldErrors: Readonly<Record<string, string>>;
 
   constructor(status: number, body: string) {
-    const { detail, failed } = errorDetail(status, body);
-    super(detail);
+    const { detail, failed, code, fields } = errorDetail(status, body);
+    super(code === 'still_referenced' ? STILL_REFERENCED : detail);
     this.name = 'ApiError';
     this.status = status;
-    this.body = body;
     this.detail = detail;
     this.failed = failed;
+    this.code = code;
+    this.fields = fields;
+    const problem = code === null ? undefined : FIELD_PROBLEMS[code];
+    this.fieldErrors = Object.fromEntries(problem === undefined ? [] : fields.map((field) => [field, problem]));
   }
 }
 
@@ -114,6 +172,35 @@ export class StaleWriteError extends ApiError {
 }
 
 const PAYMENT_REQUIRED = 402;
+const UNAUTHORIZED = 401;
+
+/**
+ * The message a page posts its service worker when the session has ended without a /logout
+ * navigation (it expired, or an API sign-out): the worker purges its cached API answers. The
+ * literal is the contract with the worker.
+ */
+export const SIGNED_OUT_MESSAGE = { type: 'zephyrex:signed-out' } as const;
+
+/** The session (`sessionIdentity`) the worker was last told had ended; null before the first. */
+let signedOutPostedFor: string | null = null;
+
+/**
+ * Tells the page's service worker, once per session, that the session a request was sent with has
+ * ended: a later session in the same page life (another sign-in) is told of again when it ends.
+ */
+function postSignedOut(sentAs: string): void {
+  // No page (SSR), or a browser without service workers: nothing to tell.
+  if (sentAs === signedOutPostedFor || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+    return;
+  }
+  const { controller } = navigator.serviceWorker;
+  if (controller === null) {
+    return;
+  }
+  signedOutPostedFor = sentAs;
+  controller.postMessage(SIGNED_OUT_MESSAGE);
+}
+
 const BAD_REQUEST = 400;
 /** Query keys that fix the order or position of a list, which keyset paging refuses (a 400). */
 const OFFSET_ONLY_PARAMS = ['offset', 'page', 'sort_by', 'sort_order'];
@@ -183,6 +270,12 @@ export const LIST_MAX_ROWS = 1000;
  */
 export interface ReadOptions {
   signal?: AbortSignal;
+  /**
+   * Also read soft-deleted rows, each with `deleted_at` (ROOT only: anyone else gets a 403). Sent as
+   * `?include_deleted=true` only when true. Without it the server leaves `deleted_at` out entirely,
+   * so a schema that reads it marks it optional.
+   */
+  includeDeleted?: boolean;
 }
 
 /** How `list` reads: `maxRows` bounds it (`Infinity` reads every row; use that only on small tables). */
@@ -261,6 +354,8 @@ export class ZephyrexClient {
 
   /** Send a request, guarded by `seen`'s version when given; a bodiless answer (204) is `null`. */
   private async request(url: string, init: RequestInit & { method: string }, seen?: Versioned): Promise<JsonValue> {
+    // The session this request carries: a 401 ends that one, and the server clears its cookies.
+    const sentAs = sessionIdentity();
     const res = await fetchWithRetry(url, {
       ...init,
       credentials: SESSION_CREDENTIALS,
@@ -272,6 +367,9 @@ export class ZephyrexClient {
     });
     if (res.status === PRECONDITION_FAILED) {
       throw new StaleWriteError(await res.text());
+    }
+    if (res.status === UNAUTHORIZED) {
+      postSignedOut(sentAs);
     }
     if (res.status === PAYMENT_REQUIRED) {
       throw new PaymentRequiredError(await res.text());
@@ -298,8 +396,13 @@ export class ZephyrexClient {
     return `${this.baseUrl}${path}${query === '' ? '' : `?${query}`}`;
   }
 
-  async get(path: string, params?: Record<string, string>, { signal }: ReadOptions = {}): Promise<JsonValue> {
-    return this.request(this.url(path, params), { method: 'GET', ...(signal === undefined ? {} : { signal }) });
+  async get(
+    path: string,
+    params?: Record<string, string>,
+    { signal, includeDeleted }: ReadOptions = {},
+  ): Promise<JsonValue> {
+    const query = includeDeleted === true ? { ...params, include_deleted: 'true' } : params;
+    return this.request(this.url(path, query), { method: 'GET', ...(signal === undefined ? {} : { signal }) });
   }
 
   async post(path: string, body?: JsonBody): Promise<JsonValue> {
@@ -345,9 +448,12 @@ export class ZephyrexClient {
     key: string,
     itemSchema: z.ZodType<T>,
     params: Record<string, string> = {},
-    { maxRows = LIST_MAX_ROWS, signal }: ListOptions = {},
+    { maxRows = LIST_MAX_ROWS, signal, includeDeleted }: ListOptions = {},
   ): Promise<T[]> {
-    const cancel: ReadOptions = signal === undefined ? {} : { signal };
+    const cancel: ReadOptions = {
+      ...(signal === undefined ? {} : { signal }),
+      ...(includeDeleted === true ? { includeDeleted } : {}),
+    };
     // An offset page advances by what was asked for, as the server counts it, not by what came back.
     const from = async (cursor: string | null, offset: number, read: number): Promise<T[]> => {
       const limit = Math.min(LIST_PAGE_SIZE, maxRows - read);

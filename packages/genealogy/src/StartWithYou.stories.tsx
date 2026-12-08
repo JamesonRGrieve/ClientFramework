@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
 import { fn } from 'storybook/test';
-import { withZephyrexApi } from 'zephyrex/testing';
+import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import { genealogyHandlers } from './genealogy.mocks';
 import { StartWithYou } from './StartWithYou';
 
@@ -9,7 +9,7 @@ const meta: Meta<typeof StartWithYou> = {
   title: 'genealogy/StartWithYou',
   component: StartWithYou,
   parameters: { layout: 'padded', msw: { handlers: genealogyHandlers({ persons: [], relationships: [] }) } },
-  decorators: [withZephyrexApi],
+  decorators: [withSignedIn, withZephyrexApi],
   args: { onStarted: fn(() => Promise.resolve()) },
 };
 export default meta;

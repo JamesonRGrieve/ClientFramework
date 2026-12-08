@@ -3,7 +3,7 @@
 
 import useSWR, { type SWRResponse } from 'swr';
 import { z } from 'zod';
-import { useClient } from './hooks';
+import { useClient, useProtectedKey } from './hooks';
 
 export const SDK_LIST_PATH = '/v1/sdk';
 
@@ -27,7 +27,7 @@ const SdkListSchema = z.object({ sdks: z.array(SdkSchema) });
 export function useSdks(): SWRResponse<Sdk[], Error> {
   const client = useClient();
   return useSWR<Sdk[], Error>(
-    client.url(SDK_LIST_PATH),
+    useProtectedKey(SDK_LIST_PATH),
     async () => SdkListSchema.parse(await client.get(SDK_LIST_PATH)).sdks,
   );
 }

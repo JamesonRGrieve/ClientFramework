@@ -1,9 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PROFILE_ENDPOINT, useProfile } from './useProfile';
 import { TestWrapper as wrapper, testConfig } from '@/testing/TestWrapper';
+import { withSession } from '@/testing/session';
+
+// These hooks read what a session protects: a signed-out page asks nothing (signedOut.test).
+let signOut: () => void = () => undefined;
+beforeEach(() => {
+  signOut = withSession();
+});
+afterEach(() => {
+  signOut();
+});
 
 const PROFILE_URL = `${testConfig.server.baseUrl}${PROFILE_ENDPOINT}`;
 const HTTP_OK = 200;
@@ -154,7 +164,7 @@ describe('useProfile', () => {
     await expect(result.current.deleteAccount()).rejects.toThrow();
   });
 
-  it('offers no data download while the server has no export route', async () => {
+  it('offers the data download from the server’s self-service export', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => Promise.resolve(json({ user }))),
@@ -163,7 +173,7 @@ describe('useProfile', () => {
     await waitFor(() => {
       expect(result.current.profile).toEqual(user);
     });
-    expect(result.current.exportUrl).toBeNull();
+    expect(result.current.exportUrl).toBe(`${testConfig.server.baseUrl}/v1/privacy/export`);
   });
 
   it('exposes a failed load as an error', async () => {

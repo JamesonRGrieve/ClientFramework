@@ -4,6 +4,6 @@ export { fakeXhr } from './fakeXhr';
 export type { FakeXhr, FakeXhrRequest, SentRequest } from './fakeXhr';
 export { loaded } from './loaded';
 export { nth } from './nth';
-export { withSession } from './session';
+export { withoutSession, withSession } from './session';
 export { TestWrapper, testConfig, wrapperWith } from './TestWrapper';
 export { STORY_CONFIG, ZephyrexStoryRoot, withSignedIn, withZephyrexApi } from './storyRoot';

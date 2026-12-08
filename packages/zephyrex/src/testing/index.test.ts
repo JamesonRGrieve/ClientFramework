@@ -14,6 +14,7 @@ describe('zephyrex/testing', () => {
         'nth',
         'testConfig',
         'withSession',
+        'withoutSession',
         'withSignedIn',
         'withZephyrexApi',
         'wrapperWith',

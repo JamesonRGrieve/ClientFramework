@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
-import { withZephyrexApi } from 'zephyrex/testing';
+import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import { Deliveries } from './Deliveries';
 import { emptyWebhookStore, ORDERS_HOOK_ID, webhookHandlers } from './webhooks.mocks';
 
@@ -8,7 +8,7 @@ const meta: Meta<typeof Deliveries> = {
   title: 'webhooks/Deliveries',
   component: Deliveries,
   parameters: { nextjs: { appDirectory: true }, layout: 'centered', msw: { handlers: webhookHandlers() } },
-  decorators: [withZephyrexApi],
+  decorators: [withSignedIn, withZephyrexApi],
 };
 export default meta;
 

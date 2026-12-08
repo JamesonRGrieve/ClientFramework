@@ -54,7 +54,7 @@ export function chapterChanges(chapter: Chapter, title: string, content: string)
 /** Edit one chapter's title and text, saved over the chapter as loaded; or delete it. */
 function ChapterEditor({ chapter, onClose }: { chapter: Chapter; onClose: () => void }): ReactElement {
   const ids = { title: useId(), content: useId() };
-  const { update, remove } = useChapterActions(chapter.book_id);
+  const { update, remove } = useChapterActions();
   // The editor edits, and saves over, the chapter it was opened on until the user's save lands.
   const { base, rebaseOnSave } = useEditBase(chapter);
   const [draft, setDraft] = useDraft(base, draftOf);
@@ -153,7 +153,6 @@ function ChapterEditor({ chapter, onClose }: { chapter: Chapter; onClose: () => 
 function NewChapterForm({ bookId, after }: { bookId: string; after: number }): ReactElement {
   const client = useClient();
   const titleId = useId();
-  const { mutate: refreshChapters } = useChapters(bookId);
   const [title, setTitle] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -165,7 +164,6 @@ function NewChapterForm({ bookId, after }: { bookId: string; after: number }): R
     }
     const adding = (async (): Promise<void> => {
       await createChapter(client, bookId, title.trim(), after + 1);
-      await refreshChapters();
       setTitle('');
     })();
     void writeProblem(adding, 'The chapter could not be added.').then(setProblem);
