@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { ApiClient } from './client';
-import type { ApiResponse, Page, SearchRequest } from './types';
+import type { ApiResponse, Page, SearchCriteria, SearchQuery } from './types';
 
 /**
  * Read/write clients for the BLL-managed registry resources shipped in the
@@ -60,16 +60,16 @@ export class RegistryApi {
     return this.client.list<Extension>('extension');
   }
 
-  async searchExtensions(query: SearchRequest): Promise<ApiResponse<Page<Extension>>> {
-    return this.client.search<Extension>('extension', query);
+  async searchExtensions(criteria: SearchCriteria, query?: SearchQuery): Promise<ApiResponse<Page<Extension>>> {
+    return this.client.search<Extension>('extension', criteria, query);
   }
 
   async listAbilities(): Promise<ApiResponse<Page<Ability>>> {
     return this.client.list<Ability>('ability');
   }
 
-  async searchAbilities(query: SearchRequest): Promise<ApiResponse<Page<Ability>>> {
-    return this.client.search<Ability>('ability', query);
+  async searchAbilities(criteria: SearchCriteria, query?: SearchQuery): Promise<ApiResponse<Page<Ability>>> {
+    return this.client.search<Ability>('ability', criteria, query);
   }
 
   async listProviders(): Promise<ApiResponse<Page<ProviderRecord>>> {
@@ -84,8 +84,8 @@ export class RegistryApi {
     return this.client.list<Rotation>('rotation');
   }
 
-  async searchRotations(query: SearchRequest): Promise<ApiResponse<Page<Rotation>>> {
-    return this.client.search<Rotation>('rotation', query);
+  async searchRotations(criteria: SearchCriteria, query?: SearchQuery): Promise<ApiResponse<Page<Rotation>>> {
+    return this.client.search<Rotation>('rotation', criteria, query);
   }
 
   async listRotationProviderInstances(): Promise<ApiResponse<Page<RotationProviderInstance>>> {
