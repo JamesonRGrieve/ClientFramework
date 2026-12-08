@@ -7,6 +7,7 @@ import type { SecurityConfig } from './securityConfig';
 import type { SecurityHeadersConfig } from './securityHeaders';
 import type { PageSlots } from './PageSlots';
 import type { Role } from './pages/team/teamModel';
+import type { RoleGate } from './roleGate';
 
 export interface RouteDefinition {
   path: string;
@@ -38,11 +39,11 @@ export interface NavItemDefinition {
    */
   group?: string;
   /**
-   * Shown only to someone holding this role in the active team, as `RequireRole` decides: `'admin'`
-   * takes an admin or a superadmin, `'superadmin'` only a superadmin. The entry's children hide with
-   * it. Not a security boundary: the page still guards itself.
+   * Shown only to someone holding this role, as `RequireRole` decides: `'admin'` takes an admin or a
+   * superadmin of the active team, `'superadmin'` only a superadmin, `'root'` only the server's ROOT
+   * account. The entry's children hide with it. Not a security boundary: the page still guards itself.
    */
-  role?: 'admin' | 'superadmin';
+  role?: RoleGate;
 }
 
 export type MiddlewareHook = (req: NextRequest) => Promise<{ activated: boolean; response: NextResponse }>;
@@ -55,8 +56,8 @@ export interface ManagementTab {
   label: string;
   /** Rendered as an element inside Suspense, so a `lazy()` component loads on demand. */
   component: ComponentType | LazyExoticComponent<ComponentType>;
-  /** Only show for these roles. Omit = show for all authenticated users. */
-  requireRole?: 'admin' | 'superadmin';
+  /** Only show to someone holding this role (`'root'`: the ROOT account). Omit = show for all authenticated users. */
+  requireRole?: RoleGate;
   priority?: number;
 }
 

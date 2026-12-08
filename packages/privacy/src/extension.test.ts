@@ -5,10 +5,10 @@ import { privacyExtension } from './extension';
 import { LegalHolds } from './LegalHolds';
 
 describe('privacyExtension', () => {
-  it('is the registered privacy extension, with legal holds as a superadmin-only tab', () => {
+  it('is the registered privacy extension, with legal holds as a ROOT-only tab', () => {
     expect(privacyExtension).toMatchObject({ name: registered.name, serverExtension: 'privacy' });
     expect(privacyExtension.managementTabs).toEqual([
-      { id: 'legal-holds', label: 'Legal holds', component: LegalHolds, requireRole: 'superadmin', priority: 85 },
+      { id: 'legal-holds', label: 'Legal holds', component: LegalHolds, requireRole: 'root', priority: 85 },
     ]);
   });
 });

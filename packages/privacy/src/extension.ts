@@ -7,8 +7,7 @@ const LEGAL_HOLDS_PRIORITY = 85;
 
 /**
  * The privacy client extension, for an app's `extensions`: legal holds, as a tab of the account page
- * that only a superadmin sees. The server answers only ROOT, so the tab is gated on superadmin until
- * the client can tell ROOT apart.
+ * that only the server's ROOT account sees (GET /v1/user's is_root): the server answers only ROOT.
  */
 export const privacyExtension: ZephyrexClientExtension = {
   ...registered,
@@ -17,7 +16,7 @@ export const privacyExtension: ZephyrexClientExtension = {
       id: 'legal-holds',
       label: 'Legal holds',
       component: LegalHolds,
-      requireRole: 'superadmin',
+      requireRole: 'root',
       priority: LEGAL_HOLDS_PRIORITY,
     },
   ],

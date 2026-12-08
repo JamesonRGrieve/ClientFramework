@@ -172,9 +172,13 @@ export const myExtension: ZephyrexClientExtension = {
 ```
 
 A nav entry's `role` (`'admin'` or `'superadmin'`) shows it only to someone holding that role in the
-active team, as `RequireRole` decides, and hides its children with it. It is not a security
-boundary: the page still guards itself. A custom sidebar reads the filtered entries with
-`useNavItems()`.
+active team, as `RequireRole` decides, and hides its children with it. `'root'` shows it only to the
+server's ROOT account. It is not a security boundary: the page still guards itself. A custom sidebar
+reads the filtered entries with `useNavItems()`.
+
+`'root'` reads `is_root` from `GET /v1/user`, which needs zephyrex server ca701ab2 or later. An older
+server never sends it, so nobody counts as ROOT: root entries and tabs stay hidden, and the template's
+`/admin` pages show their ROOT-only note to every account.
 
 ## Hooks
 
