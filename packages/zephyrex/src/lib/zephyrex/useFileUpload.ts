@@ -17,8 +17,9 @@ export type UploadResult = z.infer<typeof UploadResultSchema>;
 export type FileUpload = Upload<UploadResult>;
 
 /**
- * Uploads a file as a form field (`file`) to `endpoint`, the app's upload route (such as its
- * attachments route). There is no default: the server has no general file route.
+ * Uploads a file as a form field (`file`) to `endpoint`, a route of the app's own that takes one.
+ * There is no default: the server has no general file route. For a picture or PDF to attach to a
+ * record, the attachments package's `useAssetUpload` sends the file's own bytes to /v1/asset/upload.
  */
 export function useFileUpload(endpoint: string): FileUpload {
   const request = useMemo<UploadRequest<UploadResult>>(
