@@ -2,16 +2,19 @@
 import type { Meta, StoryObj } from '@storybook/nextjs';
 import { withZephyrexApi } from '../../../testing/storyRoot';
 import { SidebarPage } from './SidebarPage';
-import { SidebarProvider } from '@/components/ui/sidebar';
+import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 
 const meta: Meta<typeof SidebarPage> = {
   title: 'AppWrapper/SidebarPage',
   component: SidebarPage,
-  // The sidebar renders NoScriptNav, which reads the app config, as under ZephyrexApp.
+  // The sidebar renders NoScriptNav, which reads the app config, as under ZephyrexApp. A page sits in
+  // the shell's inset (a column), as every layout mounts it: its header above its main.
   decorators: [
     (Story) => (
       <SidebarProvider>
-        <Story />
+        <SidebarInset>
+          <Story />
+        </SidebarInset>
       </SidebarProvider>
     ),
     withZephyrexApi,

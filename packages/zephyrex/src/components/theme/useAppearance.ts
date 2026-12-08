@@ -5,7 +5,10 @@ import { useCookiePreference } from './useCookiePreference';
 
 const APPEARANCE_DEFAULTS = ['icons', 'labels'];
 
-export const useAppearance = (customAppearances?: string[], initialAppearance?: string) => {
+export const useAppearance = (
+  customAppearances?: string[],
+  initialAppearance?: string,
+): { appearances: string[]; appearance: string; setAppearance: (value: string) => void } => {
   const { options, current, setCurrent } = useCookiePreference({
     cookieName: 'appearance',
     defaults: [...APPEARANCE_DEFAULTS, ...(customAppearances ?? [])],
