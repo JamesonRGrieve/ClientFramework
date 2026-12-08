@@ -45,8 +45,9 @@ const IntegrityCodeSchema = z.enum(['conflict', 'invalid_reference', 'missing_fi
 
 /**
  * The server's error body: a message, or a message with the rules a refused value broke, or a
- * refused write's code and the columns it names. Some refusals (include_deleted's 403) send the
- * message alone as the whole body, a bare JSON string.
+ * refused write's code and the columns it names, or a refused filter's `error` (a field that can't
+ * be filtered, an operator its type doesn't take, a value outside its choices). Some refusals
+ * (include_deleted's 403) send the message alone as the whole body, a bare JSON string.
  */
 const ErrorBodySchema = z.union([
   z.string(),
@@ -60,6 +61,7 @@ const ErrorBodySchema = z.union([
         code: IntegrityCodeSchema.optional().catch(undefined),
         fields: z.array(z.string()).optional(),
       }),
+      z.object({ error: z.string() }).transform(({ error }) => error),
     ]),
   }),
 ]);

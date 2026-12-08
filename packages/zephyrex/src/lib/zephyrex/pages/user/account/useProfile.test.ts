@@ -164,7 +164,7 @@ describe('useProfile', () => {
     await expect(result.current.deleteAccount()).rejects.toThrow();
   });
 
-  it('offers no data download while the server has no export route', async () => {
+  it('offers the data download from the server’s self-service export', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => Promise.resolve(json({ user }))),
@@ -173,7 +173,7 @@ describe('useProfile', () => {
     await waitFor(() => {
       expect(result.current.profile).toEqual(user);
     });
-    expect(result.current.exportUrl).toBeNull();
+    expect(result.current.exportUrl).toBe(`${testConfig.server.baseUrl}/v1/privacy/export`);
   });
 
   it('exposes a failed load as an error', async () => {

@@ -18,9 +18,13 @@ const ErrorBodySchema = z.union([
   }),
 ]);
 
-/** What a refused write's detail object says, read leniently. */
+/**
+ * What a refusal's detail object says, read leniently: a refused write's message, code and columns,
+ * or a refused filter's `error` (an operator its field doesn't take, a value outside its choices).
+ */
 const RefusalSchema = z.object({
   message: z.string().optional(),
+  error: z.string().optional(),
   code: z.string().optional(),
   fields: z.array(z.string()).optional(),
 });
@@ -44,7 +48,8 @@ export class ApiError extends Error {
   }) {
     const refusal = typeof opts.detail === 'string' ? null : RefusalSchema.safeParse(opts.detail).data;
     const code = opts.code ?? refusal?.code;
-    const message = typeof opts.detail === 'string' ? opts.detail : (refusal?.message ?? code ?? `HTTP ${opts.status}`);
+    const message =
+      typeof opts.detail === 'string' ? opts.detail : (refusal?.message ?? refusal?.error ?? code ?? `HTTP ${opts.status}`);
     super(message);
     this.name = 'ApiError';
     this.status = opts.status;

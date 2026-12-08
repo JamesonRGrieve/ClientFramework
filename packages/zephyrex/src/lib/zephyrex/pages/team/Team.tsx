@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation.js';
 import { type ReactElement, type ReactNode, type SyntheticEvent, useId, useState } from 'react';
 import { LuPencil, LuPlus } from 'react-icons/lu';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../../../components/ui/dialog';
+import { LoadProblem } from '../../../../components/ui/load-problem';
 import { ProblemText } from '../../../../components/ui/problem-text';
 import {
   SidebarContent,
@@ -203,7 +204,7 @@ export type TeamProps = {
 export function Team({ teamId }: TeamProps): ReactElement {
   const router = useRouter();
   const switcherId = useId();
-  const { data: teams = [], mutate: refreshTeams } = useTeams();
+  const { data: teams = [], error: teamsError, isLoading: teamsLoading, mutate: refreshTeams } = useTeams();
   const selected = useSelectedTeam(teamId);
   const { admin } = useTeamAccess(selected?.id);
   const { createTeam, rename } = useTeamActions();
@@ -217,31 +218,40 @@ export function Team({ teamId }: TeamProps): ReactElement {
   return (
     <SidebarContent title='Team Management'>
       <SidebarGroup>
-        <SidebarGroupLabel asChild>
-          <label htmlFor={switcherId}>Team</label>
-        </SidebarGroupLabel>
-        <div className='w-full px-2 group-data-[collapsible=icon]:hidden'>
-          <select
-            id={switcherId}
-            className='w-full rounded-md border bg-background px-3 py-2 text-sm'
-            value={selected?.id ?? ''}
-            disabled={teams.length === 0}
-            onChange={(event) => open(event.target.value)}
-          >
-            {teams.length === 0 ? (
-              <option value=''>No teams yet: create one</option>
-            ) : (
-              <>
-                {selected === null && <option value=''>Choose a team</option>}
-                {teams.map((team) => (
-                  <option key={team.id} value={team.id}>
-                    {team.name}
-                  </option>
-                ))}
-              </>
-            )}
-          </select>
-        </div>
+        {/* Without a switcher there is nothing to label: the alert names what did not load. */}
+        {teamsError === undefined ? (
+          <SidebarGroupLabel asChild>
+            <label htmlFor={switcherId}>Team</label>
+          </SidebarGroupLabel>
+        ) : (
+          <SidebarGroupLabel>Team</SidebarGroupLabel>
+        )}
+        {teamsError === undefined ? (
+          <div className='w-full px-2 group-data-[collapsible=icon]:hidden'>
+            <select
+              id={switcherId}
+              className='w-full rounded-md border bg-background px-3 py-2 text-sm'
+              value={selected?.id ?? ''}
+              disabled={teams.length === 0}
+              onChange={(event) => open(event.target.value)}
+            >
+              {teams.length === 0 ? (
+                <option value=''>{teamsLoading ? 'Loading teams…' : 'No teams yet: create one'}</option>
+              ) : (
+                <>
+                  {selected === null && <option value=''>Choose a team</option>}
+                  {teams.map((team) => (
+                    <option key={team.id} value={team.id}>
+                      {team.name}
+                    </option>
+                  ))}
+                </>
+              )}
+            </select>
+          </div>
+        ) : (
+          <LoadProblem what='your teams' error={teamsError} onRetry={refreshTeams} className='mx-2 w-auto' />
+        )}
         {(selected?.description ?? '') !== '' && (
           <p className='px-2 pt-2 text-sm text-muted-foreground'>{selected?.description}</p>
         )}
