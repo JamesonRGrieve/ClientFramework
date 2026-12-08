@@ -156,6 +156,85 @@ describe('collectionRoutes and recordRoutes', () => {
     expect(body.notes.map((note) => note.title)).toEqual(['Two']);
   });
 
+  describe('updated_at__after', () => {
+    /** A note last changed at `iso` (UTC). */
+    async function changedAt(title: string, iso: string): Promise<void> {
+      const { id } = await created(title);
+      const row = store.rows.get(id);
+      if (row !== undefined) {
+        store.rows.set(id, { ...row, updatedAt: new Date(iso) });
+      }
+    }
+
+    async function titlesAfter(query: string): Promise<{ titles: string[]; total: number }> {
+      const response = await collection.GET(call('GET', `${BASE}?${query}`), params(''));
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as { notes: { title: string }[]; pagination: { total: number } };
+      return { titles: body.notes.map((note) => note.title), total: body.pagination.total };
+    }
+
+    beforeEach(async () => {
+      await changedAt('Early', '2026-12-01T08:00:00.000Z');
+      await changedAt('Nine', '2026-12-01T09:00:00.000Z');
+      await changedAt('Late', '2026-12-01T10:00:00.500Z');
+    });
+
+    it('lists only the rows changed strictly after it, as naive UTC', async () => {
+      await expect(titlesAfter('updated_at__after=2026-12-01T09:00:00')).resolves.toEqual({
+        titles: ['Late'],
+        total: 1,
+      });
+      await expect(titlesAfter('updated_at__after=2026-12-01T08:59:59.999999')).resolves.toEqual({
+        titles: ['Nine', 'Late'],
+        total: 2,
+      });
+    });
+
+    it('reads microseconds, Z and offsets as the server does', async () => {
+      await expect(titlesAfter('updated_at__after=2026-12-01T10:00:00.499999Z')).resolves.toMatchObject({
+        titles: ['Late'],
+      });
+      await expect(titlesAfter('updated_at__after=2026-12-01T10:00:00.500000')).resolves.toMatchObject({ titles: [] });
+      // 09:30 at +01:00 is 08:30 UTC, and 06:30 at -03:00 is 09:30 UTC.
+      await expect(
+        titlesAfter(`updated_at__after=${encodeURIComponent('2026-12-01T09:30:00+01:00')}`),
+      ).resolves.toMatchObject({ titles: ['Nine', 'Late'] });
+      await expect(
+        titlesAfter(`updated_at__after=${encodeURIComponent('2026-12-01T06:30:00-03:00')}`),
+      ).resolves.toMatchObject({ titles: ['Late'] });
+    });
+
+    it('applies before the window, so the total and paging count only the changed rows', async () => {
+      await expect(titlesAfter('updated_at__after=2026-12-01T07:00:00&offset=1&limit=1')).resolves.toEqual({
+        titles: ['Nine'],
+        total: 3,
+      });
+      await expect(titlesAfter('updated_at__after=2026-12-01T08:00:00&offset=1&limit=5')).resolves.toEqual({
+        titles: ['Late'],
+        total: 2,
+      });
+    });
+
+    it.each([
+      'yesterday',
+      '2026-12-01',
+      '2026-12-01 09:00:00',
+      '2026-02-30T09:00:00',
+      '2026-12-01T24:00:00',
+      '2026-12-01T09:00:00.1234567',
+      '2026-12-01T09:00:00+01:60',
+    ])('refuses %s with the framework 422', async (value) => {
+      const response = await collection.GET(
+        call('GET', `${BASE}?updated_at__after=${encodeURIComponent(value)}`),
+        params(''),
+      );
+      expect(response.status).toBe(422);
+      await expect(response.json()).resolves.toMatchObject({
+        detail: { code: 'validation_error', errors: [{ loc: ['updated_at__after'] }] },
+      });
+    });
+  });
+
   it('reads one record with its links', async () => {
     const { id } = await created();
     const response = await record.GET(call('GET', `${BASE}/${id}`), params(id));
