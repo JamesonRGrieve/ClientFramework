@@ -20,7 +20,10 @@ import {
 const BASE = 'https://api.example.com';
 const HTTP_OK = 200;
 const HTTP_NO_CONTENT = 204;
+const HTTP_UNAUTHORIZED = 401;
+const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
+const HTTP_CONFLICT = 409;
 const HTTP_PAYMENT_REQUIRED = 402;
 const HTTP_PRECONDITION_FAILED = 412;
 const HTTP_UNPROCESSABLE = 422;
@@ -225,6 +228,17 @@ describe('ZephyrexClient', () => {
       ]);
     });
 
+    it('asks for deleted rows on every page only when includeDeleted is true', async () => {
+      const fetchMock = reply(page([{ id: 'a' }], true), page([{ id: 'b' }], false), page([], false));
+      await client().list(ROUTE, 'keys', Row, {}, { includeDeleted: true });
+      await client().list(ROUTE, 'keys', Row, {}, { includeDeleted: false });
+      expect(
+        fetchMock.mock.calls.map(([url]) =>
+          new URL(url instanceof Request ? url.url : url.toString()).searchParams.get('include_deleted'),
+        ),
+      ).toEqual(['true', 'true', null]);
+    });
+
     it('sends every page under the caller’s signal', async () => {
       const fetchMock = reply(page([{ id: 'a' }], true), page([{ id: 'b' }], false));
       const { signal } = new AbortController();
@@ -349,6 +363,43 @@ describe('ZephyrexClient', () => {
   });
 });
 
+describe('on 401', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('tells the service worker the session has ended, once per page life', async () => {
+    // A fresh module: "once per page life" is the module's own state.
+    vi.resetModules();
+    const fresh = await import('./client');
+    const posted = vi.fn();
+    vi.stubGlobal('navigator', { ...navigator, serviceWorker: { controller: { postMessage: posted } } });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.resolve(new Response('{"detail":"Not signed in"}', { status: HTTP_UNAUTHORIZED }))),
+    );
+    const signedOut = new fresh.ZephyrexClient({ baseUrl: BASE });
+    await expect(signedOut.get('/v1/user')).rejects.toMatchObject({ status: HTTP_UNAUTHORIZED });
+    await expect(signedOut.get('/v1/team')).rejects.toMatchObject({ status: HTTP_UNAUTHORIZED });
+    expect(posted.mock.calls).toEqual([[{ type: 'zephyrex:signed-out' }]]);
+    expect(fresh.SIGNED_OUT_MESSAGE).toEqual({ type: 'zephyrex:signed-out' });
+  });
+
+  it('still rejects, telling no one, in a browser without a service worker', async () => {
+    vi.resetModules();
+    const fresh = await import('./client');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.resolve(new Response('', { status: HTTP_UNAUTHORIZED }))),
+    );
+    // jsdom has no navigator.serviceWorker, as some browsers don't.
+    await expect(new fresh.ZephyrexClient({ baseUrl: BASE }).get('/v1/user')).rejects.toMatchObject({
+      status: HTTP_UNAUTHORIZED,
+    });
+  });
+});
+
 describe('ApiError', () => {
   it("reads the server's message and the rules a refused value broke", () => {
     const refused = new ApiError(
@@ -372,6 +423,38 @@ describe('ApiError', () => {
     expect(new ApiError(HTTP_SERVER_ERROR, '{"error":"boom"}')).toMatchObject({ message: UNREADABLE_500 });
     expect(new ApiError(HTTP_SERVER_ERROR, '{}').message).toBe(UNREADABLE_500);
     expect(new ApiError(HTTP_SERVER_ERROR, '').message).toBe(UNREADABLE_500);
+  });
+
+  it('reads a bare JSON string body as the message', () => {
+    expect(new ApiError(HTTP_FORBIDDEN, '"include_deleted is for ROOT only"')).toMatchObject({
+      message: 'include_deleted is for ROOT only',
+      code: null,
+      fields: [],
+    });
+  });
+
+  it("turns a refused write's code and fields into problems per field", () => {
+    const refused = (code: string, fields?: string[]): ApiError =>
+      new ApiError(HTTP_CONFLICT, JSON.stringify({ detail: { message: `Refused: ${code}`, code, fields } }));
+    expect(refused('conflict', ['name', 'team_id'])).toMatchObject({
+      message: 'Refused: conflict',
+      code: 'conflict',
+      fields: ['name', 'team_id'],
+      fieldErrors: { name: 'Already in use', team_id: 'Already in use' },
+    });
+    expect(refused('missing_field', ['email']).fieldErrors).toEqual({ email: 'Required' });
+    // The database didn't name the columns: nothing to put beside a field, only the message.
+    expect(refused('conflict')).toMatchObject({ fields: [], fieldErrors: {}, message: 'Refused: conflict' });
+    expect(refused('invalid_reference', ['agent_id']).fieldErrors).toEqual({});
+    const inUse = refused('still_referenced');
+    expect(inUse.message).toBe('This is still in use elsewhere, so it can’t be deleted.');
+    expect(inUse.detail).toBe('Refused: still_referenced');
+    // A code this client doesn't know is none, and the rest of the detail still reads.
+    expect(refused('something_new', ['x'])).toMatchObject({
+      code: null,
+      fieldErrors: {},
+      message: 'Refused: something_new',
+    });
   });
 });
 

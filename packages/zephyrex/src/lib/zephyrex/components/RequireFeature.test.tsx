@@ -1,11 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { render } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Entitlement, ENTITLEMENT_PATH } from '../useEntitlement';
 import { RequireFeature, UpgradePrompt } from './RequireFeature';
 import { fetchFrom } from '@/testing/msw';
 import { TestWrapper } from '@/testing/TestWrapper';
+import { withSession } from '@/testing/session';
+
+// These hooks read what a session protects: a signed-out page asks nothing (signedOut.test).
+let signOut: () => void = () => undefined;
+beforeEach(() => {
+  signOut = withSession();
+});
+afterEach(() => {
+  signOut();
+});
 
 const CONTENT = 'Your calendars, side by side.';
 
