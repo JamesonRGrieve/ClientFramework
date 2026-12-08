@@ -152,7 +152,8 @@ export {
 } from './ManagementTabRegistry';
 
 // Extension System
-export { useActiveExtensions, AutoSettingsPanel } from './ExtensionRegistry';
+export { useActiveExtensions, useExtensionsProblem, AutoSettingsPanel } from './ExtensionRegistry';
+export type { ExtensionsProblem } from './ExtensionRegistry';
 
 // Types
 export type {

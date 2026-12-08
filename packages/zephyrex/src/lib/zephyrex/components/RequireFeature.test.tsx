@@ -18,6 +18,7 @@ afterEach(() => {
 });
 
 const CONTENT = 'Your calendars, side by side.';
+const HTTP_SERVER_ERROR = 500;
 
 const serve = (features: string[]): void => {
   const entitlement: Entitlement = { plan: 'basic', features, limits: {}, seats: 0, seats_given: 0, via_seat_from: null };
@@ -95,5 +96,23 @@ describe('RequireFeature', () => {
     serve([]);
     const view = renderGate('Locked');
     expect(await view.findByText('Locked')).toBeInTheDocument();
+  });
+
+  it('says the plan could not be loaded, rather than loading for ever, and neither shows nor locks the feature', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        fetchFrom([
+          http.get(`*${ENTITLEMENT_PATH}`, () =>
+            HttpResponse.json({ detail: 'Billing is unavailable' }, { status: HTTP_SERVER_ERROR }),
+          ),
+        ]),
+      ),
+    );
+    const view = renderGate();
+    expect(await view.findByRole('alert')).toHaveTextContent('Your plan could not be loaded.Billing is unavailable');
+    expect(view.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(view.queryByText(CONTENT)).toBeNull();
+    expect(view.queryByRole('note', { name: 'Upgrade' })).toBeNull();
   });
 });
