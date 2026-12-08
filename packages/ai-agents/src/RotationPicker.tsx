@@ -7,7 +7,11 @@ import { useRotations } from './agentsApi';
 
 const DEFAULT = '';
 
-/** Choose the rotation of model instances an agent thinks with, or none (the default). */
+/**
+ * Choose the rotation of model instances an agent thinks with, or none (the default). When the
+ * rotations fail to load, the rotation chosen is still shown as chosen, by a disabled option, so the
+ * form never claims the default models and an unchanged save sends nothing.
+ */
 export function RotationPicker({
   value,
   onChange,
@@ -16,7 +20,8 @@ export function RotationPicker({
   onChange: (rotationId: string | null) => void;
 }): ReactElement {
   const id = useId();
-  const { data: rotations = [] } = useRotations();
+  const { data: rotations = [], error } = useRotations();
+  const unnamed = error !== undefined && value !== null && !rotations.some(({ id: rotation }) => rotation === value);
   return (
     <div className='grid gap-1'>
       <Label htmlFor={id}>Thinks with</Label>
@@ -27,6 +32,11 @@ export function RotationPicker({
         onChange={(event) => onChange(event.target.value === DEFAULT ? null : event.target.value)}
       >
         <option value={DEFAULT}>The default models</option>
+        {unnamed && (
+          <option value={value} disabled>
+            Current rotation (names couldn&apos;t be loaded)
+          </option>
+        )}
         {rotations.map((rotation) => (
           <option key={rotation.id} value={rotation.id}>
             {rotation.name}

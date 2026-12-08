@@ -8,6 +8,7 @@ import { BOOK_PATH } from './routes';
 /** The book client extension with its pages and menu entry, for an app's `extensions`: the user's books. */
 export const bookExtension: ZephyrexClientExtension = {
   ...registered,
+  privateRoutes: [BOOK_PATH],
   pages: [
     { path: BOOK_PATH, component: BooksPage },
     { path: `${BOOK_PATH}/:bookId`, component: BookPage },

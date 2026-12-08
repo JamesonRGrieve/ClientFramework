@@ -19,4 +19,8 @@ describe('giftsExtension', () => {
     expect(await view.findByRole('heading', { name: 'Gifts', level: 1 })).toBeInTheDocument();
     vi.unstubAllGlobals();
   });
+
+  it('keeps its pages behind sign-in', () => {
+    expect(giftsExtension.privateRoutes).toEqual(['/gifts']);
+  });
 });

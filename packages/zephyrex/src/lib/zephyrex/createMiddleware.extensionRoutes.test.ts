@@ -60,7 +60,8 @@ describe("an extension's private routes", () => {
     expect(pair).toBeDefined();
     // Serialized for the header: the query's own separators can't end the cookie or split it.
     expect(pair?.slice('href='.length)).not.toMatch(/[&=;\s]/);
-    vi.stubGlobal('window', {});
+    // Coming back after sign-in also tells the shell the session changed (auth's notifySessionChanged).
+    vi.stubGlobal('window', { dispatchEvent: () => true });
     vi.stubGlobal('document', { cookie: pair });
     expect(signedInDestination({ authPath: '/user', manage: { path: '/manage' } })).toBe(path);
   });

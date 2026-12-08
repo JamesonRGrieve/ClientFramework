@@ -8,6 +8,7 @@ describe('@zephyrex/media', () => {
       [
         'MediaItemSchema',
         'PickSchema',
+        'STALE_WATCH_LIST',
         'TitleSchema',
         'WATCH_LISTS_ENDPOINT',
         'WATCH_LIST_PATH',

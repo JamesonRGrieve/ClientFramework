@@ -302,7 +302,7 @@ function TitleRow({
               deferWithUndo(
                 `${label} taken off`,
                 () => {
-                  write.run(actions.remove(list, title.title_id), 'The film could not be taken off.');
+                  write.run(actions.remove(list, title), 'The film could not be taken off.');
                 },
                 () => {
                   setLeaving(false);
@@ -317,7 +317,7 @@ function TitleRow({
           pressed={wanted}
           disabled={write.busy || me === undefined}
           aria-label={`Want ${label}`}
-          onClick={() => write.run(actions.want(list, title.title_id, !wanted), 'That could not be saved.')}
+          onClick={() => write.run(actions.want(list, title, !wanted), 'That could not be saved.')}
           className={CHIP}
         >
           <span aria-hidden='true'>{wanted ? '♥' : '♡'}</span>
@@ -327,7 +327,7 @@ function TitleRow({
           pressed={watched}
           disabled={write.busy}
           aria-label={`Watched ${label}`}
-          onClick={() => write.run(actions.watched(list, title.title_id, !watched), 'That could not be saved.')}
+          onClick={() => write.run(actions.watched(list, title, !watched), 'That could not be saved.')}
           className={CHIP}
         >
           <span aria-hidden='true'>{watched ? '✓' : '○'}</span>

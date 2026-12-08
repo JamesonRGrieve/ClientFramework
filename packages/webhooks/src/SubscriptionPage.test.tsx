@@ -48,6 +48,19 @@ describe('SubscriptionPage', () => {
     expect(await view.findByRole('radio', { name: 'Current: *' })).not.toBeChecked();
   });
 
+  it('says why the server refused a move to an internal address, and keeps the old one', async () => {
+    const store = webhooksFixture();
+    const user = userEvent.setup();
+    const view = renderWebhooks(<SubscriptionPage params={PARAMS} />, store);
+    const target = await view.findByLabelText('Deliver to (URL)');
+    const before = store.subscriptions.find(({ id }) => id === ORDERS_HOOK_ID)?.target_url;
+    await user.clear(target);
+    await user.type(target, 'http://localhost/hook');
+    await user.click(view.getByRole('button', { name: 'Save' }));
+    expect(await view.findByRole('alert')).toHaveTextContent("Deliveries can't go to a loopback or internal address");
+    expect(store.subscriptions.find(({ id }) => id === ORDERS_HOOK_ID)?.target_url).toBe(before);
+  });
+
   it('removes the subscription and goes back to the webhooks', async () => {
     const store = webhooksFixture();
     const push = vi.fn();

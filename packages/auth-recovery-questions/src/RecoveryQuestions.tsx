@@ -4,13 +4,21 @@
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
-import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
-import { useClient, useUser, writeProblem } from 'zephyrex';
+import { type ReactElement, type SyntheticEvent, useCallback, useId, useRef, useState } from 'react';
+import { GuardedConflict, useClient, useGuardedSave, useUser, writeProblem } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ProblemText } from 'zephyrex/ui/problem-text';
-import { type RecoveryQuestion, recoveryQuestionsApi, useRecoveryQuestions } from './recoveryQuestionsApi';
+import {
+  type RecoveryQuestion,
+  RecoveryQuestionSchema,
+  recoveryQuestionsApi,
+  useRecoveryQuestions,
+} from './recoveryQuestionsApi';
+
+const CHANGE_FAILURE = 'The question could not be changed.';
+const REMOVE_FAILURE = 'The question could not be removed.';
 
 /** What the form holds: a question and its answer, both needed before it is sent. */
 interface Draft {
@@ -108,22 +116,40 @@ function QuestionRow({ question }: { question: RecoveryQuestion }): ReactElement
   const [editing, setEditing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The answer typed with a change. It is write-only, so not part of the row a conflict holds; a
+  // change saved anyway over the question as it is now sends it again.
+  const answer = useRef('');
+  const change = useGuardedSave(
+    useCallback(
+      async (seen: RecoveryQuestion, changes: Partial<RecoveryQuestion>): Promise<RecoveryQuestion> =>
+        recoveryQuestionsApi.update(client, seen, { question: changes.question ?? seen.question, answer: answer.current }),
+      [client],
+    ),
+    RecoveryQuestionSchema,
+  );
+  const removal = useGuardedSave(
+    useCallback(async (seen: RecoveryQuestion): Promise<void> => recoveryQuestionsApi.remove(client, seen), [client]),
+    RecoveryQuestionSchema,
+  );
+  // Closes the form once written, or once refused as stale: the list then shows the question as it
+  // is now, with the user's change held beside it.
   const save = async (draft: Draft): Promise<string | null> => {
-    const failed = await writeProblem(
-      recoveryQuestionsApi.update(client, question, draft),
-      'The question could not be changed.',
-    );
+    answer.current = draft.answer;
+    const failed = await writeProblem(change.save(question, { question: draft.question }), CHANGE_FAILURE);
     if (failed === null) {
       setEditing(false);
     }
     return failed;
   };
-  const remove = (): void => {
+  const settle = (writing: Promise<unknown>, fallback: string): void => {
     setBusy(true);
     void (async (): Promise<void> => {
-      setProblem(await writeProblem(recoveryQuestionsApi.remove(client, question), 'The question could not be removed.'));
+      setProblem(await writeProblem(writing, fallback));
       setBusy(false);
     })();
+  };
+  const remove = (): void => {
+    settle(removal.save(question, {}), REMOVE_FAILURE);
   };
   return (
     <li className='grid gap-3 p-4' aria-label={question.question}>
@@ -155,6 +181,20 @@ function QuestionRow({ question }: { question: RecoveryQuestion }): ReactElement
           </div>
         </div>
       )}
+      <GuardedConflict
+        action={change}
+        applyLabel='Save mine anyway'
+        onResolve={(writing) => {
+          settle(writing, CHANGE_FAILURE);
+        }}
+      />
+      <GuardedConflict
+        action={removal}
+        applyLabel='Remove anyway'
+        onResolve={(writing) => {
+          settle(writing, REMOVE_FAILURE);
+        }}
+      />
       <ProblemText>{problem}</ProblemText>
     </li>
   );

@@ -31,6 +31,11 @@ function withCard(): Store {
   return store;
 }
 
+/** Someone else's change to a fact after the card read it: a value and version the card hasn't seen. */
+function changedElsewhere(store: Store, id: string, value: string, version: string): void {
+  store.attributes = (store.attributes ?? []).map((row) => (row.id === id ? { ...row, value, updated_at: version } : row));
+}
+
 describe('PersonCard', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -82,6 +87,32 @@ describe('PersonCard', () => {
     await user.click(within(allergies).getByRole('button', { name: 'Remove Dietary' }));
     await vi.waitFor(() => {
       expect(store.attributes?.some((row) => row.value === 'tree nuts')).toBe(false);
+    });
+  });
+
+  it('holds an edit or removal of a fact changed elsewhere beside it as it is now, until the user decides', async () => {
+    const store = withCard();
+    const user = userEvent.setup();
+    const view = renderGenealogy(<PersonCard personId='ben' sections={SECTIONS} />, store);
+    const allergies = await view.findByRole('region', { name: 'Allergies' });
+    changedElsewhere(store, 'a1', 'shellfish', '2026-02-01T00:00:00');
+    await user.click(within(allergies).getByRole('button', { name: 'Edit Dietary' }));
+    const value = within(allergies).getByLabelText('Dietary');
+    await user.clear(value);
+    await user.type(value, 'tree nuts');
+    await user.click(within(allergies).getByRole('button', { name: 'Save' }));
+    expect(await within(allergies).findByText('Someone changed this after you opened it')).toBeInTheDocument();
+    expect(within(allergies).getByText('Current: shellfish')).toBeInTheDocument();
+    expect(store.attributes?.find((row) => row.id === 'a1')?.value).toBe('shellfish');
+    await user.click(within(allergies).getByRole('button', { name: 'Save merged' }));
+    expect(await within(allergies).findByText('tree nuts')).toBeInTheDocument();
+    expect(store.attributes?.find((row) => row.id === 'a1')?.value).toBe('tree nuts');
+
+    changedElsewhere(store, 'a1', 'sesame', '2026-03-01T00:00:00');
+    await user.click(within(allergies).getByRole('button', { name: 'Remove Dietary' }));
+    await user.click(await within(allergies).findByRole('button', { name: 'Remove anyway' }));
+    await vi.waitFor(() => {
+      expect(store.attributes?.some((row) => row.id === 'a1')).toBe(false);
     });
   });
 

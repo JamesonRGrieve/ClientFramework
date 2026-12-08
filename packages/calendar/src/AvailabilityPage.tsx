@@ -175,8 +175,18 @@ function YourCalendars({ accountPage }: { accountPage: string }): ReactNode {
           ))}
         </ul>
       )}
+      {/* A disconnect's problem; with the form open, the form shows it. */}
+      {!formShown && <Problem problem={problem} />}
       {connected && !formShown && (
-        <Button type='button' variant='outline' className='justify-self-start' onClick={() => setAdding(true)}>
+        <Button
+          type='button'
+          variant='outline'
+          className='justify-self-start'
+          onClick={() => {
+            setProblem(null);
+            setAdding(true);
+          }}
+        >
           Connect another calendar
         </Button>
       )}
@@ -403,7 +413,7 @@ function ShareAvailability({ people, nameOf }: { people: readonly CalendarPerson
                     id={`${bookId}-${share.user_id}`}
                     checked={share.can_book}
                     disabled={busy}
-                    onCheckedChange={(on) => run(calendarApi.share(client, share.user_id, on), 'That could not be saved.')}
+                    onCheckedChange={(on) => run(calendarApi.changeShare(client, share, on), 'That could not be saved.')}
                   />
                   May book
                 </label>
@@ -420,7 +430,7 @@ function ShareAvailability({ people, nameOf }: { people: readonly CalendarPerson
                       () => {
                         const stop = async (): Promise<void> => {
                           try {
-                            await calendarApi.unshare(client, share.user_id);
+                            await calendarApi.unshare(client, share);
                           } catch (failure) {
                             // They still see it: show the share again beside the reason.
                             unhide(share.user_id);

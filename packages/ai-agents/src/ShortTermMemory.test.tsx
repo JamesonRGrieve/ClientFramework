@@ -3,10 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { rowOf } from 'zephyrex/testing/msw';
 import { AGENT_ID, agentsFixture } from './agents.mocks';
+import { MAX_MEMORY_KEY_CHARACTERS, MAX_SHORT_TERM_MEMORIES, memoryFull } from './agentsApi';
 import { ShortTermMemory } from './ShortTermMemory';
 import { renderAgents } from './testing.mocks';
 
 const ADD = 'Add';
+const NOTE = 'Engineers.';
 
 describe('ShortTermMemory', () => {
   afterEach(() => {
@@ -33,10 +35,35 @@ describe('ShortTermMemory', () => {
     const user = userEvent.setup();
     const view = renderAgents(<ShortTermMemory agentId={AGENT_ID} />, store);
     await user.type(view.getByLabelText('Key'), 'audience');
-    await user.type(view.getByLabelText('Content'), 'Engineers.');
+    await user.type(view.getByLabelText('Content'), NOTE);
     await user.click(view.getByRole('button', { name: ADD }));
-    expect(await view.findByLabelText('audience')).toHaveValue('Engineers.');
+    expect(await view.findByLabelText('audience')).toHaveValue(NOTE);
     expect(view.getByLabelText('Key')).toHaveValue('');
+  });
+
+  it("stops adding once the agent holds the most it may, and caps a key's length", async () => {
+    const store = agentsFixture();
+    store.workingMemory = Array.from({ length: MAX_SHORT_TERM_MEMORIES }, (_, index) => ({
+      ...rowOf(store.workingMemory, 'wm-tone'),
+      id: `wm-${String(index)}`,
+      key: `key-${String(index)}`,
+    }));
+    const view = renderAgents(<ShortTermMemory agentId={AGENT_ID} />, store);
+    expect(await view.findByText(memoryFull(MAX_SHORT_TERM_MEMORIES))).toBeInTheDocument();
+    expect(view.getByRole('button', { name: ADD })).toBeDisabled();
+    expect(view.getByLabelText('Key')).toHaveAttribute('maxLength', String(MAX_MEMORY_KEY_CHARACTERS));
+  });
+
+  it("says the server's own limit when it refuses an add", async () => {
+    const store = { ...agentsFixture(), memoryLimit: 1 };
+    const user = userEvent.setup();
+    const view = renderAgents(<ShortTermMemory agentId={AGENT_ID} />, store);
+    await view.findByLabelText('tone');
+    await user.type(view.getByLabelText('Key'), 'audience');
+    await user.type(view.getByLabelText('Content'), NOTE);
+    await user.click(view.getByRole('button', { name: ADD }));
+    expect(await view.findByRole('alert')).toHaveTextContent(memoryFull(1));
+    expect(store.workingMemory).toHaveLength(1);
   });
 
   it('wants a key and content, and a key the agent doesn’t have', async () => {

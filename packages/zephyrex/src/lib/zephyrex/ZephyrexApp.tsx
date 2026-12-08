@@ -8,15 +8,45 @@ import { configureApiClient } from '../api/client';
 import { SidebarProvider } from '../../components/ui/sidebar';
 import { Toaster } from '../../components/ui/toaster';
 import { TooltipProvider } from '../../components/ui/tooltip';
+import { LoadProblem } from '../../components/ui/load-problem';
 import { AppDrawerProvider } from '../../components/appwrapper/src/AppDrawer';
 import { SidebarContentProvider } from '../../components/appwrapper/src/SidebarContentManager';
 import { useDensity } from '../../components/theme/useDensity';
 import { RateLimitBanner } from './components/RateLimitBanner';
+import { useExtensionsProblem } from './ExtensionRegistry';
 import { sessionCache, sessionIdentity } from './sessionCache';
+import { subscribeToSession } from './sessionSignal';
 import { ManagementTabProvider } from './ManagementTabRegistry';
 import type { ZephyrexClientExtension, ZephyrexConfig } from './types';
 import { useRateLimit } from './useRateLimit';
 import { ZephyrexProvider } from './ZephyrexProvider';
+
+/**
+ * The server's list of the extensions it runs could not be read, so the app can't tell which of its
+ * features this server supports, and some may not work. The shell says so once, with a way to read
+ * the list again. Fixed at the foot of the window, like the rate-limit banner at its head, so it never
+ * shifts the layout.
+ */
+function ExtensionsProblemBanner(): ReactNode {
+  const problem = useExtensionsProblem();
+  if (problem === null) {
+    return null;
+  }
+  return (
+    <div className='pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center p-3'>
+      <LoadProblem
+        what='the list of features this server runs'
+        error={problem.error}
+        onRetry={problem.retry}
+        className='pointer-events-auto w-full max-w-xl bg-background shadow-lg'
+      />
+    </div>
+  );
+}
+
+// One element: the rate-limit countdown re-renders its boundary every 500 ms, and an element made
+// once is skipped by those renders.
+const EXTENSIONS_PROBLEM = <ExtensionsProblemBanner />;
 
 /** Any data hook that hits a rate limit puts up the banner until the server's Retry-After passes. */
 function RateLimitBoundary({ children }: { children: ReactNode }): ReactNode {
@@ -27,27 +57,35 @@ function RateLimitBoundary({ children }: { children: ReactNode }): ReactNode {
   return (
     <SWRConfig value={swrConfig}>
       {isLimited && <RateLimitBanner remainingMs={remainingMs} />}
+      {EXTENSIONS_PROBLEM}
       {children}
     </SWRConfig>
   );
 }
 
-const subscribeToNothing = (): (() => void) => () => undefined;
 const unknownOnServer = (): null => null;
-/** One object, so SWRConfig hands its readers no new config: only a remount makes a new cache. */
-const PER_SESSION = { provider: sessionCache };
+/**
+ * One object, so SWRConfig hands its readers no new config: only a remount makes a new cache.
+ * SWR never retries a failed read by itself: the retry is the one the user sees, LoadProblem's
+ * countdown (10 s, or the server's Retry-After when longer), which leaves a lasting 4xx alone. SWR's
+ * own retry ran beside it, and each countdown try started another chain of its: 41 requests in two
+ * minutes for one failing read, where the countdown alone makes 13 (retryRequests.test.tsx). A read
+ * no LoadProblem shows is read again on focus and on reconnect, which stay on.
+ */
+const PER_SESSION = { provider: sessionCache, shouldRetryOnError: false };
 
 /**
  * One request cache per session. Signing out is a client-side navigation, not a page load, so a
  * cache would outlive it: when a session ends or another replaces it, the page below starts again
  * on a new cache, and the old one, with anything still in flight for it, is dropped. Signing in from
  * signed out keeps the page; the signed-out cache belongs to the new session from then on. The
- * identity is read on each render (navigation renders this), and `sessionCache` refuses another
- * session's reads before then.
+ * identity is read again on each session notice (`subscribeToSession`: a sign-in or sign-out, a
+ * 401, the cookie changing, the tab coming back), and `sessionCache` refuses another session's
+ * reads until then.
  */
 function SessionScope({ children }: { children: ReactNode }): ReactNode {
   // Null while hydrating: the server can't read the cookie, so that render knows nobody.
-  const identity = useSyncExternalStore(subscribeToNothing, sessionIdentity, unknownOnServer);
+  const identity = useSyncExternalStore(subscribeToSession, sessionIdentity, unknownOnServer);
   const [seen, setSeen] = useState<string | null>(null);
   const [generation, setGeneration] = useState(0);
   if (identity !== null && identity !== seen) {

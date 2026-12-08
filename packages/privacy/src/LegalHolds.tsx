@@ -5,12 +5,15 @@ import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
-import { shownTime, useClient, writeProblem } from 'zephyrex';
+import { shownTime, StaleWriteError, useClient } from 'zephyrex';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { SkeletonRows } from 'zephyrex/ui/skeleton';
 import { Textarea } from 'zephyrex/ui/textarea';
-import { type LegalHold, MAX_REASON, placeLegalHold, releaseLegalHold, useLegalHold } from './legalHoldApi';
+import { type LegalHold, LegalHoldSchema, MAX_REASON, placeLegalHold, releaseLegalHold, useLegalHold } from './legalHoldApi';
+
+/** A release refused because the hold changed or was replaced since it was read (412). */
+export const STALE_HOLD = 'This hold changed since you opened it, so it was not released. It now shows as it stands.';
 
 /** Who did it, and when: "by root, 7 Dec 2026, 14:00". */
 const byWhen = (by: string | null | undefined, at: string | null | undefined): string =>
@@ -59,18 +62,29 @@ function HoldChange({
       setProblem(releasing ? 'Say why the hold is released.' : 'Say why the data is held.');
       return;
     }
+    const fallback = releasing ? 'The hold could not be released.' : 'The hold could not be placed.';
     setPending(true);
     void (async (): Promise<void> => {
-      const change = (releasing ? releaseLegalHold : placeLegalHold)(client, hold.user_id, reason.trim());
-      const failed = await writeProblem(
-        change,
-        releasing ? 'The hold could not be released.' : 'The hold could not be placed.',
-      );
-      setProblem(failed);
-      setPending(false);
-      if (failed === null) {
+      try {
+        const changed = await (releasing
+          ? releaseLegalHold(client, hold, reason.trim())
+          : placeLegalHold(client, hold.user_id, reason.trim()));
+        setProblem(null);
         setReason('');
-        await onChanged(await change);
+        await onChanged(changed);
+      } catch (error) {
+        if (error instanceof StaleWriteError) {
+          // The reason typed is kept; the hold shows as it stands, to release again if still meant.
+          setProblem(STALE_HOLD);
+          const current = LegalHoldSchema.safeParse(error.current);
+          if (current.success) {
+            await onChanged(current.data);
+          }
+        } else {
+          setProblem(error instanceof Error ? error.message : fallback);
+        }
+      } finally {
+        setPending(false);
       }
     })();
   };

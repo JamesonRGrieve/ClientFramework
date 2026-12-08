@@ -64,6 +64,19 @@ describe('WebhooksPage', () => {
     expect(store.subscriptions).toHaveLength(2);
   });
 
+  it('says why the server refused an internal address, and subscribes nothing', async () => {
+    const store = webhooksFixture();
+    const user = userEvent.setup();
+    const view = renderWebhooks(<WebhooksPage />, store);
+    await user.type(view.getByLabelText(TARGET), 'http://127.0.0.1:8080/hook');
+    await user.click(view.getByRole('button', { name: 'Generate' }));
+    await user.click(view.getByRole('button', { name: SUBSCRIBE }));
+    expect(await view.findByRole('alert')).toHaveTextContent(
+      "Deliveries can't go to a loopback or internal address: use a public http(s) URL.",
+    );
+    expect(store.subscriptions).toHaveLength(2);
+  });
+
   it('says so when there are no subscriptions', async () => {
     const view = renderWebhooks(<WebhooksPage />, emptyWebhookStore());
     expect(await view.findByText('You have no webhook subscriptions yet.')).toBeInTheDocument();

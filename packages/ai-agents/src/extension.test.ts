@@ -22,4 +22,8 @@ describe('aiAgentsExtension', () => {
       { title: 'Projects', url: '/projects' },
     ]);
   });
+
+  it('keeps its pages behind sign-in', () => {
+    expect(aiAgentsExtension.privateRoutes).toEqual(['/agents', '/projects']);
+  });
 });

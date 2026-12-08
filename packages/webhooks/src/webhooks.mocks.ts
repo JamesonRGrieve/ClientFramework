@@ -126,6 +126,10 @@ const NewSubscriptionBodySchema = z.object({
 
 const refuse = (detail: string): Response => HttpResponse.json({ detail }, { status: HTTP_UNPROCESSABLE });
 
+/** Whether the server's SSRF guard refuses `url` outright: a loopback name or a literal internal address. */
+const internalTarget = (url: string): boolean => /^https?:\/\/(localhost|127\.|10\.|192\.168\.|\[::1])/i.test(url);
+const INTERNAL_TARGET = 'target_url points where deliveries may not be sent';
+
 /** The webhook routes over `store`, as the signed-in user sees them. */
 export function webhookHandlers(store: WebhookStore = webhooksFixture()): RequestHandler[] {
   let created = 0;
@@ -148,6 +152,9 @@ export function webhookHandlers(store: WebhookStore = webhooksFixture()): Reques
       if (problem !== null) {
         return refuse(problem);
       }
+      if (internalTarget(draft.target_url)) {
+        return refuse(INTERNAL_TARGET);
+      }
       created += 1;
       const row: StoredSubscription = {
         ...subscription(`sub-${String(created)}`, draft.target_url, normalisedEventTypes(draft.event_types), draft.active),
@@ -167,6 +174,9 @@ export function webhookHandlers(store: WebhookStore = webhooksFixture()): Reques
         return refused;
       }
       const { webhook_subscription: fields } = SubscriptionBodySchema.parse(await request.json());
+      if (fields.target_url !== undefined && internalTarget(fields.target_url)) {
+        return refuse(INTERNAL_TARGET);
+      }
       const next = {
         target_url: fields.target_url ?? current.target_url,
         event_types: fields.event_types ?? current.event_types,

@@ -61,3 +61,25 @@ describe('FilePicker', () => {
     expect(view.getByRole('alert')).toHaveTextContent('Upload failed: 500');
   });
 });
+
+describe('FilePicker when the server refuses an upload', () => {
+  it('says the quota is full in plain words, its size read from the answer', async () => {
+    const quota = Object.assign(
+      new Error('Your files may hold at most 2147483648 bytes together; delete one to upload another'),
+      { status: 413 },
+    );
+    const onFile = vi.fn(async () => Promise.reject(quota));
+    const user = userEvent.setup({ applyAccept: false });
+    const view = render(<FilePicker label={LABEL} onFile={onFile} />);
+    await user.upload(input(view.container), file('map.png', 'image/png'));
+    expect(await view.findByRole('alert')).toHaveTextContent(
+      'Your files may hold at most 2 GB in all: delete a file to upload another',
+    );
+  });
+
+  it('says why the last upload failed when the uploader hands its error on', () => {
+    const error = Object.assign(new Error('The file is not a image/png file'), { status: 415 });
+    const view = render(<FilePicker label={LABEL} onFile={vi.fn()} error={error} />);
+    expect(view.getByRole('alert')).toHaveTextContent('The file is not what its type says (was it renamed?)');
+  });
+});

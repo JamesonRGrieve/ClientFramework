@@ -3,6 +3,7 @@
 // user's calendars, whom they share with and who shares with them, and the server's rules for
 // free time (one evening slot each day) and booking (into the user's and those who allow it).
 import { http, HttpResponse, type RequestHandler } from 'msw';
+import { refuseStale, versionStamp } from 'zephyrex/testing/msw';
 import { z } from 'zod';
 import type { AvailabilityShare, CalendarAccount } from './calendarModel';
 
@@ -34,9 +35,16 @@ export interface CalendarStore {
 export function calendarFixture(): CalendarStore {
   return {
     accounts: [
-      { id: 'a1', provider: 'caldav', label: 'Personal', calendar_url: 'https://dav.example.org/cal/', username: 'me' },
+      {
+        id: 'a1',
+        provider: 'caldav',
+        label: 'Personal',
+        calendar_url: 'https://dav.example.org/cal/',
+        username: 'me',
+        updated_at: '2026-11-01T08:00:00',
+      },
     ],
-    shares: [{ user_id: ALEX, can_book: true }],
+    shares: [{ user_id: ALEX, can_book: true, updated_at: '2026-11-01T09:00:00' }],
     sharedWithMe: [
       { user_id: ALEX, can_book: true },
       { user_id: JO, can_book: false },
@@ -53,6 +61,9 @@ export function emptyCalendarStore(): CalendarStore {
 }
 
 const refuse = (status: number, detail: string): Response => HttpResponse.json({ detail }, { status });
+/** As the server: a share or calendar change that sends an If-Match is refused (412, the row as it stands) when stale. */
+const held = (request: Request, row: AvailabilityShare | CalendarAccount): Response | null =>
+  request.headers.get('If-Match') === null ? null : refuseStale(request, row);
 
 const Connect = z.object({
   provider: z.string(),
@@ -90,11 +101,18 @@ export function calendarHandlers(store: CalendarStore = calendarFixture()): Requ
         label: body.label,
         calendar_url: body.calendar_url,
         username: body.username,
+        updated_at: versionStamp(),
       };
       store.accounts.push(account);
       return HttpResponse.json(account);
     }),
-    http.post('*/v1/calendars/accounts/:id/remove', ({ params: { id } }) => {
+    http.post('*/v1/calendars/accounts/:id/remove', ({ params: { id }, request }) => {
+      // As the server (e7f57867): a disconnect that sends an If-Match is refused when stale.
+      const existing = store.accounts.find((account) => account.id === id);
+      const stale = existing === undefined ? null : held(request, existing);
+      if (stale !== null) {
+        return stale;
+      }
       store.accounts = store.accounts.filter((account) => account.id !== id);
       return HttpResponse.json({ accounts: store.accounts });
     }),
@@ -106,10 +124,24 @@ export function calendarHandlers(store: CalendarStore = calendarFixture()): Requ
       if (store.unseen.includes(userId)) {
         return refuse(HTTP_NOT_FOUND, 'User not found');
       }
-      store.shares = [...store.shares.filter((share) => share.user_id !== userId), { user_id: userId, can_book: canBook }];
+      // As the server (5b8ffdbd): sharing again changes the existing share, checked against an If-Match.
+      const existing = store.shares.find((share) => share.user_id === userId);
+      const stale = existing === undefined ? null : held(request, existing);
+      if (stale !== null) {
+        return stale;
+      }
+      store.shares = [
+        ...store.shares.filter((share) => share.user_id !== userId),
+        { user_id: userId, can_book: canBook, updated_at: versionStamp() },
+      ];
       return HttpResponse.json({ shares: store.shares });
     }),
-    http.post('*/v1/calendars/shares/:userId/remove', ({ params: { userId } }) => {
+    http.post('*/v1/calendars/shares/:userId/remove', ({ params: { userId }, request }) => {
+      const existing = store.shares.find((share) => share.user_id === userId);
+      const stale = existing === undefined ? null : held(request, existing);
+      if (stale !== null) {
+        return stale;
+      }
       store.shares = store.shares.filter((share) => share.user_id !== userId);
       return HttpResponse.json({ shares: store.shares });
     }),

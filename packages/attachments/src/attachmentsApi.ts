@@ -3,7 +3,15 @@
 
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse, useSWRConfig } from 'swr';
-import { type Upload, type UploadRequest, useClient, useProtectedKey, useUpload } from 'zephyrex';
+import {
+  type GuardedSave,
+  type Upload,
+  type UploadRequest,
+  useClient,
+  useGuardedSave,
+  useProtectedKey,
+  useUpload,
+} from 'zephyrex';
 import { z } from 'zod';
 import {
   ASSET_ENDPOINT,
@@ -56,6 +64,11 @@ export interface AttachmentActions {
   attach: (assetId: string, role: string) => Promise<Attachment>;
   /** Takes an attachment off the record (the asset stays the uploader's). */
   remove: (attachment: Attachment) => Promise<void>;
+  /**
+   * `removal.save(attachment, {})`: `remove`, with one made against an attachment changed since it
+   * was read held as a conflict for `GuardedConflict` ("Remove anyway") instead of rejecting.
+   */
+  removal: GuardedSave<Attachment>;
   /** The upload's progress and last error. */
   upload: Upload<Asset>;
 }
@@ -118,5 +131,6 @@ export function useAttachmentActions(target: RecordRef): AttachmentActions {
     },
     [unlink, refresh],
   );
-  return { attachFile, replaceFile, attach, remove, upload };
+  const removal = useGuardedSave(remove, AttachmentSchema);
+  return { attachFile, replaceFile, attach, remove, removal, upload };
 }

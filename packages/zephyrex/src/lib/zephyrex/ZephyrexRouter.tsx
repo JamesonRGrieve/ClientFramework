@@ -35,7 +35,7 @@ export function ZephyrexRouter({
   params: { slug: string[] };
   searchParams: Record<string, string>;
 }) {
-  const { routes } = useZephyrexConfig();
+  const { routes, unavailableRoutes } = useZephyrexConfig();
 
   for (const route of routes) {
     const matched = matchRoute(route.path, params.slug);
@@ -45,5 +45,22 @@ export function ZephyrexRouter({
     }
   }
 
+  // An extension the server doesn't run: say so, rather than render a page whose every read fails.
+  if (unavailableRoutes.some((route) => matchRoute(route.path, params.slug) !== null)) {
+    return <NotOnThisServer />;
+  }
+
   return notFound();
+}
+
+/** The page of an extension this server doesn't run. */
+function NotOnThisServer(): React.JSX.Element {
+  return (
+    <div role='status' className='p-4'>
+      <h1 className='text-lg font-semibold'>Not available on this server</h1>
+      <p className='text-sm text-muted-foreground'>
+        This page belongs to an extension the server isn&apos;t running. Ask an administrator to turn it on.
+      </p>
+    </div>
+  );
 }

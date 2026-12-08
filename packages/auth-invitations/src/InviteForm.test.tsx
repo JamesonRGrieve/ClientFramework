@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
 import type { Role } from 'zephyrex/pages/team';
 import { TestWrapper, testConfig } from 'zephyrex/testing';
 import { InviteForm } from './InviteForm';
@@ -12,6 +12,20 @@ const EMAILS = 'Email addresses';
 const SEND = 'Send invitations';
 const HTTP_CREATED = 201;
 const HTTP_FORBIDDEN = 403;
+const HTTP_OK = 200;
+
+/**
+ * A fetch that answers the invitation routes with `answer`. The shell also reads the server's extensions:
+ * this server runs none, so no extensions banner shows beside the form's own alert.
+ */
+const serving = (answer: () => Response): Mock<typeof fetch> =>
+  vi.fn<typeof fetch>(async (input) =>
+    Promise.resolve(
+      (input instanceof Request ? input.url : input.toString()).endsWith('/v1/extension')
+        ? new Response('{"extensions":[]}', { status: HTTP_OK })
+        : answer(),
+    ),
+  );
 
 const ROLES: Role[] = [
   { id: 'r-user', name: 'user', friendly_name: 'User', parent_id: null, team_id: null },
@@ -31,7 +45,7 @@ describe('InviteForm', () => {
   });
 
   it('invites every address with the chosen role, then refreshes the list', async () => {
-    const fetchMock = vi.fn(async () => Promise.resolve(new Response('{}', { status: HTTP_CREATED })));
+    const fetchMock = serving(() => new Response('{}', { status: HTTP_CREATED }));
     vi.stubGlobal('fetch', fetchMock);
     const onInvited = vi.fn(async () => Promise.resolve());
     const user = userEvent.setup();
@@ -57,7 +71,7 @@ describe('InviteForm', () => {
   });
 
   it('explains a bad address without sending anything', async () => {
-    const fetchMock = vi.fn<typeof fetch>(async () => Promise.resolve(new Response('{}', { status: HTTP_CREATED })));
+    const fetchMock = serving(() => new Response('{}', { status: HTTP_CREATED }));
     vi.stubGlobal('fetch', fetchMock);
     const user = userEvent.setup();
     const view = renderForm();
@@ -70,9 +84,7 @@ describe('InviteForm', () => {
   it('shows the server’s refusal', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () =>
-        Promise.resolve(new Response('{"detail":"Cannot invite to a role above your own"}', { status: HTTP_FORBIDDEN })),
-      ),
+      serving(() => new Response('{"detail":"Cannot invite to a role above your own"}', { status: HTTP_FORBIDDEN })),
     );
     const user = userEvent.setup();
     const view = renderForm();

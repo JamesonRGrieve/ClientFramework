@@ -82,6 +82,22 @@ describe('PlanSeats', () => {
     });
   });
 
+  it('takes back a seat changed elsewhere only when asked again', async () => {
+    const store = entitlementsFixture();
+    const user = userEvent.setup();
+    const view = renderEntitlements(<PlanSeats />, store);
+    const takeBack = await view.findByRole('button', { name: 'Take back the seat from user-sam' });
+    // Moved on after the page read it.
+    store.seats = store.seats.map((seat) => ({ ...seat, updated_at: '2026-12-02T09:00:00' }));
+    await user.click(takeBack);
+    expect(await view.findByText('Someone changed this after you opened it')).toBeInTheDocument();
+    expect(store.seats).toHaveLength(1);
+    await user.click(view.getByRole('button', { name: 'Take it back anyway' }));
+    await vi.waitFor(() => {
+      expect(store.seats).toEqual([]);
+    });
+  });
+
   it('says why the server refused a seat', async () => {
     const user = userEvent.setup();
     const view = renderEntitlements(<PlanSeats />);

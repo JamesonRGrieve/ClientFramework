@@ -4,15 +4,26 @@
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
-import { type ReactElement, type ReactNode, type SyntheticEvent, useId, useState } from 'react';
-import { type Entitlement, useClient, useEntitlement, writeProblem } from 'zephyrex';
+import { type ReactElement, type ReactNode, type SyntheticEvent, useCallback, useId, useState } from 'react';
+import { type Entitlement, GuardedConflict, useClient, useEntitlement, useGuardedSave, writeProblem } from 'zephyrex';
 import { Badge } from 'zephyrex/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { SkeletonRows } from 'zephyrex/ui/skeleton';
-import { giveSeat, type PlanProduct, priceOf, type Seat, takeBackSeat, useProducts, useSeats } from './entitlementsApi';
+import {
+  giveSeat,
+  type PlanProduct,
+  priceOf,
+  type Seat,
+  SeatSchema,
+  takeBackSeat,
+  useProducts,
+  useSeats,
+} from './entitlementsApi';
+
+const TAKE_BACK_FAILURE = 'The seat could not be taken back.';
 
 /**
  * How the app takes payment for a product, e.g. `@zephyrex/payment`'s SquareCheckout with its
@@ -90,7 +101,12 @@ function Seats({ entitlement, onChanged }: { entitlement: Entitlement; onChanged
     }
     write(giveSeat(client, target), 'The seat could not be given.', () => setUserId(''));
   };
-  const takeBack = (seat: Seat): void => write(takeBackSeat(client, seat), 'The seat could not be taken back.');
+  // A seat changed since the list was read is held as a conflict, taken back only when asked again.
+  const takeBackGuarded = useGuardedSave(
+    useCallback(async (seen: Seat): Promise<void> => takeBackSeat(client, seen), [client]),
+    SeatSchema,
+  );
+  const takeBack = (seat: Seat): void => write(takeBackGuarded.save(seat, {}), TAKE_BACK_FAILURE);
   return (
     <section aria-labelledby={`${id}-seats`} className='grid gap-3'>
       <h3 id={`${id}-seats`} className='font-medium'>
@@ -132,6 +148,13 @@ function Seats({ entitlement, onChanged }: { entitlement: Entitlement; onChanged
           </Button>
         </form>
       )}
+      <GuardedConflict
+        action={takeBackGuarded}
+        applyLabel='Take it back anyway'
+        onResolve={(writing) => {
+          write(writing, TAKE_BACK_FAILURE);
+        }}
+      />
       <ProblemText>{problem}</ProblemText>
     </section>
   );

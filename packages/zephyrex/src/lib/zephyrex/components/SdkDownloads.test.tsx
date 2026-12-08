@@ -35,7 +35,7 @@ const serve = (status: number, body: { sdks: Sdk[] } | { detail: string }): void
       Promise.resolve(
         url.endsWith(SDK_LIST_PATH)
           ? new Response(JSON.stringify(body), { status })
-          : new Response('{}', { status: HTTP_OK }),
+          : new Response(url.endsWith('/v1/extension') ? '{"extensions":[]}' : '{}', { status: HTTP_OK }),
       ),
     ),
   );
@@ -80,6 +80,7 @@ describe('SdkDownloads', () => {
   it('says so when the list fails to load', async () => {
     serve(HTTP_SERVER_ERROR, { detail: 'boom' });
     const view = renderDownloads();
-    expect(await view.findByText('Failed to load the client SDKs.')).toBeInTheDocument();
+    expect(await view.findByRole('alert')).toHaveTextContent('The client SDKs could not be loaded.boom');
+    expect(view.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 });

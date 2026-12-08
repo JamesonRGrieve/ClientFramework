@@ -7,6 +7,7 @@ import { DEFAULT_AUTH_PATH } from '../authPath';
 import { hasFeature, useEntitlement } from '../useEntitlement';
 import { useZephyrexConfig } from '../ZephyrexProvider';
 import { Button } from '@/components/ui/button';
+import { LoadProblem } from '@/components/ui/load-problem';
 
 /** Where a user goes to subscribe: the payment extension's page under the auth path. */
 const SUBSCRIBE_PAGE = '/subscribe';
@@ -54,8 +55,8 @@ export function UpgradePrompt({
 
 /**
  * `children` when the signed-in user's plan unlocks `feature`; otherwise `fallback`, an upgrade
- * prompt by default. While the plan loads, `loading` (nothing by default). The server enforces the
- * same rule; this only decides what to show.
+ * prompt by default. While the plan loads, `loading` (nothing by default); if it fails to load,
+ * LoadProblem with a way to try again. The server enforces the same rule; this only decides what to show.
  */
 export function RequireFeature({
   feature,
@@ -72,7 +73,11 @@ export function RequireFeature({
   /** What shows while the plan loads, such as the page's header over placeholder rows. */
   loading?: ReactNode;
 }): ReactNode {
-  const { data } = useEntitlement();
+  const { data, error, mutate } = useEntitlement();
+  // A failed plan read neither unlocks nor locks the feature: it says so, with a way to try again.
+  if (data === undefined && error !== undefined) {
+    return <LoadProblem what='your plan' error={error} onRetry={mutate} />;
+  }
   if (data === undefined) {
     return loading;
   }

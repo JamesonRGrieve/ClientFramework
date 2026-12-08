@@ -6,14 +6,12 @@ import { SidebarPage } from '../../../../components/appwrapper/src/SidebarPage';
 import MarkdownBlock from '../../../../components/markdown/MarkdownBlock';
 import { useZephyrexConfig } from '../../ZephyrexProvider';
 
-/** Whether the server publishes its REST reference: its OpenAPI document answers. */
+/**
+ * Whether the server publishes its REST reference: its OpenAPI document answers. A request that
+ * fails outright (no answer at all) rejects: that says nothing about whether it is published.
+ */
 async function published(openApi: string): Promise<boolean> {
-  try {
-    return (await fetch(openApi, { method: 'HEAD' })).ok;
-  } catch {
-    // No server (a lite app), or one that refuses the request: nothing to link to.
-    return false;
-  }
+  return (await fetch(openApi, { method: 'HEAD' })).ok;
 }
 
 /**
@@ -36,6 +34,9 @@ export function ApiReferencePage(): ReactNode {
           <MarkdownBlock content={`See our [REST API Documentation](${server}/redoc) for more information.`} />
         )}
         {docs.data === false && <p className='text-muted-foreground'>This server doesn’t publish its REST reference.</p>}
+        {docs.data === undefined && docs.error !== undefined && (
+          <p className='text-muted-foreground'>Whether this server publishes its REST reference could not be checked.</p>
+        )}
       </div>
     </SidebarPage>
   );

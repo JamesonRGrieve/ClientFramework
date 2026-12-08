@@ -4,8 +4,11 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UNDO_MS } from 'zephyrex/hooks/useToast';
 import { AvailabilityPage, bookedMessage } from './AvailabilityPage';
+import { STALE_ACCOUNT, STALE_SHARE } from './calendarApi';
 import { ALEX, calendarFixture, emptyCalendarStore, JO, ME, SAM } from './calendar.mocks';
 import { renderCalendar } from './testing.mocks';
+
+const STOP_ALEX = 'Stop sharing with Alex';
 
 const PEOPLE = [
   { userId: ALEX, name: 'Alex' },
@@ -18,8 +21,17 @@ const CONNECT = { name: 'Connect a calendar' };
 const PASSWORD = 'App password';
 const CALDAV = /^CalDAV/;
 const ADDRESS = 'Calendar address';
+const DAV_URL = 'https://dav.example.org/cal/';
 const SHARE_WITH = 'Share with';
 const PRESSED = 'aria-pressed';
+/** The fixture's calendar as a server older than e7f57867 shows it: with no version. */
+const PERSONAL = {
+  id: 'a1',
+  provider: 'caldav',
+  label: 'Personal',
+  calendar_url: DAV_URL,
+  username: 'me',
+};
 
 describe('AvailabilityPage', () => {
   afterEach(() => {
@@ -111,7 +123,7 @@ describe('AvailabilityPage', () => {
     const view = renderCalendar(<AvailabilityPage people={PEOPLE} />, store);
     const form = view.getByRole('form', CONNECT);
     await user.click(within(form).getByRole('button', { name: CALDAV }));
-    await user.type(within(form).getByLabelText(ADDRESS), 'https://dav.example.org/cal/');
+    await user.type(within(form).getByLabelText(ADDRESS), DAV_URL);
     await user.type(within(form).getByLabelText('Sign-in name'), 'me');
     await user.type(within(form).getByLabelText(PASSWORD), 'wrong');
     await user.click(within(form).getByRole('button', { name: 'Connect' }));
@@ -129,7 +141,7 @@ describe('AvailabilityPage', () => {
     const view = renderCalendar(<AvailabilityPage people={PEOPLE} />, store);
     const form = view.getByRole('form', CONNECT);
     await user.click(within(form).getByRole('button', { name: CALDAV }));
-    await user.type(within(form).getByLabelText(ADDRESS), 'https://dav.example.org/cal/');
+    await user.type(within(form).getByLabelText(ADDRESS), DAV_URL);
     await user.type(within(form).getByLabelText('Sign-in name'), 'me');
     await user.type(within(form).getByLabelText(PASSWORD), 'right');
     await user.click(within(form).getByRole('button', { name: 'Connect' }));
@@ -159,7 +171,7 @@ describe('AvailabilityPage', () => {
     await user.click(within(view.getByRole('radiogroup', { name: SHARE_WITH })).getByRole('radio', { name: 'Sam' }));
     await user.click(view.getByRole('button', { name: 'Share' }));
     await vi.waitFor(() => {
-      expect(store.shares).toContainEqual({ user_id: SAM, can_book: false });
+      expect(store.shares).toContainEqual(expect.objectContaining({ user_id: SAM, can_book: false }));
     });
     const sharing = await view.findByRole('list', { name: 'Sharing with' });
     await vi.waitFor(() => {
@@ -167,14 +179,65 @@ describe('AvailabilityPage', () => {
     });
     // Stopping hides the share at once and keeps it for the undo window; then it ends.
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    await user.click(view.getByRole('button', { name: 'Stop sharing with Alex' }));
-    expect(view.queryByRole('button', { name: 'Stop sharing with Alex' })).not.toBeInTheDocument();
+    await user.click(view.getByRole('button', { name: STOP_ALEX }));
+    expect(view.queryByRole('button', { name: STOP_ALEX })).not.toBeInTheDocument();
     expect(store.shares).toHaveLength(2);
     vi.advanceTimersByTime(UNDO_MS);
     vi.useRealTimers();
     await vi.waitFor(() => {
       expect(store.shares.map((share) => share.user_id)).toEqual([SAM]);
     });
+  });
+
+  it('refuses changing or stopping a share that changed since it was read', async () => {
+    const store = calendarFixture();
+    const user = userEvent.setup();
+    const view = renderCalendar(<AvailabilityPage people={PEOPLE} />, store);
+    const mayBook = await view.findByRole('switch', { name: 'May book' });
+    // Alex's share was changed on another device: they may no longer book.
+    store.shares = [{ user_id: ALEX, can_book: false, updated_at: '2026-11-03T09:00:00' }];
+    await user.click(mayBook);
+    expect(await view.findByRole('alert')).toHaveTextContent(STALE_SHARE);
+    expect(store.shares).toEqual([{ user_id: ALEX, can_book: false, updated_at: '2026-11-03T09:00:00' }]);
+    await vi.waitFor(() => {
+      expect(view.getByRole('switch', { name: 'May book' })).not.toBeChecked();
+    });
+
+    // Stopping it from a stale view is refused too, and the share comes back with the reason.
+    store.shares = [{ user_id: ALEX, can_book: true, updated_at: '2026-11-04T09:00:00' }];
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await user.click(view.getByRole('button', { name: STOP_ALEX }));
+    vi.advanceTimersByTime(UNDO_MS);
+    vi.useRealTimers();
+    expect(await view.findByRole('button', { name: STOP_ALEX })).toBeInTheDocument();
+    expect(view.getByRole('alert')).toHaveTextContent(STALE_SHARE);
+    expect(store.shares).toHaveLength(1);
+  });
+
+  it('refuses disconnecting a calendar that changed since it was read, and shows it as it stands', async () => {
+    const store = calendarFixture();
+    const user = userEvent.setup();
+    const view = renderCalendar(<AvailabilityPage people={PEOPLE} />, store);
+    const disconnect = await view.findByRole('button', { name: 'Disconnect Personal' });
+    // The calendar was renamed on another device after the page read it.
+    store.accounts = [{ ...PERSONAL, label: 'Home', updated_at: '2026-11-05T08:00:00' }];
+    await user.click(disconnect);
+    expect(await view.findByRole('alert')).toHaveTextContent(STALE_ACCOUNT);
+    expect(store.accounts).toHaveLength(1);
+    expect(await view.findByRole('button', { name: 'Disconnect Home' })).toBeInTheDocument();
+  });
+
+  it('disconnects unguarded on a server whose calendars carry no version', async () => {
+    const store = calendarFixture();
+    // A server older than e7f57867: the account view has no updated_at.
+    store.accounts = [PERSONAL];
+    const user = userEvent.setup();
+    const view = renderCalendar(<AvailabilityPage people={PEOPLE} />, store);
+    await user.click(await view.findByRole('button', { name: 'Disconnect Personal' }));
+    await vi.waitFor(() => {
+      expect(store.accounts).toEqual([]);
+    });
+    expect(view.queryByRole('alert')).toBeNull();
   });
 
   it('says so when the person chosen can no longer be seen, and keeps the page', async () => {
@@ -186,7 +249,7 @@ describe('AvailabilityPage', () => {
     await user.click(within(view.getByRole('radiogroup', { name: SHARE_WITH })).getByRole('radio', { name: 'Sam' }));
     await user.click(view.getByRole('button', { name: 'Share' }));
     expect(await view.findByText('User not found')).toBeInTheDocument();
-    expect(store.shares).toEqual([{ user_id: ALEX, can_book: true }]);
+    expect(store.shares).toEqual([expect.objectContaining({ user_id: ALEX, can_book: true })]);
     expect(view.getByRole('radiogroup', { name: SHARE_WITH })).toBeInTheDocument();
   });
 });

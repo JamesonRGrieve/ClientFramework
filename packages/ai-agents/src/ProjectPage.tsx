@@ -178,7 +178,8 @@ function ProjectDetails({ project }: { project: Project }): ReactElement {
 function ProjectConversations({ projectId }: { projectId: string }): ReactElement {
   const client = useClient();
   const id = useId();
-  const { data: filed = [] } = useProjectConversations(projectId);
+  const { data: loadedFiled, error: filedError, mutate: retryFiled } = useProjectConversations(projectId);
+  const filed = loadedFiled ?? [];
   const { data: conversations = [] } = useConversations();
   const { unfile } = useProjectLinkActions(projectId);
   const [chosen, setChosen] = useState(TOP_LEVEL);
@@ -206,9 +207,13 @@ function ProjectConversations({ projectId }: { projectId: string }): ReactElemen
 
   return (
     <div className='grid gap-3'>
-      {filed.length === 0 ? (
+      {filedError !== undefined && (
+        <LoadProblem what='the conversations filed here' error={filedError} onRetry={retryFiled} />
+      )}
+      {filedError === undefined && filed.length === 0 && (
         <p className='text-sm text-muted-foreground'>No conversations filed here.</p>
-      ) : (
+      )}
+      {filed.length > 0 && (
         <ul aria-label='Filed conversations' className='divide-y rounded-md border'>
           {filed.map((link) => (
             <li key={link.id} className='flex items-center justify-between gap-2 px-4 py-2 text-sm'>
@@ -251,7 +256,10 @@ function ProjectConversations({ projectId }: { projectId: string }): ReactElemen
               ))}
           </select>
         </div>
-        <Button type='submit'>File</Button>
+        {/* Until what is filed has loaded, a conversation already filed can't be told apart. */}
+        <Button type='submit' disabled={loadedFiled === undefined}>
+          File
+        </Button>
       </form>
       <ProblemText>{problem}</ProblemText>
     </div>
@@ -261,7 +269,7 @@ function ProjectConversations({ projectId }: { projectId: string }): ReactElemen
 /** The prompts put into the context of the project's conversations. */
 function ProjectContext({ projectId }: { projectId: string }): ReactElement {
   const client = useClient();
-  const { data: links = [] } = useProjectContextPrompts(projectId);
+  const links = useProjectContextPrompts(projectId);
   const { unlinkPrompt } = useProjectLinkActions(projectId);
   return (
     <PromptLinks

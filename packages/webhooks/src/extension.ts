@@ -8,6 +8,7 @@ import { WebhooksPage } from './WebhooksPage';
 /** The webhooks client extension with its pages and menu entry, for an app's `extensions`. */
 export const webhooksExtension: ZephyrexClientExtension = {
   ...registered,
+  privateRoutes: [WEBHOOKS_PATH],
   pages: [
     { path: WEBHOOKS_PATH, component: WebhooksPage },
     { path: `${WEBHOOKS_PATH}/:subscriptionId`, component: SubscriptionPage },

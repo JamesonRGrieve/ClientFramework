@@ -43,7 +43,7 @@ function Section({
 /** The prompts put into each of the agent's turns. */
 function AgentContext({ agentId }: { agentId: string }): ReactElement {
   const client = useClient();
-  const { data: links = [] } = useAgentContextPrompts(agentId);
+  const links = useAgentContextPrompts(agentId);
   const { remove } = useAgentContextPromptActions(agentId);
   return (
     <PromptLinks

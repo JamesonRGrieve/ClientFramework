@@ -6,8 +6,8 @@ import { ChoiceChip } from 'zephyrex/ui/choice-chip';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from 'zephyrex/ui/dropdown-menu';
 import { chipGroup } from 'zephyrex/hooks/chipKeys';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
-import { type ReactElement, type ReactNode, type SyntheticEvent, useId, useState } from 'react';
-import { useUser, writeProblem } from 'zephyrex';
+import { type ReactElement, type ReactNode, type SyntheticEvent, useCallback, useId, useState } from 'react';
+import { type ConflictField, GuardedConflict, useGuardedSave, useUser, writeProblem } from 'zephyrex';
 import { notify } from 'zephyrex/hooks/useToast';
 import { Badge } from 'zephyrex/ui/badge';
 import { Button } from 'zephyrex/ui/button';
@@ -26,6 +26,8 @@ import {
   nightLabel,
   dayOf,
   type Rota,
+  type RotaNight,
+  RotaNightSchema,
   type RotaPerson,
   type ScheduledNight,
   type Swap,
@@ -35,6 +37,7 @@ import {
 const SHOWN_NIGHTS = 14;
 const SELECT = 'h-9 rounded-md border bg-background px-3 text-sm font-normal';
 const OPEN = '';
+const NIGHT_FAILURE = 'That night could not be changed.';
 /** Up to this many people, a cycle night is chosen with chips; more, with a list. */
 const CHIP_MAX = 3;
 
@@ -319,17 +322,59 @@ function Swaps({ rota, me, nameOf }: { rota: Rota; me: string | undefined; nameO
 
 /** The owner's cycle: whom each of its nights is with. */
 function Cycle({ rota, people, nameOf }: { rota: Rota; people: readonly RotaPerson[]; nameOf: NameOf }): ReactElement {
-  const { setNight } = useRotaActions();
+  const { setNight, changeNight } = useRotaActions();
   const [problem, setProblem] = useState<string | null>(null);
   const choices = membersOf(rota, people);
-  const set = async (index: number, userId: string): Promise<void> => {
-    setProblem(
-      await writeProblem(setNight(rota, index, userId === OPEN ? null : userId), 'That night could not be changed.'),
-    );
+  // A night someone else changed since the rota was read is held as a conflict beside it as it is now.
+  const reassign = useGuardedSave(
+    useCallback(
+      async (seen: RotaNight, changes: Partial<RotaNight>): Promise<void> =>
+        changeNight(rota, seen, changes.user_id ?? seen.user_id),
+      [changeNight, rota],
+    ),
+    RotaNightSchema,
+  );
+  const open = useGuardedSave(
+    useCallback(async (seen: RotaNight): Promise<void> => changeNight(rota, seen, null), [changeNight, rota]),
+    RotaNightSchema,
+  );
+  const settle = async (writing: Promise<unknown>): Promise<void> => {
+    setProblem(await writeProblem(writing, NIGHT_FAILURE));
   };
+  const set = async (index: number, userId: string): Promise<void> => {
+    const night = nightAt(rota, index);
+    if (night === undefined) {
+      await settle(setNight(rota, index, userId === OPEN ? null : userId));
+    } else if (userId === OPEN) {
+      await settle(open.save(night, {}));
+    } else {
+      await settle(reassign.save(night, { user_id: userId }));
+    }
+  };
+  const nightFields: readonly ConflictField<RotaNight>[] = [
+    {
+      key: 'user_id',
+      label: 'Whose night',
+      format: ({ user_id: userId }) => (userId === undefined ? 'Open' : nameOf(userId)),
+    },
+  ];
   return (
     <details className='grid gap-2'>
       <summary className='cursor-pointer text-sm font-medium'>The cycle</summary>
+      <GuardedConflict
+        action={reassign}
+        fields={nightFields}
+        onResolve={(writing) => {
+          void settle(writing);
+        }}
+      />
+      <GuardedConflict
+        action={open}
+        applyLabel='Leave it open anyway'
+        onResolve={(writing) => {
+          void settle(writing);
+        }}
+      />
       <Problem problem={problem} />
       <ul className='mt-2 grid gap-2'>
         {Array.from({ length: rota.cycle_days }, (_, index) => {

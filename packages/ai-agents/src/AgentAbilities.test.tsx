@@ -5,7 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { rowOf } from 'zephyrex/testing/msw';
 import { abilitiesMatching, AgentAbilities, abilityName } from './AgentAbilities';
 import { AGENT_ID, agentsFixture } from './agents.mocks';
-import { renderAgents } from './testing.mocks';
+import { AGENT_ABILITY_ENDPOINT } from './agentsApi';
+import { renderAgents, renderAgentsFailing } from './testing.mocks';
+
+const SEND_EMAIL = 'Send email';
 
 describe('abilityName and abilitiesMatching', () => {
   const { abilities } = agentsFixture();
@@ -31,7 +34,7 @@ describe('AgentAbilities', () => {
   it('shows every ability, checked when the agent may use it', async () => {
     const view = renderAgents(<AgentAbilities agentId={AGENT_ID} />);
     expect(await view.findByLabelText(/Search the web/)).toBeChecked();
-    expect(view.getByLabelText('Send email')).not.toBeChecked();
+    expect(view.getByLabelText(SEND_EMAIL)).not.toBeChecked();
     expect(view.getByText('It may use 1 ability.')).toBeInTheDocument();
   });
 
@@ -39,7 +42,10 @@ describe('AgentAbilities', () => {
     const store = agentsFixture();
     const user = userEvent.setup();
     const view = renderAgents(<AgentAbilities agentId={AGENT_ID} />, store);
-    await user.click(await view.findByLabelText('Send email'));
+    await vi.waitFor(() => {
+      expect(view.getByLabelText(SEND_EMAIL)).toBeEnabled();
+    });
+    await user.click(view.getByLabelText(SEND_EMAIL));
     expect(await view.findByText('It may use 2 abilities.')).toBeInTheDocument();
     await user.click(view.getByLabelText(/Search the web/));
     await vi.waitFor(() => {
@@ -59,5 +65,23 @@ describe('AgentAbilities', () => {
     });
     await user.type(filter, 'xyz');
     expect(await view.findByText('No ability matches.')).toBeInTheDocument();
+  });
+});
+
+describe('AgentAbilities when its grants fail to load', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('says so with a retry, and grants nothing until they load', async () => {
+    const user = userEvent.setup();
+    const { view, recover } = renderAgentsFailing(<AgentAbilities agentId={AGENT_ID} />, AGENT_ABILITY_ENDPOINT);
+    expect(await view.findByRole('alert')).toHaveTextContent('What it may use could not be loaded.');
+    expect(await view.findByLabelText(SEND_EMAIL)).toBeDisabled();
+    recover();
+    await user.click(view.getByRole('button', { name: 'Try again' }));
+    expect(await view.findByText('It may use 1 ability.')).toBeInTheDocument();
+    expect(view.getByLabelText(SEND_EMAIL)).toBeEnabled();
+    expect(view.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

@@ -3,9 +3,10 @@ import { within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { familyFixture, personOf, polyculeFixture, type Store } from './genealogy.mocks';
-import type { Person } from './genealogyApi';
+import type { Person, Relationship } from './genealogyApi';
 import { type AppTie, FAMILY_TREE } from './options';
 import { GenealogyOptionsProvider } from './OptionsProvider';
+import { NOT_A_PERSON, RELATED } from './relationships';
 import { Relatives } from './Relatives';
 import { SocialCircle } from './SocialCircle';
 import { renderGenealogy } from './testing.mocks';
@@ -78,6 +79,32 @@ describe('Relatives', () => {
       ].sort(),
     );
     expect(within(list).getByRole('link', { name: WILLIAM })).toHaveAttribute('href', '/genealogy/william');
+  });
+
+  it('shows a tie stored with no kind as Related, and one to something not a person without a link', async () => {
+    const store = familyFixture();
+    const stored = (id: string, from: string | null, to: string | null, kind: string | null): Relationship => ({
+      id,
+      person_id: from,
+      target_person_id: to,
+      kind,
+      discriminator: null,
+      intensity: null,
+      qualifier: null,
+      valid_from: null,
+      valid_to: null,
+      notes: null,
+    });
+    store.relationships.push(
+      stored('r-ada-anne-unnamed', 'ada', 'anne', null),
+      stored('r-faction-ada', null, 'ada', 'member_of'),
+    );
+    const view = renderGenealogy(<Relatives person={ada(store)} people={store.persons} />, store);
+    const list = await view.findByRole('list', { name: 'Relatives' });
+    const lines = within(list).getAllByRole('listitem').map(lineOf);
+    expect(lines).toContain(`${RELATED}: Anne Blunt`);
+    expect(lines).toContain(`member of: ${NOT_A_PERSON}`);
+    expect(within(list).queryByRole('link', { name: NOT_A_PERSON })).toBeNull();
   });
 
   it('removes a partnership in both directions', async () => {

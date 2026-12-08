@@ -7,3 +7,5 @@ export * from './outbox';
 export * from './health';
 export * from './admin';
 export * from './registry';
+export { isStepUpRequired, StepUpRequiredError } from './stepUp';
+export type { SignInMethods } from './stepUp';

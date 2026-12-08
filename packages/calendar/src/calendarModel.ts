@@ -18,10 +18,17 @@ export const AccountSchema = z.object({
   calendar_url: z.string().nullish(),
   username: z.string().nullish(),
   calendar_id: z.string().nullish(),
+  /** The account's version (server e7f57867): disconnecting names it (If-Match). */
+  updated_at: z.string().nullish(),
 });
 export type CalendarAccount = z.infer<typeof AccountSchema>;
 
-export const ShareSchema = z.object({ user_id: z.string(), can_book: z.boolean() });
+export const ShareSchema = z.object({
+  user_id: z.string(),
+  can_book: z.boolean(),
+  /** The share's version: changing whether they may book, or stopping it, names it (If-Match). */
+  updated_at: z.string().nullish(),
+});
 export type AvailabilityShare = z.infer<typeof ShareSchema>;
 
 export const FreeTimeSchema = z.object({

@@ -4,14 +4,26 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UNDO_MS } from 'zephyrex/hooks/useToast';
 import { TestWrapper } from 'zephyrex/testing';
-import { emptyGiftsStore, giftsFixture, TAG } from './gifts.mocks';
+import { emptyGiftsStore, giftsFixture, type GiftsStore, TAG } from './gifts.mocks';
+import type { Gift } from './giftsModel';
 import { GiftsPage } from './GiftsPage';
 import { renderGifts } from './testing.mocks';
+
+const CHOOSE_SCARF = 'Choose A silk scarf';
+const SCARF = 'A silk scarf';
+const DELETE_PEONIES = 'Delete Peonies';
 
 const PEOPLE = [
   { ref: 'p-alex', name: 'Alex' },
   { ref: 'p-sam', name: 'Sam' },
 ];
+/** Someone else's change to a gift after the page read it: a new version the page hasn't seen. */
+function changedElsewhere(store: GiftsStore, id: string, changes: Partial<Gift>): void {
+  store.gifts = store.gifts.map((gift) =>
+    gift.id === id ? { ...gift, ...changes, updated_at: '2026-10-02T09:00:00' } : gift,
+  );
+}
+
 const IDEAS = [{ forRef: 'p-alex', forName: 'Alex', title: 'Peonies', note: 'Their favourite flower' }];
 
 describe('GiftsPage', () => {
@@ -22,7 +34,7 @@ describe('GiftsPage', () => {
   it('lists gifts by who they are for, with where each one is', async () => {
     const view = renderGifts(<GiftsPage people={PEOPLE} />);
     const alex = await view.findByRole('region', { name: 'For Alex' });
-    expect(alex).toHaveTextContent('A silk scarf');
+    expect(alex).toHaveTextContent(SCARF);
     expect(alex).toHaveTextContent('Emerald');
     expect(
       within(view.getByRole('region', { name: 'For Sam' })).getByRole('link', { name: 'Where to buy it' }),
@@ -78,13 +90,13 @@ describe('GiftsPage', () => {
     });
     // Deleting hides the gift at once and keeps it for the undo window; then it is gone.
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    await user.click(view.getByRole('button', { name: 'Delete Peonies' }));
-    expect(view.queryByRole('button', { name: 'Delete Peonies' })).toBeNull();
+    await user.click(view.getByRole('button', { name: DELETE_PEONIES }));
+    expect(view.queryByRole('button', { name: DELETE_PEONIES })).toBeNull();
     expect(store.gifts.map((gift) => gift.title)).toContain('Peonies');
     vi.advanceTimersByTime(UNDO_MS);
     vi.useRealTimers();
     await vi.waitFor(() => {
-      expect(store.gifts.map((gift) => gift.title)).toEqual(['A silk scarf']);
+      expect(store.gifts.map((gift) => gift.title)).toEqual([SCARF]);
     });
   });
 
@@ -105,7 +117,7 @@ describe('GiftsPage', () => {
     const store = giftsFixture();
     const user = userEvent.setup();
     const view = renderGifts(<GiftsPage people={PEOPLE} />, store);
-    await user.click(await view.findByRole('checkbox', { name: 'Choose A silk scarf' }));
+    await user.click(await view.findByRole('checkbox', { name: CHOOSE_SCARF }));
     await user.click(view.getByRole('checkbox', { name: 'Choose Peonies' }));
     expect(view.getByRole('status')).toHaveTextContent('2 gifts chosen');
     await user.click(view.getByRole('button', { name: 'Mark given' }));
@@ -118,7 +130,7 @@ describe('GiftsPage', () => {
     const store = giftsFixture();
     const user = userEvent.setup();
     const view = renderGifts(<GiftsPage people={PEOPLE} />, store);
-    await user.click(await view.findByRole('checkbox', { name: 'Choose A silk scarf' }));
+    await user.click(await view.findByRole('checkbox', { name: CHOOSE_SCARF }));
     await user.selectOptions(view.getByRole('combobox', { name: 'Move to' }), 'p-sam');
     await vi.waitFor(() => {
       expect(store.gifts.at(0)?.for_ref).toBe('p-sam');
@@ -153,6 +165,55 @@ describe('GiftsPage', () => {
       'href',
       `https://www.amazon.ca/s?k=Peonies&tag=${TAG}`,
     );
+  });
+
+  it('holds a change to a gift changed elsewhere beside it as it is now, and saves the merge only when asked', async () => {
+    const store = giftsFixture();
+    const user = userEvent.setup();
+    const view = renderGifts(<GiftsPage people={PEOPLE} />, store);
+    const where = await view.findByRole('radiogroup', { name: 'Where A silk scarf is' });
+    changedElsewhere(store, 'g1', { status: 'given' });
+    await user.click(within(where).getByRole('radio', { name: 'Bought' }));
+    expect(await view.findByText('Someone changed this after you opened it')).toBeInTheDocument();
+    expect(view.getByText('Yours: Bought')).toBeInTheDocument();
+    expect(view.getByText('Current: Given')).toBeInTheDocument();
+    expect(store.gifts[0]?.status).toBe('given');
+    await user.click(view.getByRole('button', { name: 'Save merged' }));
+    await vi.waitFor(() => {
+      expect(store.gifts[0]?.status).toBe('bought');
+    });
+    expect(view.queryByText('Someone changed this after you opened it')).toBeNull();
+  });
+
+  it('brings back a gift changed elsewhere instead of deleting it, until Delete anyway', async () => {
+    const store = giftsFixture();
+    const user = userEvent.setup();
+    const view = renderGifts(<GiftsPage people={PEOPLE} />, store);
+    await view.findByRole('button', { name: DELETE_PEONIES });
+    changedElsewhere(store, 'g2', { note: 'Pink ones' });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await user.click(view.getByRole('button', { name: DELETE_PEONIES }));
+    vi.advanceTimersByTime(UNDO_MS);
+    vi.useRealTimers();
+    expect(await view.findByRole('button', { name: 'Delete anyway' })).toBeInTheDocument();
+    expect(view.getByRole('button', { name: DELETE_PEONIES })).toBeInTheDocument();
+    expect(store.gifts.map((gift) => gift.title)).toContain('Peonies');
+    await user.click(view.getByRole('button', { name: 'Delete anyway' }));
+    await vi.waitFor(() => {
+      expect(store.gifts.map((gift) => gift.title)).toEqual([SCARF]);
+    });
+  });
+
+  it('stops marking chosen gifts at one changed elsewhere, and says so', async () => {
+    const store = giftsFixture();
+    const user = userEvent.setup();
+    const view = renderGifts(<GiftsPage people={PEOPLE} />, store);
+    await user.click(await view.findByRole('checkbox', { name: CHOOSE_SCARF }));
+    await user.click(view.getByRole('checkbox', { name: 'Choose Peonies' }));
+    changedElsewhere(store, 'g1', { note: 'Blue, not green' });
+    await user.click(view.getByRole('button', { name: 'Mark given' }));
+    expect(await view.findByText(/One of those changed since the list was loaded/)).toBeInTheDocument();
+    expect(store.gifts.map((gift) => gift.status)).toEqual(['idea', 'bought']);
   });
 
   it('says the shop links earn a commission', () => {
