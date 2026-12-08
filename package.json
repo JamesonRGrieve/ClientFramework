@@ -132,7 +132,7 @@
     "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
     "@eslint/compat": "^2.1.1",
     "@eslint/js": "^10.0.1",
-    "@playwright/test": "1.63.0",
+    "@playwright/test": "1.65.2",
     "@size-limit/file": "^14.3.0",
     "@storybook/addon-a11y": "^11.0.3",
     "@storybook/addon-coverage": "^3.0.2",
