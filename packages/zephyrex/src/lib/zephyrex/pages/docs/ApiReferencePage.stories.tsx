@@ -50,11 +50,19 @@ export const Private: Story = {
   },
 };
 
-/** No server answers at all (a lite app): the same as private. */
+/**
+ * No server answers at all (a lite app, or one that is down): with no answer it is unknown whether the
+ * reference is private, so the page says it could not check, and shows neither a link nor a refusal.
+ */
 export const NoServer: Story = {
   parameters: { msw: { handlers: [http.head(OPENAPI, () => HttpResponse.error())] } },
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByText(PRIVATE)).toBeInTheDocument();
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByText('Whether this server publishes its REST reference could not be checked.'),
+    ).toBeInTheDocument();
+    await expect(canvas.queryByText(PRIVATE)).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('link', { name: REST_DOCS })).not.toBeInTheDocument();
   },
 };
 

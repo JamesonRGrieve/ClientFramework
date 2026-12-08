@@ -2,7 +2,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs';
 import { delay, http, type HttpHandler, HttpResponse } from 'msw';
 import { type ComponentType, lazy, type ReactElement } from 'react';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { withSignedIn, withZephyrexApi } from '../../testing/storyRoot';
 import { setActiveTeam } from './cookies';
 import { ADMIN_ROLE_ID } from './hooks';
@@ -81,12 +81,15 @@ export default meta;
 
 type Story = StoryObj<typeof AccountSections>;
 
-/** A member, on a server with billing: downloads once, and not the admin-only billing. */
+/**
+ * A member, on a server with billing and not reports: downloads once, not the admin-only billing, and
+ * reports gone once the server's list is known (until then every registered section stays).
+ */
 export const Member: Story = {
   parameters: { msw: { handlers: account('r-member', ['ext_billing']) } },
   play: async ({ canvasElement }) => {
     await expect(await within(canvasElement).findByText('Download the desktop app.')).toBeInTheDocument();
-    await expect(sections(canvasElement)).toEqual(['Downloads']);
+    await waitFor(async () => expect(sections(canvasElement)).toEqual(['Downloads']));
   },
 };
 
@@ -107,7 +110,10 @@ export const SectionLoading: Story = {
   },
 };
 
-/** While the server's extensions load: only the sections that need none. */
+/**
+ * While the server's extensions load: every registered section stays, so nothing pops in, and an
+ * admin's billing among them once the role is read; reports shows its own loading line.
+ */
 export const ExtensionsLoading: Story = {
   parameters: {
     msw: {
@@ -122,6 +128,6 @@ export const ExtensionsLoading: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(await within(canvasElement).findByText('Download the desktop app.')).toBeInTheDocument();
-    await expect(sections(canvasElement)).toEqual(['Downloads']);
+    await waitFor(async () => expect(sections(canvasElement)).toEqual(['Downloads', 'Billing', 'Reports']));
   },
 };
