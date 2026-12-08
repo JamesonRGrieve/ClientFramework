@@ -192,7 +192,7 @@ function runWithEnv(body: string, env: Record<string, string> = {}): { status: n
   const script = join(dir, 'core-under-test.mjs');
   writeFileSync(
     script,
-    `import { concurrencyFromEnv, requireFreshWorkspaceDists, runJsonReport } from '${CORE}';\n${body}\n`,
+    `import { concurrencyFromEnv, jobsFromEnv, requireFreshWorkspaceDists, runJsonReport, runJsonReportAsync, runPool } from '${CORE}';\n${body}\n`,
   );
   const child = spawnSync(process.execPath, [script], { cwd: dir, env: { ...process.env, ...env }, encoding: 'utf8' });
   return { status: child.status ?? -1, stderr: child.stderr };
@@ -223,6 +223,80 @@ describe('concurrencyFromEnv: a worker count from the environment', () => {
     const { status, stderr } = read(value);
     expect(status).toBe(2);
     expect(stderr).toContain(`T_CONCURRENCY must be a worker count, auto or off; got "${value}"`);
+  });
+});
+
+describe('jobsFromEnv: how many units a pooled ratchet runs at once', () => {
+  const read = (value?: string) =>
+    runWithEnv(`console.error(jobsFromEnv('t', 'T_JOBS', 2));`, value === undefined ? {} : { T_JOBS: value });
+
+  it.each([
+    [undefined, '2'],
+    ['', '2'],
+    ['1', '1'],
+    [' 3 ', '3'],
+  ])('%j gives %s', (value, expected) => {
+    const { status, stderr } = read(value);
+    expect(status).toBe(0);
+    expect(stderr.trim()).toBe(expected);
+  });
+
+  it.each(['0', '-1', 'auto', '1.5'])('rejects %j with status 2 and names the variable', (value) => {
+    const { status, stderr } = read(value);
+    expect(status).toBe(2);
+    expect(stderr).toContain(`T_JOBS must be a whole number, 1 or more; got "${value}"`);
+  });
+});
+
+describe('runPool: units at most `jobs` at a time, results in order', () => {
+  it('never runs more than `jobs` at once, and keeps the order of the units', () => {
+    const { status, stderr } = runWithEnv(`
+      let running = 0;
+      let most = 0;
+      const results = await runPool([30, 5, 20, 1, 10], 2, async (ms, index) => {
+        running++;
+        most = Math.max(most, running);
+        await new Promise((done) => setTimeout(done, ms));
+        running--;
+        return index;
+      });
+      console.error(JSON.stringify({ results, most }));
+    `);
+    expect(status).toBe(0);
+    expect(JSON.parse(stderr)).toEqual({ results: [0, 1, 2, 3, 4], most: 2 });
+  });
+
+  it('runs every unit when there are fewer units than jobs', () => {
+    const { stderr } = runWithEnv(`console.error(JSON.stringify(await runPool(['a'], 4, async (unit) => unit)));`);
+    expect(JSON.parse(stderr)).toEqual(['a']);
+  });
+});
+
+describe('runJsonReportAsync: the same report, without blocking', () => {
+  it('reads two reports written at once, each from its own file', () => {
+    const { status, stderr } = runWithEnv(`
+      const reports = await Promise.all([
+        runJsonReportAsync('t', 'sleep 0.2; echo "[1]" > {out}'),
+        runJsonReportAsync('t', 'echo "[2]" > {out}'),
+      ]);
+      console.error(JSON.stringify(reports));
+    `);
+    expect(status).toBe(0);
+    expect(JSON.parse(stderr)).toEqual([[1], [2]]);
+  });
+
+  it('fails a crash with status 2, as runJsonReport does', () => {
+    const crashed = runWithEnv(`await runJsonReportAsync('t', 'echo "no such file" >&2; exit 3');`);
+    expect(crashed.status).toBe(2);
+    expect(crashed.stderr).toContain('wrote no report (it crashed)');
+    expect(crashed.stderr).toContain('no such file');
+  });
+
+  it('says a killed tool was probably killed for memory', () => {
+    const killed = runWithEnv(`await runJsonReportAsync('t', 'echo working; kill -KILL $$');`);
+    expect(killed.status).toBe(2);
+    expect(killed.stderr).toContain('was killed');
+    expect(killed.stderr).toContain('working');
   });
 });
 
