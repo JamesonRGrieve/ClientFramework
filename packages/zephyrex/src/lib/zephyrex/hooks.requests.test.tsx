@@ -5,7 +5,7 @@
 // or fans a change out to every reader, fails here.
 import { act, fireEvent, render, type RenderResult } from '@testing-library/react';
 import { type ReactElement, type ReactNode, useState } from 'react';
-import { SWRConfig } from 'swr';
+import { SWRConfig, type SWRConfiguration } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { useNotifications, useProviders, useRole, useSelectedTeam, useServerExtensions, useTeams, useUser } from './hooks';
@@ -17,6 +17,7 @@ import { testConfig } from '@/testing/TestWrapper';
 const HTTP_OK = 200;
 /** Long enough for every request to answer and every render to commit, inside SWR's 2 s dedupe. */
 const SETTLE_MS = 300;
+const OTHER_BASE = 'http://localhost:1997';
 /** The first render, then one commit when the data lands. */
 const MAX_RENDERS = 2;
 const TEAM = { id: 't1', name: 'Engines', description: null, created_at: '2026-01-01T00:00:00', updated_at: null };
@@ -200,42 +201,76 @@ describe('the shared hooks, read by every region of a page', () => {
     expect(Object.fromEntries(renders)).toEqual({});
   });
 
-  it('ask nothing, and render each region once, when the app’s config is handed down again', async () => {
+  describe('when the app’s config is handed down again', () => {
+    /** The hooks that read only the client: none of them reads the config itself. */
+    function DataRegion({ name }: { name: string }): ReactElement {
+      renders.set(name, (renders.get(name) ?? 0) + 1);
+      useUser();
+      useTeams();
+      useRole('t1');
+      useNotifications();
+      return <span>{name}</span>;
+    }
     const regions = (
       <>
         <Region name='header' />
-        <Region name='sidebar' />
+        <DataRegion name='data' />
         <Page />
       </>
     );
-    // A layout that builds its config inline hands down an equal but new object on each render.
+    // One SWR value for every render: a new one would re-render every useSWR reader by itself.
+    const OWN_CACHE: SWRConfiguration = { provider: () => new Map() };
+    /** A layout that builds its config inline: each button hands down a new object. */
     function Root(): ReactElement {
       const [config, setConfig] = useState(testConfig);
       return (
-        <SWRConfig value={{ provider: () => new Map() }}>
+        <SWRConfig value={OWN_CACHE}>
           <button
             type='button'
             onClick={() => {
               setConfig({ ...testConfig });
             }}
           >
-            hand down
+            same
+          </button>
+          <button
+            type='button'
+            onClick={() => {
+              setConfig({ ...testConfig, server: { baseUrl: OTHER_BASE } });
+            }}
+          >
+            moved
           </button>
           <ZephyrexApp config={config}>{regions}</ZephyrexApp>
         </SWRConfig>
       );
     }
-    const view = render(<Root />);
-    await settle();
-    renders.clear();
-    asked.clear();
-    fireEvent.click(view.getByRole('button', { name: 'hand down' }));
-    await settle();
-    probe('config handed down', view);
-    // Measured 2026-12-07 on 58137: nothing asked; header, sidebar, page and page-body once each,
-    // since every hook reads the config's context. A config made once at module scope (the
-    // consumer pattern) never hands down a new object.
-    expect(Object.fromEntries(asked)).toEqual({});
-    expect(Object.fromEntries(renders)).toEqual({ header: 1, sidebar: 1, page: 1, 'page-body': 1 });
+    const handDown = async (name: string): Promise<RenderResult> => {
+      const view = render(<Root />);
+      await settle();
+      renders.clear();
+      asked.clear();
+      fireEvent.click(view.getByRole('button', { name }));
+      await settle();
+      probe(`config handed down: ${name}`, view);
+      return view;
+    };
+
+    it('ask nothing, and re-render only the hooks that read the config itself, when it is equal', async () => {
+      await handDown('same');
+      expect(Object.fromEntries(asked)).toEqual({});
+      // The client has a context of its own, made once per base URL, so the data hooks stay put.
+      // useServerExtensions reads the config (auth.enabled) as well, so a region holding it
+      // renders once, as it should: header and page-body. Measured 2026-12-07 on 58137.
+      expect(Object.fromEntries(renders)).toEqual({ header: 1, 'page-body': 1 });
+    });
+
+    it('re-render the data hooks, and read the list again, when the base URL moves', async () => {
+      await handDown('moved');
+      expect(renders.get('data')).toBe(1);
+      expect(renders.get('page')).toBe(1);
+      // The list is cached under its full URL, so it is read again from the new base.
+      expect(asked.get('/v1/chain')).toBe(1);
+    });
   });
 });

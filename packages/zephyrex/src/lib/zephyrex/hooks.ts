@@ -6,21 +6,21 @@ import { createContext, useCallback, useContext, useMemo, useSyncExternalStore }
 import useSWR, { type SWRResponse } from 'swr';
 import { z } from 'zod';
 import { HTTP_STATUS } from '../api/httpStatus';
-import { ApiError, StaleWriteError, type Versioned, ZephyrexClient } from './client';
+import { ApiError, StaleWriteError, type Versioned, type ZephyrexClient } from './client';
 import { activeTeamId, setActiveTeam, teamToActivate } from './cookies';
-import { useZephyrexConfig } from './ZephyrexProvider';
+import { useConfiguredClient, useZephyrexConfig } from './ZephyrexProvider';
 
 // --- Client ---
 
 const ClientContext = createContext<ZephyrexClient | null>(null);
 export const ClientProvider = ClientContext.Provider;
 
+/** The API client: a ClientProvider's when one is given (tests, a lite edition), else the app's own. */
 export function useClient(): ZephyrexClient {
-  const ctx = useContext(ClientContext);
-  const { config } = useZephyrexConfig();
-  const baseUrl = config.server.baseUrl;
-  const fallback = useMemo(() => new ZephyrexClient({ baseUrl }), [baseUrl]);
-  return ctx ?? fallback;
+  const given = useContext(ClientContext);
+  // The configured client has a context of its own, so a config handed down again re-renders no data hook.
+  const configured = useConfiguredClient();
+  return given ?? configured;
 }
 
 // --- Session ---
