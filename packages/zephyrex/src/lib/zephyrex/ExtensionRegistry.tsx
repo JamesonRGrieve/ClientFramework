@@ -5,6 +5,26 @@ import { useMemo } from 'react';
 import type { ZephyrexClientExtension } from './types';
 import { useServerExtensions } from './hooks';
 
+/** Why the server's extensions could not be read, and how to read them again. */
+export interface ExtensionsProblem {
+  error: Error;
+  retry: () => Promise<unknown>;
+}
+
+/**
+ * The failed read of the server's extensions, or null while it loads, once it has loaded, and when
+ * there is no session to ask with. Until the read succeeds only the extensions that need no server
+ * half are active, so every server extension's pages, nav items, tabs and slots are missing: the
+ * shell shows this (LoadProblem with `retry`), rather than leaving them gone without a word.
+ */
+export function useExtensionsProblem(): ExtensionsProblem | null {
+  const { data, error, mutate } = useServerExtensions();
+  return useMemo(
+    () => (data === undefined && error !== undefined ? { error, retry: async () => mutate() } : null),
+    [data, error, mutate],
+  );
+}
+
 export function useActiveExtensions(registeredExtensions: ZephyrexClientExtension[]): {
   active: ZephyrexClientExtension[];
   loading: boolean;

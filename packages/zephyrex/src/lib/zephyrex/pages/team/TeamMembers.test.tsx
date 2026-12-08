@@ -51,6 +51,8 @@ interface Server {
   themRemoved: boolean;
   /** Whether someone else changed THEM's role after the page loaded. */
   theirRoleChanged: boolean;
+  /** Whether the members read fails with a 500. */
+  membersDown: boolean;
   calls: { url: string; init: RequestInit | undefined }[];
 }
 
@@ -95,6 +97,9 @@ function read(server: Server, url: string): Response {
     return json({ teams: [{ id: TEAM, name: 'Alpha', description: null }] });
   }
   if (url === `${SERVER}/v1/team/${TEAM}/user`) {
+    if (server.membersDown) {
+      return new Response('{"detail":"The database is restarting"}', { status: HTTP_SERVER_ERROR });
+    }
     return json({
       user_teams: [
         member('m1', ME, server.myRole, MY_EMAIL),
@@ -135,6 +140,7 @@ describe('TeamMembers', () => {
       myRole: 'r-admin',
       themRemoved: false,
       theirRoleChanged: false,
+      membersDown: false,
       calls: [],
     };
     serve(server);
@@ -200,6 +206,19 @@ describe('TeamMembers', () => {
     await user.click(view.getByRole('button', { name: 'Yes, leave' }));
     expect(await view.findByRole('alert')).toHaveTextContent(LAST_ADMIN);
     expect(view.getByText('me@example.com')).toBeInTheDocument();
+  });
+
+  it('says the members could not be loaded, with the reason, and loads them again on asking', async () => {
+    server.membersDown = true;
+    const view = renderMembers();
+    expect(await view.findByRole('alert')).toHaveTextContent(
+      "The team's members could not be loaded.The database is restarting",
+    );
+    server.membersDown = false;
+    await userEvent.click(view.getByRole('button', { name: 'Try again' }));
+    const list = await view.findByRole('list', { name: 'Team members' });
+    expect(await within(list).findByText(THEIR_EMAIL)).toBeInTheDocument();
+    expect(view.queryByRole('alert')).toBeNull();
   });
 
   it('offers a member who is not an admin only leaving', async () => {

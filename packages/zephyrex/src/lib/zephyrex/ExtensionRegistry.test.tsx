@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useActiveExtensions } from './ExtensionRegistry';
+import { useActiveExtensions, useExtensionsProblem } from './ExtensionRegistry';
 import { useServerExtensions } from './hooks';
 import type { ZephyrexClientExtension } from './types';
 import { withoutSession } from '@/testing/session';
@@ -11,6 +11,7 @@ import { TestWrapper } from '@/testing/TestWrapper';
 const HTTP_OK = 200;
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_NOT_FOUND = 404;
+const HTTP_SERVER_ERROR = 500;
 
 const answer = (status: number, body: object = {}): ReturnType<typeof vi.fn> => {
   const fetchMock = vi.fn(async () => Promise.resolve(new Response(JSON.stringify(body), { status })));
@@ -20,6 +21,11 @@ const answer = (status: number, body: object = {}): ReturnType<typeof vi.fn> => 
 
 const signIn = (): void => {
   document.cookie = 'zx_csrf=csrf-1; path=/';
+};
+
+/** Ends the session signIn began. */
+const signOut = (): void => {
+  document.cookie = 'zx_csrf=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
 };
 
 /** A client extension with no server half. */
@@ -42,7 +48,7 @@ function Accountless({ children }: { children: ReactNode }): ReactNode {
 describe('useServerExtensions', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
-    document.cookie = 'zx_csrf=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    signOut();
   });
 
   it('asks nothing of the API without a session', () => {
@@ -94,7 +100,7 @@ describe('useServerExtensions', () => {
 describe('useActiveExtensions', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
-    document.cookie = 'zx_csrf=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    signOut();
   });
 
   it('keeps only client-side extensions when there is no server list to check against', () => {
@@ -109,5 +115,47 @@ describe('useActiveExtensions', () => {
     await waitFor(() => {
       expect(result.current.active.map((ext) => ext.name)).toEqual([CLIENT_ONLY, WEBHOOKS]);
     });
+  });
+});
+
+describe('useExtensionsProblem', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    signOut();
+  });
+
+  it('is null once the extensions have loaded, and while there is no session to ask with', async () => {
+    withoutSession();
+    const signedOut = renderHook(() => useExtensionsProblem(), { wrapper: TestWrapper });
+    expect(signedOut.result.current).toBeNull();
+    signIn();
+    answer(HTTP_OK, { extensions: [WEBHOOKS_ROW] });
+    const { result } = renderHook(() => ({ problem: useExtensionsProblem(), read: useServerExtensions() }), {
+      wrapper: TestWrapper,
+    });
+    await waitFor(() => {
+      expect(result.current.read.data).toEqual([WEBHOOKS_ROW]);
+    });
+    expect(result.current.problem).toBeNull();
+  });
+
+  it('names a failed read, and its retry reads the extensions again, after which the server ones are active', async () => {
+    signIn();
+    answer(HTTP_SERVER_ERROR, { detail: 'The server is starting' });
+    const { result } = renderHook(
+      () => ({ problem: useExtensionsProblem(), active: useActiveExtensions(EXTENSIONS).active }),
+      { wrapper: TestWrapper },
+    );
+    await waitFor(() => {
+      expect(result.current.problem?.error.message).toBe('The server is starting');
+    });
+    expect(result.current.active.map((ext) => ext.name)).toEqual([CLIENT_ONLY]);
+    // The server is up: the retry reads the list.
+    answer(HTTP_OK, { extensions: [WEBHOOKS_ROW] });
+    await act(async () => {
+      await result.current.problem?.retry();
+    });
+    expect(result.current.problem).toBeNull();
+    expect(result.current.active.map((ext) => ext.name)).toEqual([CLIENT_ONLY, WEBHOOKS]);
   });
 });
