@@ -7,7 +7,7 @@ import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, type SyntheticEvent, useCallback, useId, useState } from 'react';
-import { GuardedConflict, useClient, useGuardedSave, useList, writeProblem } from 'zephyrex';
+import { GuardedConflict, StaleWriteError, useClient, useGuardedSave, useList, writeProblem } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { CopyButton } from 'zephyrex/ui/copy-button';
 import { z } from 'zod';
@@ -26,6 +26,10 @@ export const ApiKeySchema = z.object({
   updated_at: z.string().nullable().optional(),
 });
 export type ApiKey = z.infer<typeof ApiKeySchema>;
+
+/** A rotation refused because the key changed since it was read (412): nothing was replaced. */
+export const STALE_KEY =
+  'This key changed since you opened the page. It now shows as it stands: look again, then rotate it.';
 
 /** Issue and rotate answer with the raw key, exactly once. */
 export const IssuedKeySchema = z.object({
@@ -165,10 +169,17 @@ export function ApiKeys(): ReactElement {
 
   const onRotate = async (apiKey: ApiKey): Promise<string | null> => {
     try {
-      setIssued(IssuedKeySchema.parse(await client.post(`${API_KEYS_ENDPOINT}/rotate`, { key_id: apiKey.id })));
+      // Names the key as read (If-Match): a key changed meanwhile is not replaced from a stale view.
+      setIssued(
+        IssuedKeySchema.parse(await client.postGuarded(`${API_KEYS_ENDPOINT}/rotate`, { key_id: apiKey.id }, apiKey)),
+      );
       await keys.mutate();
       return null;
     } catch (error) {
+      if (error instanceof StaleWriteError) {
+        await keys.mutate();
+        return STALE_KEY;
+      }
       return error instanceof Error ? error.message : 'The key could not be rotated.';
     }
   };
