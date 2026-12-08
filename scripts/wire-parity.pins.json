@@ -1,0 +1,7 @@
+{
+  "auth-api-keys/IssuedKeySchema": null,
+  "auth-invitations/AnswerableInvitationSchema": "InvitationModel",
+  "auth-invitations/PendingInvitationSchema": "InvitationModel",
+  "calendar/ShareSchema": null,
+  "erp/DocumentSchema": null
+}
