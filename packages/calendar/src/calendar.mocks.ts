@@ -3,6 +3,7 @@
 // user's calendars, whom they share with and who shares with them, and the server's rules for
 // free time (one evening slot each day) and booking (into the user's and those who allow it).
 import { http, HttpResponse, type RequestHandler } from 'msw';
+import { refuseStale, versionStamp } from 'zephyrex/testing/msw';
 import { z } from 'zod';
 import type { AvailabilityShare, CalendarAccount } from './calendarModel';
 
@@ -36,7 +37,7 @@ export function calendarFixture(): CalendarStore {
     accounts: [
       { id: 'a1', provider: 'caldav', label: 'Personal', calendar_url: 'https://dav.example.org/cal/', username: 'me' },
     ],
-    shares: [{ user_id: ALEX, can_book: true }],
+    shares: [{ user_id: ALEX, can_book: true, updated_at: '2026-11-01T09:00:00' }],
     sharedWithMe: [
       { user_id: ALEX, can_book: true },
       { user_id: JO, can_book: false },
@@ -53,6 +54,9 @@ export function emptyCalendarStore(): CalendarStore {
 }
 
 const refuse = (status: number, detail: string): Response => HttpResponse.json({ detail }, { status });
+/** As the server: a share change that sends an If-Match is refused (412, the share as it stands) when stale. */
+const held = (request: Request, share: AvailabilityShare): Response | null =>
+  request.headers.get('If-Match') === null ? null : refuseStale(request, share);
 
 const Connect = z.object({
   provider: z.string(),
@@ -106,10 +110,24 @@ export function calendarHandlers(store: CalendarStore = calendarFixture()): Requ
       if (store.unseen.includes(userId)) {
         return refuse(HTTP_NOT_FOUND, 'User not found');
       }
-      store.shares = [...store.shares.filter((share) => share.user_id !== userId), { user_id: userId, can_book: canBook }];
+      // As the server (5b8ffdbd): sharing again changes the existing share, checked against an If-Match.
+      const existing = store.shares.find((share) => share.user_id === userId);
+      const stale = existing === undefined ? null : held(request, existing);
+      if (stale !== null) {
+        return stale;
+      }
+      store.shares = [
+        ...store.shares.filter((share) => share.user_id !== userId),
+        { user_id: userId, can_book: canBook, updated_at: versionStamp() },
+      ];
       return HttpResponse.json({ shares: store.shares });
     }),
-    http.post('*/v1/calendars/shares/:userId/remove', ({ params: { userId } }) => {
+    http.post('*/v1/calendars/shares/:userId/remove', ({ params: { userId }, request }) => {
+      const existing = store.shares.find((share) => share.user_id === userId);
+      const stale = existing === undefined ? null : held(request, existing);
+      if (stale !== null) {
+        return stale;
+      }
       store.shares = store.shares.filter((share) => share.user_id !== userId);
       return HttpResponse.json({ shares: store.shares });
     }),

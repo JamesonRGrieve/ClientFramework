@@ -21,7 +21,12 @@ export const AccountSchema = z.object({
 });
 export type CalendarAccount = z.infer<typeof AccountSchema>;
 
-export const ShareSchema = z.object({ user_id: z.string(), can_book: z.boolean() });
+export const ShareSchema = z.object({
+  user_id: z.string(),
+  can_book: z.boolean(),
+  /** The share's version: changing whether they may book, or stopping it, names it (If-Match). */
+  updated_at: z.string().nullish(),
+});
 export type AvailabilityShare = z.infer<typeof ShareSchema>;
 
 export const FreeTimeSchema = z.object({
