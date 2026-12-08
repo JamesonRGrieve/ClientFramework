@@ -74,7 +74,7 @@ describe('createMiddleware', () => {
   it('sends the security headers on every page, with the app’s permissions and HSTS choice', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     const app = createMiddleware(
-      { server: { ...CONFIG.server, securityHeaders: { permissions: { microphone: '(self)' } } } },
+      { ...CONFIG, security: { headers: { permissions: { microphone: '(self)' } } } },
       { builtinHooks: [] },
     );
     const response = await app(request());
@@ -82,7 +82,7 @@ describe('createMiddleware', () => {
     expect(response.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
     expect(response.headers.get('Permissions-Policy')).toContain('microphone=(self)');
     expect(response.headers.get('Strict-Transport-Security')).toContain('max-age=');
-    const lan = createMiddleware({ server: { ...CONFIG.server, securityHeaders: { hsts: false } } }, { builtinHooks: [] });
+    const lan = createMiddleware({ ...CONFIG, security: { headers: { hsts: false } } }, { builtinHooks: [] });
     expect((await lan(request())).headers.get('Strict-Transport-Security')).toBeNull();
   });
 
@@ -98,7 +98,7 @@ describe('createMiddleware', () => {
     const security = await app(request('/.well-known/security.txt'));
     expect(security.headers.get('content-type')).toBe('text/plain; charset=utf-8');
     expect(await security.text()).toContain('Contact: mailto:security@example.com\n');
-    expect(await (await app(request(ROBOTS))).text()).toContain('Disallow: /team\n');
+    expect(await (await app(request(ROBOTS))).text()).toContain('Disallow: /team$\nDisallow: /team/\n');
 
     // The app's own app/robots.ts answers unless it opts in: the middleware would hide it.
     const own = createMiddleware(CONFIG, { builtinHooks: [] });

@@ -173,7 +173,7 @@ function readReport(name, out, { printed, status, signal, silent }) {
       name,
       [
         heap
-          ? `FAIL: the tool wrote no report: a worker reached V8's heap limit (memory was not the cgroup's). Lint: fewer packages per run (LINT_BATCH=4).`
+          ? `FAIL: the tool wrote no report: a worker reached V8's heap limit (memory was not the cgroup's). Lint: fewer packages per run (LINT_BATCH=2).`
           : 'FAIL: the tool wrote no report (it crashed).',
         'End of its output:',
         printed.slice(-2000),
