@@ -34,10 +34,18 @@ const HEALTH_VARIANTS: Record<ProviderHealth['status'], 'default' | 'secondary' 
   not_configured: 'outline',
 };
 
-function HealthLine({ health }: { health: ProviderHealth }): JSX.Element {
+/**
+ * The provider's health check. A provider that isn't configured and whose check says so too gets no badge here: the
+ * card's header already says "Not configured" in its own colour, and a second badge would read as a second problem.
+ */
+function HealthLine({ health, configured }: { health: ProviderHealth; configured: boolean }): JSX.Element | null {
+  const saidInHeader = health.status === 'not_configured' && !configured;
+  if (saidInHeader && health.detail === '') {
+    return null;
+  }
   return (
     <p className='mb-3 flex items-center gap-2 text-sm'>
-      <Badge variant={HEALTH_VARIANTS[health.status]}>{HEALTH_LABELS[health.status]}</Badge>
+      {saidInHeader ? null : <Badge variant={HEALTH_VARIANTS[health.status]}>{HEALTH_LABELS[health.status]}</Badge>}
       {health.detail === '' ? null : <span className='text-muted-foreground'>{health.detail}</span>}
     </p>
   );
@@ -76,7 +84,7 @@ export function RootProviderStatus(options: RootProviderStatusOptions): JSX.Elem
             </Badge>
           </CardHeader>
           <CardContent>
-            {status.health === null ? null : <HealthLine health={status.health} />}
+            {status.health === null ? null : <HealthLine health={status.health} configured={status.configured} />}
             {status.settings.length === 0 ? (
               <p className='text-sm text-muted-foreground'>Reads no environment settings.</p>
             ) : (

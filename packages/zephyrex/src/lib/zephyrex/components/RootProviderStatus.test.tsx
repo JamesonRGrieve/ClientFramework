@@ -22,6 +22,7 @@ afterEach(() => {
 const HTTP_OK = 200;
 const HTTP_FORBIDDEN = 403;
 const SECRET_VAULT = 'secret_vault';
+const NOT_CONFIGURED = 'Not configured';
 
 type FetchUrl = (url: string) => Promise<Response>;
 
@@ -105,7 +106,7 @@ describe('RootProviderStatus', () => {
       'OPENAI_BASE_URLhttps://api.openai.com',
     ]);
     expect(view.getByText('Configured')).toBeInTheDocument();
-    expect(view.getByText('Not configured')).toBeInTheDocument();
+    expect(view.getByText(NOT_CONFIGURED)).toBeInTheDocument();
     expect(view.getByRole('table', { name: 'smtp settings' })).toHaveTextContent('SMTP_HOSTNot set');
     expect(view.queryByText('Healthy')).not.toBeInTheDocument();
   });
@@ -121,7 +122,7 @@ describe('RootProviderStatus', () => {
     );
   });
 
-  it('shows a provider the environment has not set up as Not configured, in a neutral badge', async () => {
+  it('says Not configured once for a provider that is not set up, in the header and its colour', async () => {
     const mixed: RootProviderStatusResponse = {
       providers: [
         ...vaultStatus.providers,
@@ -138,13 +139,32 @@ describe('RootProviderStatus', () => {
     const view = renderStatus({ extension: SECRET_VAULT, health: true });
     expect(await view.findByText('Degraded')).toBeInTheDocument();
     expect(view.getByText('Healthy')).toBeInTheDocument();
-    // The health line's badge, not the card header's "Not configured" (configured: false).
-    const health = view.getAllByText('Not configured').filter((badge) => badge.closest('p') !== null);
-    expect(health).toHaveLength(1);
-    expect(health[0]).toHaveClass('text-foreground');
-    expect(health[0]).not.toHaveClass('bg-destructive');
-    expect(health[0]).not.toHaveClass('bg-secondary');
+    const said = view.getAllByText(NOT_CONFIGURED);
+    expect(said).toHaveLength(1);
+    // The header's badge, with the severity it always had.
+    expect(said[0]?.closest('p')).toBeNull();
+    expect(said[0]).toHaveClass('bg-destructive');
     expect(view.queryByText('Down')).not.toBeInTheDocument();
+  });
+
+  it('shows a configured provider whose check says not_configured in a neutral badge on its health line', async () => {
+    serve(HTTP_OK, {
+      providers: [
+        {
+          provider: 'openbao',
+          extension: SECRET_VAULT,
+          configured: true,
+          settings: [],
+          health: { status: 'not_configured', detail: 'no mount yet' },
+        },
+      ],
+    });
+    const view = renderStatus({ extension: SECRET_VAULT, health: true });
+    const badge = await view.findByText(NOT_CONFIGURED);
+    expect(badge.closest('p')).toHaveTextContent('no mount yet');
+    expect(badge).toHaveClass('text-foreground');
+    expect(badge).not.toHaveClass('bg-destructive');
+    expect(view.getByText('Configured')).toBeInTheDocument();
   });
 
   it('explains that the view is root only when the server refuses', async () => {

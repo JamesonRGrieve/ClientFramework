@@ -84,7 +84,10 @@ export const SecretVaultHealth: Story = {
   parameters: { msw: { handlers: [http.get(statusRoute, () => HttpResponse.json(vaultStatus))] } },
 };
 
-/** A provider the environment hasn't set up: Not configured, in a neutral badge, beside a healthy one. */
+/**
+ * A provider the environment hasn't set up, beside a healthy one: "Not configured" once, in the header's colour. Its
+ * health check says not_configured too, but the health line adds no second badge.
+ */
 export const NotConfiguredHealth: Story = {
   args: { extension: 'secret_vault', health: true },
   parameters: {
@@ -100,6 +103,30 @@ export const NotConfiguredHealth: Story = {
                 configured: false,
                 settings: [{ key: 'AWS_REGION', secret: false, set: false, value: null }],
                 health: { status: 'not_configured', detail: '' },
+              },
+            ],
+          } satisfies RootProviderStatusResponse),
+        ),
+      ],
+    },
+  },
+};
+
+/** A configured provider whose own check says not_configured: the neutral badge on its health line, with the detail. */
+export const ConfiguredButCheckNotConfigured: Story = {
+  args: { extension: 'secret_vault', health: true },
+  parameters: {
+    msw: {
+      handlers: [
+        http.get(statusRoute, () =>
+          HttpResponse.json({
+            providers: [
+              {
+                provider: 'openbao',
+                extension: 'secret_vault',
+                configured: true,
+                settings: [],
+                health: { status: 'not_configured', detail: 'no mount yet' },
               },
             ],
           } satisfies RootProviderStatusResponse),
