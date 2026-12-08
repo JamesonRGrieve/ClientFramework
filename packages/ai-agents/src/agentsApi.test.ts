@@ -8,6 +8,7 @@ import { type Call, rowOf, writesOf } from 'zephyrex/testing/msw';
 import { AGENT_ID, agentsFixture, FIXTURE_VERSION } from './agents.mocks';
 import {
   addShortTermMemory,
+  CONVERSATION_AGENT_ENDPOINT,
   createAgent,
   grantAbility,
   linkContextPrompt,
@@ -60,7 +61,9 @@ describe('the agents API', () => {
     expect(idsOf(await loaded(() => useShortTermMemories(AGENT_ID)))).toEqual(['wm-tone']);
     expect(idsOf(await loaded(() => useAgentContextPrompts(AGENT_ID)))).toEqual(['acp-1']);
     expect(idsOf(await loaded(() => useConversationSeats(AGENT_ID)))).toEqual(['seat-1']);
-    expect(new URL(nth(calls, -1).url).searchParams.get('agent_id')).toBe(AGENT_ID);
+    // The last seat read, by its path: signed in, the shell reads /v1/extension beside it.
+    const seatReads = calls.filter((call) => new URL(call.url).pathname.endsWith(CONVERSATION_AGENT_ENDPOINT));
+    expect(new URL(nth(seatReads, -1).url).searchParams.get('agent_id')).toBe(AGENT_ID);
   });
 
   it('makes an agent and its links, and guards each change by the row as loaded', async () => {
