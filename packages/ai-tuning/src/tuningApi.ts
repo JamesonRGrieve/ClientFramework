@@ -226,7 +226,7 @@ export async function cancelTuningJob(client: ZephyrexClient, seen: TuningJob): 
  * provider failure each say what to do; a refused input says what the server said; a refusal says
  * who may do it. `forbidden` is what a 403 means here.
  */
-export function tuningProblem(error: unknown, forbidden: string): string {
+export function tuningProblem<E>(error: E, forbidden: string): string {
   if (!(error instanceof ApiError)) {
     return error instanceof Error ? error.message : 'The request failed.';
   }

@@ -234,7 +234,7 @@ export function tuningHandlers(store: TuningStore = tuningFixture()): RequestHan
       HttpResponse.json({ tuning_jobs: store.jobs.filter((row) => row.user_id === ME_ID) }),
     ),
     http.post(`*${TUNING_JOB_ENDPOINT}/submit`, async ({ request }) => {
-      const body: unknown = await request.json();
+      const body = z.json().parse(await request.json());
       store.submitted.push(body);
       const draft = SubmitSchema.parse(body);
       if (draft.provider_instance_id === READ_ONLY_ACCOUNT_ID) {
