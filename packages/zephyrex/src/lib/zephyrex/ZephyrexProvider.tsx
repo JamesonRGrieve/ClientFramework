@@ -37,26 +37,41 @@ function mergePageSlots(...slotSources: (PageSlots | undefined)[]): PageSlots {
   return merged;
 }
 
-export function ZephyrexProvider({ config, children }: { config: ZephyrexConfig; children: ReactNode }) {
-  const value = useMemo<ZephyrexContextValue>(() => {
-    const extensions = config.extensions ?? [];
-    const extensionRoutes = extensions.flatMap((ext) => ext.pages ?? []);
-    const extensionNavItems = extensions.flatMap((ext) => ext.navItems ?? []);
+/** No extensions: one array, so an app without them hands its readers the same one every render. */
+const NO_EXTENSIONS: ZephyrexClientExtension[] = [];
 
-    return {
-      config,
-      routes: [...(config.pages ?? []), ...extensionRoutes],
-      navItems: orderNav([...(config.navItems ?? []), ...extensionNavItems], {
-        order: config.navOrder,
-        hidden: config.navHidden,
+/**
+ * What the config's readers get. Each piece derived from the config (routes, nav, page slots) is made
+ * from its own inputs, so a config handed down again as a new but equal object (an app building it
+ * inline) remakes none of them, and the page slots' readers render nothing.
+ *
+ * The derived pieces share the config's context rather than a context of their own, by choice. A
+ * split would spare the nav and route readers one render when the config is a new object (an inline
+ * config, a change of the app's name or theme), at their current cost not worth a second context to
+ * keep memoised. The budgets are providerFanout.test.tsx's: a new config, equal or not, renders each
+ * config reader once; the page slots' readers only when the slots or extensions change.
+ */
+export function ZephyrexProvider({ config, children }: { config: ZephyrexConfig; children: ReactNode }) {
+  const { pages, navItems: appNavItems, navOrder, navHidden, pageSlots: appPageSlots } = config;
+  const extensions = config.extensions ?? NO_EXTENSIONS;
+
+  const routes = useMemo(() => [...(pages ?? []), ...extensions.flatMap((ext) => ext.pages ?? [])], [pages, extensions]);
+  const navItems = useMemo(
+    () =>
+      orderNav([...(appNavItems ?? []), ...extensions.flatMap((ext) => ext.navItems ?? [])], {
+        order: navOrder,
+        hidden: navHidden,
       }),
-      activeExtensions: extensions,
-    };
-  }, [config]);
+    [appNavItems, extensions, navOrder, navHidden],
+  );
+  const value = useMemo<ZephyrexContextValue>(
+    () => ({ config, routes, navItems, activeExtensions: extensions }),
+    [config, routes, navItems, extensions],
+  );
 
   const pageSlots = useMemo(
-    () => mergePageSlots(config.pageSlots, ...(config.extensions ?? []).map((ext) => ext.pageSlots)),
-    [config],
+    () => mergePageSlots(appPageSlots, ...extensions.map((ext) => ext.pageSlots)),
+    [appPageSlots, extensions],
   );
 
   let tree: ReactNode = children;
