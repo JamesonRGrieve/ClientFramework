@@ -132,7 +132,7 @@ const UNREACHABLE_TARGET = 'target_url points where';
  * for a loopback name or an internal address, which deliveries may never reach. Any other failure
  * passes as it came.
  */
-export async function withTargetReason<T>(writing: Promise<T>): Promise<T> {
+async function withTargetReason<T>(writing: Promise<T>): Promise<T> {
   try {
     return await writing;
   } catch (error) {

@@ -8,6 +8,7 @@ import { PUBLICATIONS } from './social.mocks';
 import { renderSocial } from './testing.mocks';
 
 const POSTS = 'Social posts';
+const HTTP_OK = 200;
 const HTTP_UNAVAILABLE = 503;
 /** Long enough to pass the excerpt length. */
 const LONG_POST_WORDS = 60;
@@ -60,9 +61,17 @@ describe('PublicationsPage', () => {
   });
 
   it('says why the posts could not be loaded', async () => {
+    // The posts can't be read; the shell's read of the server's extensions finds none, so the only alert
+    // is the page's own.
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => Promise.resolve(new Response('{"detail":"Server unavailable"}', { status: HTTP_UNAVAILABLE }))),
+      vi.fn(async (input: RequestInfo | URL) =>
+        Promise.resolve(
+          (input instanceof Request ? input.url : input.toString()).endsWith('/v1/extension')
+            ? new Response('{"extensions":[]}', { status: HTTP_OK })
+            : new Response('{"detail":"Server unavailable"}', { status: HTTP_UNAVAILABLE }),
+        ),
+      ),
     );
     const view = render(
       <TestWrapper>
