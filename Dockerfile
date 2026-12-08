@@ -24,6 +24,7 @@ COPY packages/auth-magic-link/package.json ./packages/auth-magic-link/
 COPY packages/auth-mfa/package.json ./packages/auth-mfa/
 COPY packages/auth-notifications/package.json ./packages/auth-notifications/
 COPY packages/auth-session/package.json ./packages/auth-session/
+COPY packages/billing/package.json ./packages/billing/
 COPY packages/book/package.json ./packages/book/
 COPY packages/conversations/package.json ./packages/conversations/
 COPY packages/ecommerce/package.json ./packages/ecommerce/
