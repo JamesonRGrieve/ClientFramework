@@ -10,6 +10,7 @@ import { limitText, PlanSeats } from './PlanSeats';
 import { renderEntitlements } from './testing.mocks';
 
 const GIVE_SEAT = 'Give a seat';
+const ACCOUNT_ID = 'Account ID';
 
 describe('limitText', () => {
   it('reads null as unlimited', () => {
@@ -69,7 +70,7 @@ describe('PlanSeats', () => {
     const form = await view.findByRole('form', { name: GIVE_SEAT });
     await user.click(within(form).getByRole('button', { name: GIVE_SEAT }));
     expect(view.getByText('Enter the account to share with.')).toBeInTheDocument();
-    await user.type(within(form).getByLabelText('Account ID'), 'user-kim');
+    await user.type(within(form).getByLabelText(ACCOUNT_ID), 'user-kim');
     await user.click(within(form).getByRole('button', { name: GIVE_SEAT }));
     await vi.waitFor(() => {
       expect(store.seats.map((seat) => seat.user_id)).toEqual(['user-sam', 'user-kim']);
@@ -85,9 +86,21 @@ describe('PlanSeats', () => {
     const user = userEvent.setup();
     const view = renderEntitlements(<PlanSeats />);
     const form = await view.findByRole('form', { name: GIVE_SEAT });
-    await user.type(within(form).getByLabelText('Account ID'), 'user-sam');
+    await user.type(within(form).getByLabelText(ACCOUNT_ID), 'user-sam');
     await user.click(within(form).getByRole('button', { name: GIVE_SEAT }));
     expect(await view.findByText('That account already has your seat')).toBeInTheDocument();
+  });
+
+  it('says so when the account is not one the giver can see', async () => {
+    const store = entitlementsFixture();
+    store.unseen = ['user-stranger'];
+    const user = userEvent.setup();
+    const view = renderEntitlements(<PlanSeats />, store);
+    const form = await view.findByRole('form', { name: GIVE_SEAT });
+    await user.type(within(form).getByLabelText(ACCOUNT_ID), 'user-stranger');
+    await user.click(within(form).getByRole('button', { name: GIVE_SEAT }));
+    expect(await view.findByText('User not found')).toBeInTheDocument();
+    expect(store.seats.map((seat) => seat.user_id)).toEqual(['user-sam']);
   });
 
   it('offers no seats once they are all given', async () => {

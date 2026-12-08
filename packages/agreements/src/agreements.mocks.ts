@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An in-memory agreements server for the package's tests and stories (never compiled into dist),
 // keeping the server's rules: a change to the terms asks everyone to confirm again; only the owner
-// adds people or deletes it.
+// adds people or deletes it, and only someone the user can see joins one.
 import { http, HttpResponse, type RequestHandler } from 'msw';
 import { z } from 'zod';
 import { type Agreement, DEFAULT_KINDS, type Term, type TermKindInfo } from './agreementsModel';
@@ -19,6 +19,8 @@ const FIXTURE_VERSION = '2026-10-01T09:00:00';
 
 export interface AgreementsStore {
   agreements: Agreement[];
+  /** Whom the user can no longer see (no shared team): adding them is a 404, as on the server. */
+  unseen: string[];
 }
 
 /** Every field any agreements route reads from a body. */
@@ -85,11 +87,12 @@ export function agreementsFixture(): AgreementsStore {
         updated_at: FIXTURE_VERSION,
       }),
     ],
+    unseen: [],
   };
 }
 
 export function emptyAgreementsStore(): AgreementsStore {
-  return { agreements: [] };
+  return { agreements: [], unseen: [] };
 }
 
 const NOT_FOUND = 404;
@@ -97,6 +100,7 @@ const FORBIDDEN = 403;
 const CONFLICT = 409;
 const NO_AGREEMENT = 'Agreement not found';
 const NO_TERM = 'Term not found';
+const NO_USER = 'User not found';
 const OWNER_ONLY = 'Only the person who started it can do that';
 const problem = (status: number, detail: string): Response => HttpResponse.json({ detail }, { status });
 /** A path parameter, as the one string it always is on these routes. */
@@ -180,6 +184,9 @@ export function agreementsHandlers(store: AgreementsStore = agreementsFixture(),
       if (me !== agreement.owner_id) {
         return problem(FORBIDDEN, OWNER_ONLY);
       }
+      if (store.unseen.includes(userId ?? '')) {
+        return problem(NOT_FOUND, NO_USER);
+      }
       if (agreement.parties.some((p) => p.user_id === userId)) {
         return problem(CONFLICT, 'They are already in it');
       }
@@ -235,6 +242,9 @@ export function agreementsHandlers(store: AgreementsStore = agreementsFixture(),
       const body = await read(request);
       made += 1;
       const others = (body.party_user_ids ?? []).filter((u) => u !== me);
+      if (others.some((u) => store.unseen.includes(u))) {
+        return problem(NOT_FOUND, NO_USER);
+      }
       const agreement: Agreement = {
         id: `a-new-${String(made)}`,
         title: (body.title ?? '').trim(),
