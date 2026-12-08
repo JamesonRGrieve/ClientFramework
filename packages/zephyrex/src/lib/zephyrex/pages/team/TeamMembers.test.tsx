@@ -93,6 +93,9 @@ function read(server: Server, url: string): Response {
   if (url === `${SERVER}/v1/user`) {
     return json({ user: { id: ME, email: MY_EMAIL } });
   }
+  if (url === `${SERVER}/v1/extension`) {
+    return json({ extensions: [] });
+  }
   if (url === `${SERVER}/v1/team`) {
     return json({ teams: [{ id: TEAM, name: 'Alpha', description: null }] });
   }

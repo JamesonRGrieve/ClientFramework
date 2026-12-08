@@ -19,8 +19,12 @@ const renderDown = (): ReturnType<typeof render> =>
 
 /** A fetch that answers as if it ended up at `pathname` (the middleware's redirect target). */
 const answering = (pathname: string): ReturnType<typeof vi.fn> =>
-  vi.fn(async () =>
-    Promise.resolve(Object.defineProperty(new Response('ok'), 'url', { value: `http://localhost${pathname}` })),
+  vi.fn(async (input: URL | string) =>
+    Promise.resolve(
+      String(input).endsWith('/v1/extension')
+        ? new Response('{"extensions":[]}')
+        : Object.defineProperty(new Response('ok'), 'url', { value: `http://localhost${pathname}` }),
+    ),
   );
 
 describe('DownPage', () => {

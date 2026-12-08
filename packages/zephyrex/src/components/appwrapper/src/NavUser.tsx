@@ -2,7 +2,8 @@
 'use client';
 
 import { CaretRightIcon } from '@radix-ui/react-icons';
-import { BadgeCheck, LogIn, LogOut } from 'lucide-react';
+import { BadgeCheck, LogIn, LogOut, RotateCw } from 'lucide-react';
+import { useState } from 'react';
 
 import { getGravatarUrl } from '@zephyrex/auth/gravatar';
 import { useRouter } from 'next/navigation.js';
@@ -20,7 +21,9 @@ import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/c
 import { Skeleton } from '@/components/ui/skeleton';
 import { Appearances } from '@/components/appwrapper/src/UserMenu';
 import { DEFAULT_AUTH_PATH, MANAGE_PAGE } from '@/lib/zephyrex/authPath';
-import { type User, useUser } from '@/lib/zephyrex/hooks';
+import { cn } from '@/lib/utils';
+import { ApiError } from '@/lib/zephyrex/client';
+import { type User, useHasSession, useUser } from '@/lib/zephyrex/hooks';
 import { useZephyrexConfig } from '@/lib/zephyrex/ZephyrexProvider';
 import { securityConfig } from '@/lib/zephyrex/securityConfig';
 
@@ -40,13 +43,53 @@ export function UserAvatar({ user }: { user: SignedInUser | undefined }) {
   );
 }
 
+const UNAUTHORIZED = 401;
+/** Whether the error says the session is gone (a 401): then the offer is to sign in, not to try again. */
+const sessionGone = (error: Error): boolean => error instanceof ApiError && error.status === UNAUTHORIZED;
+
+/**
+ * The account could not be loaded for someone who is signed in: say so, and try again in place. It
+ * never offers "Sign in" to a person who already is. Collapsed to an icon, the tooltip says the same.
+ */
+function AccountProblem({ retry }: { retry: () => Promise<unknown> }) {
+  const [retrying, setRetrying] = useState(false);
+  const tryAgain = (): void => {
+    if (retrying) {
+      return;
+    }
+    setRetrying(true);
+    void retry().finally(() => {
+      setRetrying(false);
+    });
+  };
+  return (
+    <SidebarMenuButton
+      side='left'
+      size='lg'
+      tooltip='Couldn’t load your account. Try again.'
+      aria-busy={retrying}
+      className='group-data-[collapsible=icon]:my-2 pl-0'
+      onClick={tryAgain}
+    >
+      <span className='grid size-8 shrink-0 place-items-center rounded-lg bg-destructive/10 text-destructive'>
+        <RotateCw aria-hidden className={cn('size-4', retrying && 'motion-safe:animate-spin')} />
+      </span>
+      <div className='grid flex-1 text-sm leading-tight text-left'>
+        <span className='font-semibold truncate'>Couldn’t load your account</span>
+        <span className='text-xs truncate text-muted-foreground'>{retrying ? 'Trying again…' : 'Try again'}</span>
+      </div>
+    </SidebarMenuButton>
+  );
+}
+
 export function NavUser() {
   const { isMobile } = useSidebar('left');
   const router = useRouter();
   const { config } = useZephyrexConfig();
   const authPath = config.auth?.authPath ?? DEFAULT_AUTH_PATH;
   // The shared hook: it asks only with a session, and is the one source of the user app-wide.
-  const { data: user, isLoading } = useUser();
+  const { data: user, isLoading, error, mutate } = useUser();
+  const signedIn = useHasSession();
   const email = user?.email ?? '';
   const hasUser = email !== '';
   const fullName = [user?.first_name, user?.last_name].filter((part) => part !== null && part !== undefined).join(' ');
@@ -118,6 +161,8 @@ export function NavUser() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+        ) : signedIn && error !== undefined && !sessionGone(error) ? (
+          <AccountProblem retry={mutate} />
         ) : (
           <SidebarMenuButton
             side='left'
