@@ -1,7 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The Vitest entry: it registers the DOM matchers on Vitest's expect and types them on its Assertion.
 import '@testing-library/jest-dom/vitest';
-import { vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
+import { withSession } from './packages/zephyrex/src/testing/session';
+
+// Every test with a page starts signed in, as the pages behind sign-in are: the hooks that read what
+// a session protects ask nothing without one. A test of the signed-out page calls `withoutSession()`.
+if (typeof document !== 'undefined') {
+  let signOut = (): void => undefined;
+  beforeEach(() => {
+    signOut = withSession();
+  });
+  afterEach(() => {
+    signOut();
+  });
+}
 
 // Mock next/navigation
 vi.mock('next/navigation', () => ({

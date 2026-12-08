@@ -2,14 +2,21 @@
 // @vitest-environment jsdom
 import { hasSession } from '@zephyrex/auth';
 import { describe, expect, it } from 'vitest';
-import { withSession } from './session';
+import { withoutSession, withSession } from './session';
 
-describe('withSession', () => {
-  it('signs the test browser in, and its cleanup signs it out', () => {
+describe('withSession and withoutSession', () => {
+  it('start signed in, as the setup leaves every test', () => {
+    expect(hasSession()).toBe(true);
+  });
+
+  it('sign the test browser out and in again, each with a cleanup that undoes it', () => {
+    const signIn = withoutSession();
     expect(hasSession()).toBe(false);
     const signOut = withSession();
     expect(hasSession()).toBe(true);
     signOut();
     expect(hasSession()).toBe(false);
+    signIn();
+    expect(hasSession()).toBe(true);
   });
 });
