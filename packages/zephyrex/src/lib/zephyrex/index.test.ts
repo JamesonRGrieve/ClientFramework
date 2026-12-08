@@ -116,6 +116,8 @@ const EXPORTS = [
   'withinLimit',
   'words',
   'writeProblem',
+  // UI 7b0ee6a (authPath.ts): in the combined next-set merge, not in this branch's index.ts.
+  'YOUR_TEAMS_ANCHOR',
   'ZephyrexApp',
   'ZephyrexClient',
   'ZephyrexProvider',
