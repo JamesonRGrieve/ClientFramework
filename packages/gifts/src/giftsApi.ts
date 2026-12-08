@@ -35,7 +35,10 @@ export type NewGift = {
 /** What can change on a gift after it is saved: its words, and who it is for. */
 export type GiftChanges = { title?: string; note?: string; for_name?: string; for_ref?: string | null };
 
-const giftRecords = recordApi<Gift, NewGift>({ endpoint: GIFT_ENDPOINT, resource: 'gift', schema: GiftSchema });
+/** What an update may send: a change to its words, or a move along (idea, bought, given). */
+type GiftUpdate = GiftChanges & { status?: GiftStatus };
+
+const giftRecords = recordApi<Gift, NewGift, GiftUpdate>({ endpoint: GIFT_ENDPOINT, resource: 'gift', schema: GiftSchema });
 
 export const giftsApi = {
   add: async (client: ZephyrexClient, gift: NewGift): Promise<Gift> => giftRecords.create(client, gift),

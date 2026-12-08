@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An in-memory rota server for the package's tests and stories (never compiled into dist): the
-// routes of the server's rota extension, with its rules: the owner sets the nights, members read
-// the rota and strangers do not, and a swap moves a night once the other of the two accepts.
+// routes of the server's rota extension, with its rules: the owner sets the nights, each with
+// someone the owner can see; members read the rota and strangers do not; and a swap moves a night
+// once the other of the two accepts.
 import { http, HttpResponse, type RequestHandler } from 'msw';
 import { notFound, refuseStale, versionStamp } from 'zephyrex/testing/msw';
 import { z } from 'zod';
@@ -10,6 +11,8 @@ import { dayOf, isoDay, MAX_CYCLE_DAYS, type RotaNight, type ScheduledNight, typ
 const HTTP_CREATED = 201;
 const HTTP_NO_CONTENT = 204;
 const HTTP_FORBIDDEN = 403;
+const HTTP_NOT_FOUND = 404;
+const NO_USER = 'User not found';
 const HTTP_CONFLICT = 409;
 const HTTP_UNPROCESSABLE = 422;
 const MS_PER_DAY = 86_400_000;
@@ -41,6 +44,8 @@ export interface RotaStore {
   rotas: StoredRota[];
   nights: StoredNight[];
   swaps: (Swap & { rota_id: string })[];
+  /** Whom the owner can no longer see (no shared team): a night handed to them is a 404, as on the server. */
+  unseen: string[];
 }
 
 const version = { created_at: FIXTURE_VERSION, updated_at: null };
@@ -70,12 +75,13 @@ export function rotaFixture(): RotaStore {
         ...version,
       },
     ],
+    unseen: [],
   };
 }
 
 /** The same store, seen by an account with no rotas. */
 export function emptyRotaStore(): RotaStore {
-  return { me: ME, rotas: [], nights: [], swaps: [] };
+  return { me: ME, rotas: [], nights: [], swaps: [], unseen: [] };
 }
 
 /** Whom each of `days` nights from `start` is with: the cycle's night, unless an accepted swap moved it. */
@@ -244,6 +250,9 @@ export function rotaHandlers(store: RotaStore = rotaFixture()): RequestHandler[]
       if (rota === undefined) {
         return notFound();
       }
+      if (store.unseen.includes(fields.user_id)) {
+        return refuse(HTTP_NOT_FOUND, NO_USER);
+      }
       if (fields.day_index < 0 || fields.day_index >= rota.cycle_days) {
         return refuse(HTTP_UNPROCESSABLE, "That night is outside the rota's cycle");
       }
@@ -264,6 +273,9 @@ export function rotaHandlers(store: RotaStore = rotaFixture()): RequestHandler[]
         return refused;
       }
       const { user_id: userId } = z.object({ user_id: z.string() }).parse(await fieldsOf(request, 'rota_night'));
+      if (store.unseen.includes(userId)) {
+        return refuse(HTTP_NOT_FOUND, NO_USER);
+      }
       night.user_id = userId;
       night.updated_at = versionStamp();
       return HttpResponse.json({ rota_night: night });

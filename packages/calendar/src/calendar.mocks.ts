@@ -9,6 +9,7 @@ import type { AvailabilityShare, CalendarAccount } from './calendarModel';
 const HTTP_FORBIDDEN = 403;
 const HTTP_UNPROCESSABLE = 422;
 const HTTP_CONFLICT = 409;
+const HTTP_NOT_FOUND = 404;
 const MS_PER_MINUTE = 60_000;
 
 export const ME = 'u-me';
@@ -23,6 +24,8 @@ export interface CalendarStore {
   sharedWithMe: AvailabilityShare[];
   /** Whose calendars have no account connected. */
   unconnected: string[];
+  /** Whom the user can no longer see (they left the team): a share with them is a 404, as on the server. */
+  unseen: string[];
   asked: { user_ids: string[]; duration_minutes: number }[];
   booked: { title: string; user_ids: string[] }[];
 }
@@ -39,13 +42,14 @@ export function calendarFixture(): CalendarStore {
       { user_id: JO, can_book: false },
     ],
     unconnected: [],
+    unseen: [],
     asked: [],
     booked: [],
   };
 }
 
 export function emptyCalendarStore(): CalendarStore {
-  return { accounts: [], shares: [], sharedWithMe: [], unconnected: [], asked: [], booked: [] };
+  return { accounts: [], shares: [], sharedWithMe: [], unconnected: [], unseen: [], asked: [], booked: [] };
 }
 
 const refuse = (status: number, detail: string): Response => HttpResponse.json({ detail }, { status });
@@ -99,6 +103,9 @@ export function calendarHandlers(store: CalendarStore = calendarFixture()): Requ
       const { viewer_user_id: userId, can_book: canBook } = z
         .object({ viewer_user_id: z.string(), can_book: z.boolean() })
         .parse(await request.json());
+      if (store.unseen.includes(userId)) {
+        return refuse(HTTP_NOT_FOUND, 'User not found');
+      }
       store.shares = [...store.shares.filter((share) => share.user_id !== userId), { user_id: userId, can_book: canBook }];
       return HttpResponse.json({ shares: store.shares });
     }),
