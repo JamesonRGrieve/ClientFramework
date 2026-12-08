@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { NetworkOnly, type RouteMatchCallbackOptions, type RuntimeCaching } from 'serwist';
+import {
+  type PrecacheFallbackEntry,
+  type HandlerDidErrorCallbackParam,
+  NetworkOnly,
+  type RouteMatchCallbackOptions,
+  type RuntimeCaching,
+} from 'serwist';
 import type { JsonValue } from 'zephyrex';
 
 /**
@@ -24,16 +30,53 @@ export const apiNetworkOnly: RuntimeCaching = {
   handler: new NetworkOnly(),
 };
 
-/** `defaults` with the API rule ahead of them: the first rule that matches a request handles it. */
-export function withApiNetworkOnly(defaults: readonly RuntimeCaching[]): RuntimeCaching[] {
-  return [apiNetworkOnly, ...defaults];
+/**
+ * Whether `request` asks for a page: a navigation (`mode` `navigate`), or the App Router's fetch of
+ * a page's server render (the `RSC` header, or the `_rsc` search parameter it adds).
+ */
+function isPageRequest(request: Request, url: URL): boolean {
+  return request.mode === 'navigate' || request.headers.get('RSC') === '1' || url.searchParams.has('_rsc');
 }
 
 /**
- * The caches the defaults could have filled with the API's reads before `apiNetworkOnly` existed:
- * "others" (same origin), "apis" (same-origin `/api/`) and "cross-origin" (a baseUrl elsewhere).
+ * The app's pages never go into a cache either. A page's server render carries the signed-in
+ * user's data, and serwist's defaults keep it (pages, pages-rsc, pages-rsc-prefetch, or "others" for
+ * a navigation) for a day, so on a shared device it would outlive sign-out and be served offline to
+ * whoever opens the page. Offline, a navigation gets the precached `OFFLINE_PAGE` instead (sw.ts).
+ * Static assets, images, fonts and `_next/data` stay with the defaults.
  */
-export const SIGNED_IN_CACHES: readonly string[] = ['others', 'apis', 'cross-origin'];
+export const pageNetworkOnly: RuntimeCaching = {
+  matcher: ({ url, request, sameOrigin }: RouteMatchCallbackOptions) => sameOrigin && isPageRequest(request, url),
+  handler: new NetworkOnly(),
+};
+
+/** The page a navigation gets when the network is down: static, precached at build (next.config.js). */
+export const OFFLINE_PAGE = '/~offline';
+
+/** serwist's fallback for a document the network could not fetch: `OFFLINE_PAGE`. */
+export const offlineFallback: PrecacheFallbackEntry = {
+  url: OFFLINE_PAGE,
+  matcher: ({ request }: HandlerDidErrorCallbackParam) => request.destination === 'document',
+};
+
+/** `defaults` with the API and page rules ahead of them: the first rule that matches a request handles it. */
+export function withNetworkOnly(defaults: readonly RuntimeCaching[]): RuntimeCaching[] {
+  return [apiNetworkOnly, pageNetworkOnly, ...defaults];
+}
+
+/**
+ * The caches the defaults could have filled with the API's reads or a page's server render before
+ * `apiNetworkOnly` and `pageNetworkOnly` existed: "others" (same origin), "apis" (same-origin `/api/`),
+ * "cross-origin" (a baseUrl elsewhere), and the page caches (HTML, RSC and RSC prefetch).
+ */
+export const SIGNED_IN_CACHES: readonly string[] = [
+  'others',
+  'apis',
+  'cross-origin',
+  'pages',
+  'pages-rsc',
+  'pages-rsc-prefetch',
+];
 
 /**
  * What a page posts to its worker (`navigator.serviceWorker.controller.postMessage`) when the user

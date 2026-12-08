@@ -2,9 +2,14 @@
 // The security headers come from zephyrex's middleware (security.headers in the config);
 // zephyrexNextConfig adds what only next.config can: no X-Powered-By, nosniff on static files.
 const { zephyrexNextConfig } = require('zephyrex/next-config');
+const { randomUUID } = require('node:crypto');
+// The offline page a navigation gets when the network is down (src/app/~offline, OFFLINE_PAGE in
+// src/app/swRoutes.ts): precached at install, with a revision per build so a new build replaces it.
+const OFFLINE_PAGE = '/~offline';
 const withSerwist = require('@serwist/next').default({
   swSrc: 'src/app/sw.ts',
   swDest: 'public/sw.js',
+  additionalPrecacheEntries: [{ url: OFFLINE_PAGE, revision: randomUUID() }],
   disable: process.env.NODE_ENV === 'development',
 });
 

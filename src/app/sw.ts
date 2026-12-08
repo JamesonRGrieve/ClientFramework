@@ -2,7 +2,7 @@
 import { defaultCache } from '@serwist/next/worker';
 import { type PrecacheEntry, Serwist, type SerwistGlobalConfig } from 'serwist';
 import type { JsonValue } from 'zephyrex';
-import { isSignedOutMessage, isSignOut, SIGNED_IN_CACHES, withApiNetworkOnly } from './swRoutes';
+import { isSignedOutMessage, isSignOut, offlineFallback, SIGNED_IN_CACHES, withNetworkOnly } from './swRoutes';
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -22,7 +22,7 @@ declare const self: WorkerGlobalScope & {
   addEventListener: (type: 'activate' | 'fetch' | 'message', listener: (event: WaitableEvent) => void) => void;
 };
 
-/** Empties the caches that may hold the signed-in user's API reads. */
+/** Empties the caches that may hold the signed-in user's API reads or pages. */
 async function dropSignedInCaches(): Promise<void> {
   await Promise.all(SIGNED_IN_CACHES.map(async (name) => caches.delete(name)));
 }
@@ -52,8 +52,10 @@ const serwist = new Serwist({
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: true,
-  // The API's reads go to the network only; serwist's defaults would keep them (swRoutes.ts).
-  runtimeCaching: withApiNetworkOnly(defaultCache),
+  // The API's reads and the app's pages go to the network only; serwist's defaults would keep them
+  // (swRoutes.ts). A navigation the network fails gets the precached offline page.
+  runtimeCaching: withNetworkOnly(defaultCache),
+  fallbacks: { entries: [offlineFallback] },
 });
 
 serwist.addEventListeners();

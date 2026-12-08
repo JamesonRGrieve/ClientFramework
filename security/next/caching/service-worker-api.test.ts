@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 /**
- * The service worker never caches the API's reads.
+ * The service worker never caches the API's reads or the app's pages.
  *
- * Security invariant: a signed-in user's data read from the API (`/v1/user`, the data export at
- * `/v1/privacy/export`, GraphQL) is never written to Cache Storage, where it would outlive sign-out
- * and be served from there when the network fails. serwist's defaultCache does exactly that in
- * production for every same-origin GET outside `/api/` (NetworkFirst, "others"), and the API is
- * same-origin at `/v1` and `/graphql`. So the template's worker puts a NetworkOnly rule for the API
- * ahead of the defaults, and empties the caches the defaults filled when it takes over and when the
- * user signs out (the sign-out page, or a message from the page).
+ * Security invariant: a signed-in user's data, read from the API (`/v1/user`, the data export at
+ * `/v1/privacy/export`, GraphQL) or rendered into a page by the server (a navigation, the App
+ * Router's RSC fetch), is never written to Cache Storage, where it would outlive sign-out and be
+ * served from there when the network fails, on a shared device to whoever comes next. serwist's
+ * defaultCache does exactly that in production: NetworkFirst for every same-origin GET outside
+ * `/api/` ("others"), and for pages ("pages", "pages-rsc", "pages-rsc-prefetch"); the API is
+ * same-origin at `/v1` and `/graphql`. So the template's worker puts NetworkOnly rules for the API
+ * and for pages ahead of the defaults, answers a navigation the network fails with a precached
+ * offline page, and empties the caches the defaults filled when it takes over and when the user
+ * signs out (the sign-out page, or a message from the page).
  *
  * The rules are walked as serwist routes them: in order, the first whose method and matcher fit
  * the request handles it. The worker itself is loaded with a stand-in scope, so its listeners are
@@ -21,14 +24,19 @@ import {
   apiNetworkOnly,
   isSignedOutMessage,
   isSignOut,
+  OFFLINE_PAGE,
+  offlineFallback,
+  pageNetworkOnly,
   SIGNED_IN_CACHES,
   SIGNED_OUT_MESSAGE,
-  withApiNetworkOnly,
+  withNetworkOnly,
 } from '../../../src/app/swRoutes';
+import { sourceText } from '../../sourceFiles';
 
 const ORIGIN = 'https://app.example';
+const TEAM = `${ORIGIN}/team`;
 /** The caches the worker empties, sorted. */
-const DROPPED = ['apis', 'cross-origin', 'others'];
+const DROPPED = ['apis', 'cross-origin', 'others', 'pages', 'pages-rsc', 'pages-rsc-prefetch'];
 
 /** Node has no ExtendableEvent: an Event whose waitUntil collects what it is given. */
 class WorkerEvent extends Event {
@@ -45,11 +53,34 @@ class WorkerEvent extends Event {
   }
 }
 
+/** How a browser would send the GET: a navigation, the router's RSC fetch, or a plain fetch. */
+type Kind = 'navigate' | 'rsc' | 'prefetch' | 'fetch';
+
+/**
+ * A GET of `href` as a browser sends it. Node's Request refuses `mode: 'navigate'` and sets no
+ * destination, so a navigation's mode and destination are set on the request itself.
+ */
+function requestFor(href: string, kind: Kind = 'fetch'): Request {
+  const headers: Record<string, string> = {};
+  if (kind === 'rsc' || kind === 'prefetch') {
+    headers.RSC = '1';
+  }
+  if (kind === 'prefetch') {
+    headers['Next-Router-Prefetch'] = '1';
+  }
+  const request = new Request(href, { headers });
+  if (kind === 'navigate') {
+    Object.defineProperty(request, 'mode', { value: 'navigate' });
+    Object.defineProperty(request, 'destination', { value: 'document' });
+  }
+  return request;
+}
+
 /** The first rule that would handle a GET of `href` from a page on ORIGIN. */
-function ruleFor(rules: readonly RuntimeCaching[], href: string): RuntimeCaching {
+function ruleFor(rules: readonly RuntimeCaching[], href: string, kind: Kind = 'fetch'): RuntimeCaching {
   const url = new URL(href);
   const sameOrigin = url.origin === ORIGIN;
-  const request = new Request(url);
+  const request = requestFor(href, kind);
   const event = new WorkerEvent('fetch', request);
   const found = rules.find((rule) => {
     if ((rule.method ?? 'GET') !== 'GET') {
@@ -81,13 +112,13 @@ vi.hoisted(() => {
 
 // The worker's Serwist, recorded instead of run: its options are what the test checks.
 const built = vi.hoisted(() => {
-  const options: { runtimeCaching?: RuntimeCaching[] }[] = [];
+  const options: { runtimeCaching?: RuntimeCaching[]; fallbacks?: object }[] = [];
   return { options };
 });
 vi.mock('serwist', async (actual) => ({
   ...(await actual<Record<string, object>>()),
   Serwist: class {
-    constructor(options: { runtimeCaching?: RuntimeCaching[] }) {
+    constructor(options: { runtimeCaching?: RuntimeCaching[]; fallbacks?: object }) {
       built.options.push(options);
     }
     addEventListeners(): void {
@@ -140,8 +171,12 @@ beforeEach(() => {
 });
 
 describe('service worker runtime caching', () => {
-  it("serwist's production defaults alone would cache the API (the hazard this guards)", () => {
-    expect(ruleFor(defaults, `${ORIGIN}/v1/user`).handler).not.toBeInstanceOf(NetworkOnly);
+  it.each<[string, Kind]>([
+    [`${ORIGIN}/v1/user`, 'fetch'],
+    [TEAM, 'navigate'],
+    [TEAM, 'rsc'],
+  ])("serwist's production defaults alone would cache %s (%s), the hazard this guards", (href, kind) => {
+    expect(ruleFor(defaults, href, kind).handler).not.toBeInstanceOf(NetworkOnly);
   });
 
   it.each([
@@ -150,24 +185,64 @@ describe('service worker runtime caching', () => {
     `${ORIGIN}/v1/user-notifications?limit=20`,
     `${ORIGIN}/graphql`,
     'https://api.example/v1/user',
-  ])('%s goes to the network only', (href) => {
-    expect(ruleFor(withApiNetworkOnly(defaults), href).handler).toBeInstanceOf(NetworkOnly);
+  ])('the API read %s goes to the network only', (href) => {
+    expect(ruleFor(withNetworkOnly(defaults), href)).toBe(apiNetworkOnly);
   });
 
-  it("leaves the app's own pages and assets to the defaults", () => {
-    const rules = withApiNetworkOnly(defaults);
-    expect(ruleFor(rules, `${ORIGIN}/icons/icon-192.png`).handler).not.toBeInstanceOf(NetworkOnly);
-    expect(ruleFor(rules, `${ORIGIN}/v1docs`).handler).not.toBeInstanceOf(NetworkOnly);
+  it.each<[string, Kind]>([
+    [TEAM, 'navigate'],
+    [ORIGIN, 'navigate'],
+    [TEAM, 'rsc'],
+    [TEAM, 'prefetch'],
+    [`${TEAM}?_rsc=1x2y`, 'fetch'],
+  ])('the page %s (%s) goes to the network only', (href, kind) => {
+    expect(ruleFor(withNetworkOnly(defaults), href, kind)).toBe(pageNetworkOnly);
   });
 
-  it("the template worker's Serwist takes the API rule first, then serwist's defaults", () => {
+  it.each([
+    [`${ORIGIN}/_next/static/chunks/app-1a2b.js`, 'next-static-js-assets'],
+    [`${ORIGIN}/icons/icon-192.png`, 'static-image-assets'],
+    [`${ORIGIN}/fonts/inter.woff2`, 'static-font-assets'],
+    [`${ORIGIN}/_next/data/build1/docs.json`, 'next-data'],
+  ])("leaves the static asset %s to serwist's %s cache", (href, cacheName) => {
+    expect(ruleFor(withNetworkOnly(defaults), href).handler).toHaveProperty('cacheName', cacheName);
+  });
+
+  it("the template worker's Serwist takes the API and page rules first, then serwist's defaults", () => {
     expect(built.options).toHaveLength(1);
-    expect(built.options[0]?.runtimeCaching).toEqual([apiNetworkOnly, ...defaults]);
+    expect(built.options[0]?.runtimeCaching).toEqual([apiNetworkOnly, pageNetworkOnly, ...defaults]);
+  });
+});
+
+describe('a navigation the network fails gets the offline page', () => {
+  it('the worker falls back to the offline page', () => {
+    expect(built.options[0]?.fallbacks).toEqual({ entries: [offlineFallback] });
+    expect(offlineFallback.url).toBe(OFFLINE_PAGE);
+  });
+
+  it.each<[Kind, boolean]>([
+    ['navigate', true],
+    ['rsc', false],
+    ['fetch', false],
+  ])('for a %s request: %s', (kind, expected) => {
+    const request = requestFor(TEAM, kind);
+    const event = new WorkerEvent('fetch', request);
+    expect(offlineFallback.matcher({ request, event, error: new Error('offline') })).toBe(expected);
+  });
+
+  it('the build precaches the offline page, with a revision per build (next.config.js)', () => {
+    const config = sourceText('next.config.js');
+    expect(config).toContain(`const OFFLINE_PAGE = '${OFFLINE_PAGE}';`);
+    expect(config).toContain('additionalPrecacheEntries: [{ url: OFFLINE_PAGE, revision: randomUUID() }]');
+  });
+
+  it('the offline page is a static page of the app', () => {
+    expect(sourceText(`src/app${OFFLINE_PAGE}/page.tsx`)).toContain("export const dynamic = 'force-static';");
   });
 });
 
 describe('the worker empties the caches the defaults filled', () => {
-  it('names the caches the defaults write API reads to', () => {
+  it('names the caches the defaults write API reads and pages to', () => {
     expect([...SIGNED_IN_CACHES].sort()).toEqual(DROPPED);
   });
 
