@@ -31,7 +31,11 @@ const showing = (team: Record<string, unknown>): object => ({
 const naming = (where: 'sidebar' | 'members'): object =>
   where === 'sidebar'
     ? { props: { children: { props: { sidebar: { props: { teamId: expect.anything() } } } } } }
-    : { props: { children: { props: { children: [{}, { props: { children: { props: { teamId: expect.anything() } } } }] } } } };
+    : {
+        props: {
+          children: { props: { children: [{}, { props: { children: { props: { teamId: expect.anything() } } } }] } },
+        },
+      };
 
 describe('TeamPage', () => {
   it("renders the 'team' page slots, with the team in the sidebar and its members in the page", async () => {

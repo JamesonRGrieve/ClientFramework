@@ -28,7 +28,9 @@ describe('useCookiePreference', () => {
   afterEach(clearCookie);
 
   it('starts from the initial value, shows it as a class on the body and remembers it', () => {
-    const { result } = renderHook(() => useCookiePreference({ cookieName: COOKIE, defaults: DEFAULTS, initialValue: 'bright' }));
+    const { result } = renderHook(() =>
+      useCookiePreference({ cookieName: COOKIE, defaults: DEFAULTS, initialValue: 'bright' }),
+    );
     expect(result.current.current).toBe('bright');
     expect(result.current.options).toEqual(DEFAULTS);
     expect(document.body).toHaveClass('bright');
@@ -42,7 +44,9 @@ describe('useCookiePreference', () => {
 
   it('keeps the choice stored in the cookie over the initial value', () => {
     document.cookie = `${COOKIE}=muted; path=/`;
-    const { result } = renderHook(() => useCookiePreference({ cookieName: COOKIE, defaults: DEFAULTS, initialValue: 'bright' }));
+    const { result } = renderHook(() =>
+      useCookiePreference({ cookieName: COOKIE, defaults: DEFAULTS, initialValue: 'bright' }),
+    );
     expect(result.current.current).toBe('muted');
     expect(document.body).toHaveClass('muted');
   });
@@ -50,14 +54,18 @@ describe('useCookiePreference', () => {
   it('ignores a stored value that is not one of the options, rather than making it a class', () => {
     // A cookie is the browser's to change: one with a space would throw in classList.add.
     document.cookie = `${COOKIE}=${encodeURIComponent('not an option')}; path=/`;
-    const { result } = renderHook(() => useCookiePreference({ cookieName: COOKIE, defaults: DEFAULTS, initialValue: 'bright' }));
+    const { result } = renderHook(() =>
+      useCookiePreference({ cookieName: COOKIE, defaults: DEFAULTS, initialValue: 'bright' }),
+    );
     expect(result.current.current).toBe('bright');
     expect(document.body.className).toBe('bright');
     expect(document.cookie).toContain(`${COOKIE}=bright`);
   });
 
   it('switches the class and the cookie to a new choice, removing the old class', () => {
-    const { result } = renderHook(() => useCookiePreference({ cookieName: COOKIE, defaults: DEFAULTS, initialValue: 'calm' }));
+    const { result } = renderHook(() =>
+      useCookiePreference({ cookieName: COOKIE, defaults: DEFAULTS, initialValue: 'calm' }),
+    );
     act(() => {
       result.current.setCurrent('muted');
     });
@@ -68,7 +76,9 @@ describe('useCookiePreference', () => {
   });
 
   it('changes nothing when set to a value that is not one of the options', () => {
-    const { result } = renderHook(() => useCookiePreference({ cookieName: COOKIE, defaults: DEFAULTS, initialValue: 'calm' }));
+    const { result } = renderHook(() =>
+      useCookiePreference({ cookieName: COOKIE, defaults: DEFAULTS, initialValue: 'calm' }),
+    );
     act(() => {
       result.current.setCurrent('loud');
     });
