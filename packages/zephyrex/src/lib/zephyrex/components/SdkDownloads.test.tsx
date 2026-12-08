@@ -35,7 +35,7 @@ const serve = (status: number, body: { sdks: Sdk[] } | { detail: string }): void
       Promise.resolve(
         url.endsWith(SDK_LIST_PATH)
           ? new Response(JSON.stringify(body), { status })
-          : new Response('{}', { status: HTTP_OK }),
+          : new Response(url.endsWith('/v1/extension') ? '{"extensions":[]}' : '{}', { status: HTTP_OK }),
       ),
     ),
   );

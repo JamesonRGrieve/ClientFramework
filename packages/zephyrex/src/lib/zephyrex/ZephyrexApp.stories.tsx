@@ -152,3 +152,32 @@ export const RateLimited: Story = {
     await expect(await within(canvasElement).findByText(/Too many requests/)).toBeInTheDocument();
   },
 };
+
+/**
+ * The server's extension list fails: the page still loads, and one banner at the foot of the window
+ * says the app couldn't learn which features this server runs, with the reason and a way to try again.
+ */
+export const ExtensionsFailed: Story = {
+  decorators: [withSignedIn],
+  parameters: {
+    msw: {
+      handlers: [
+        http.get(USER, () =>
+          HttpResponse.json({ user: { id: 'u1', email: 'ada@example.com', display_name: 'Ada Lovelace' } }),
+        ),
+        http.get('*/v1/notifications', () => HttpResponse.json({ notifications: [] })),
+        http.get('*/v1/extension', () => HttpResponse.json({ detail: 'Bad gateway' }, { status: 502 })),
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('Signed in as Ada Lovelace.')).toBeInTheDocument();
+    const banner = await canvas.findByText('The list of features this server runs could not be loaded.', undefined, {
+      timeout: 10_000,
+    });
+    await expect(banner).toBeInTheDocument();
+    await expect(canvas.getAllByText('The list of features this server runs could not be loaded.')).toHaveLength(1);
+    await expect(canvas.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  },
+};
