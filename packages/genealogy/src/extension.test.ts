@@ -22,4 +22,8 @@ describe('genealogyExtension', () => {
     expect(createGenealogyExtension({ tree: 'People' }).navItems).toEqual([{ title: 'People', url: PATH }]);
     expect(createGenealogyExtension().providers).toHaveLength(1);
   });
+
+  it('keeps its pages behind sign-in', () => {
+    expect(genealogyExtension.privateRoutes).toEqual(['/genealogy']);
+  });
 });

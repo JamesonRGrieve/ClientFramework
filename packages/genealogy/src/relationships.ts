@@ -16,12 +16,21 @@ import type { AppTie } from './options';
 export interface RelationshipLine {
   /** The rows behind the line; deleting the line deletes all of them, each guarded by its version. */
   relationships: Relationship[];
-  relativeId: string;
-  /** "Parent", "Child", "Partner", "Sibling", "Friend", "Acquaintance", or the raw kind for another extension's. */
+  /** The relative's person id; null when that end of the tie is not a person (another extension's record). */
+  relativeId: string | null;
+  /**
+   * "Parent", "Child", "Partner", "Sibling", "Friend", "Acquaintance", the raw kind for another
+   * extension's, or RELATED for a tie stored with no kind.
+   */
   role: string;
   /** The discriminator (e.g. "adopted", "marriage"), when one is recorded. */
   detail: string | null;
 }
+
+/** The role of a tie stored with no kind. */
+export const RELATED = 'Related';
+/** Who a line names when the other end of the tie is not a person in the tree. */
+export const NOT_A_PERSON = 'Not a person in this tree';
 
 /** What a relative of a symmetric kind is, from either end. */
 const SYMMETRIC_ROLES: [string, string][] = [
@@ -57,9 +66,9 @@ export function relationshipLines(
     ...ROLE_AS_OBJECT,
     ...ties.map((tie): [string, string] => [tie.kind, tie.subjectRelative]),
   ]);
-  const add = (row: Relationship, relativeId: string, roles: Map<string, string>): void => {
-    const symmetric = SYMMETRIC.has(row.kind);
-    const key = symmetric ? `${row.kind}|${row.discriminator ?? ''}|${relativeId}` : row.id;
+  const add = (row: Relationship, relativeId: string | null, roles: Map<string, string>): void => {
+    const symmetric = row.kind !== null && relativeId !== null && SYMMETRIC.has(row.kind);
+    const key = symmetric ? `${row.kind ?? ''}|${row.discriminator ?? ''}|${relativeId}` : row.id;
     const existing = lines.get(key);
     if (existing !== undefined) {
       existing.relationships.push(row);
@@ -68,7 +77,7 @@ export function relationshipLines(
     lines.set(key, {
       relationships: [row],
       relativeId,
-      role: roles.get(row.kind) ?? row.kind,
+      role: row.kind === null ? RELATED : (roles.get(row.kind) ?? row.kind),
       detail: row.discriminator,
     });
   };

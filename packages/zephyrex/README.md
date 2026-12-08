@@ -36,8 +36,11 @@ export default config;
 ```
 
 Sessions are the server's HttpOnly cookies (`zx_session`, plus `zx_csrf` for writes), so the API must be
-same-origin. The middleware proxies `/v1/*` and `/graphql` to the upstream at runtime, so the app's
-middleware matcher must include those paths (`'/v1/:path*'`, `'/graphql'`). Leave `upstreamUrl` unset
+same-origin. The middleware proxies `/v1/*`, `/graphql` and the server's `/healthz` to the upstream at
+runtime, so the app's middleware matcher must include those paths (`'/v1/:path*'`, `'/graphql'`,
+`'/healthz'`). `/health` stays the app's own: probe the server's `/healthz`; `/readyz` on the server
+directly, from inside the network, never through the app (its failure body names internal problems,
+so it is not proxied), and never the app's `/health`. Leave `upstreamUrl` unset
 to take `API_URI` from the environment at runtime; set it only to pin one upstream in code.
 
 An app that serves the API in-process can use `baseUrl: '/api'` instead. For OAuth sign-in, allow
@@ -170,6 +173,12 @@ export const myExtension: ZephyrexClientExtension = {
   },
 };
 ```
+
+An extension whose pages need a signed-in user lists their path prefixes in `privateRoutes`, e.g.
+`privateRoutes: ['/oauth']`. They join the app's `auth.privateRoutes`: a signed-out visit is sent to
+sign in and brought back to the same path and query, and robots.txt (when on) disallows them. An app
+can add routes but can't unlist one an extension guards. An app that already lists the same prefix
+keeps working; the two merge.
 
 A nav entry's `role` (`'admin'` or `'superadmin'`) shows it only to someone holding that role in the
 active team, as `RequireRole` decides, and hides its children with it. `'root'` shows it only to the

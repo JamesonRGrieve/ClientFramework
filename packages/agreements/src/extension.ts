@@ -13,6 +13,7 @@ export function AgreementsRoute(): ReactElement {
 /** The agreements client extension with its page and menu entry, for an app's `extensions`. */
 export const agreementsExtension: ZephyrexClientExtension = {
   ...registered,
+  privateRoutes: [AGREEMENTS_PATH],
   pages: [{ path: AGREEMENTS_PATH, component: AgreementsRoute }],
   navItems: [{ title: 'Agreements', url: AGREEMENTS_PATH }],
 };

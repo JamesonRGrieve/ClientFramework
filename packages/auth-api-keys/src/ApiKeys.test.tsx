@@ -12,6 +12,10 @@ const HTTP_PRECONDITION_FAILED = 412;
 const HTTP_UNPROCESSABLE = 422;
 
 const json = (body: object, status = HTTP_OK): Response => new Response(JSON.stringify(body), { status });
+/** The shell's read of the server's extensions: this server runs none, so no extensions banner shows. */
+const isExtensionList = (input: RequestInfo | URL): boolean =>
+  (input instanceof Request ? input.url : input.toString()).endsWith('/v1/extension');
+const NO_EXTENSIONS = { extensions: [] };
 
 const renderKeys = (): ReturnType<typeof render> =>
   render(
@@ -41,6 +45,9 @@ describe('ApiKeys', () => {
       'fetch',
       vi.fn(async (url: string, init?: RequestInit) => {
         calls.push({ url, init });
+        if (isExtensionList(url)) {
+          return Promise.resolve(json(NO_EXTENSIONS));
+        }
         if (url === `${ENDPOINT}/issue`) {
           keys = [...keys, { id: 'k3', name: 'Deploy', created_at: '2026-09-30T00:00:00Z' }];
           return Promise.resolve(json({ id: 'k3', name: 'Deploy', key: 'zx_raw_key_3' }));
@@ -135,7 +142,9 @@ describe('ApiKeys', () => {
       Promise.resolve(
         url === `${ENDPOINT}/issue`
           ? json({ detail: 'API key limit reached' }, HTTP_UNPROCESSABLE)
-          : json({ api_keys: [], pagination: { has_more: false } }),
+          : isExtensionList(url)
+            ? json(NO_EXTENSIONS)
+            : json({ api_keys: [], pagination: { has_more: false } }),
       ),
     );
     const user = userEvent.setup();

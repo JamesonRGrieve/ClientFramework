@@ -15,10 +15,12 @@ import { GENEALOGY_PATH } from './routes';
 export function createGenealogyExtension(options: Partial<GenealogyOptions> = {}): ZephyrexClientExtension {
   const named = { ...FAMILY_TREE, ...options };
   // Renders the client provider rather than calling into it, so the config can be built on the server.
+  // biome-ignore lint/correctness/noComponentHookFactories: Created once per call of this config-time factory, not per render, so its identity is stable.
   const Options = ({ children }: { children: ReactNode }): ReactElement =>
     createElement(GenealogyOptionsProvider, { options: named }, children);
   return {
     ...registered,
+    privateRoutes: [GENEALOGY_PATH],
     pages: [
       { path: GENEALOGY_PATH, component: GenealogyPage },
       { path: `${GENEALOGY_PATH}/:personId`, component: PersonPage },

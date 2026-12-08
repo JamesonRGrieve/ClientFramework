@@ -21,6 +21,10 @@ const fakeServer = (initial: Method[]): { fetchMock: Mock; writes: string[] } =>
   const writes: string[] = [];
   const json = (body: object): Response => new Response(JSON.stringify(body), { status: HTTP_OK });
   const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
+    if (url.endsWith('/v1/extension')) {
+      // The shell's read of the server's extensions: it runs none, so no extensions banner shows.
+      return Promise.resolve(json({ extensions: [] }));
+    }
     const [path = ''] = url.replace(`${SERVER}/v1/user/mfa`, '').split('?');
     const method = init.method ?? 'GET';
     if (method !== 'GET') {

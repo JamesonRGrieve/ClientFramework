@@ -9,5 +9,6 @@ import { NotificationsPage } from './NotificationsPage';
  */
 export const authNotificationsExtension: ZephyrexClientExtension = {
   ...registered,
+  privateRoutes: [NOTIFICATIONS_URL],
   pages: [{ path: NOTIFICATIONS_URL, component: NotificationsPage }],
 };

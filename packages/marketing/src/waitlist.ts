@@ -232,7 +232,7 @@ export function createWaitlistRoute(options: WaitlistRouteOptions): { POST: (req
     return true;
   };
 
-  const POST = async (request: Request): Promise<Response> => {
+  const handlePost = async (request: Request): Promise<Response> => {
     const entry = readEntry(EntryBody.safeParse(await request.json().catch(() => null)), interests);
     if ('problem' in entry) {
       return refusal(STATUS.unusable, entry.problem);
@@ -264,5 +264,5 @@ export function createWaitlistRoute(options: WaitlistRouteOptions): { POST: (req
     return Response.json({ ok: true }, { status: STATUS.accepted });
   };
 
-  return { POST };
+  return { POST: handlePost };
 }

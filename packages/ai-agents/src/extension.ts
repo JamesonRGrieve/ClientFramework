@@ -10,6 +10,7 @@ import { AGENTS_PATH, PROJECTS_PATH } from './routes';
 /** The AI agents client extension with its pages and menu entries, for an app's `extensions`. */
 export const aiAgentsExtension: ZephyrexClientExtension = {
   ...registered,
+  privateRoutes: [AGENTS_PATH, PROJECTS_PATH],
   pages: [
     { path: AGENTS_PATH, component: AgentsPage },
     { path: `${AGENTS_PATH}/:agentId`, component: AgentPage },

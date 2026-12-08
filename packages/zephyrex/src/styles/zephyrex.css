@@ -181,7 +181,7 @@
     max-width: none;
   }
 
-  @media (width >= 1400px) {
+  @media (width >= --theme(--container-max-width)) {
     max-width: var(--container-max-width);
   }
 }

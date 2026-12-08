@@ -120,36 +120,24 @@ export const ServerError: Story = {
   },
 };
 
-/** The 429s the rate-limited story has answered since it loaded. */
-const limited = { count: 0 };
-/** The tries the client makes on a 429 before it gives up: the first and its 3 retries. */
-const CLIENT_TRIES = 4;
-
 /**
- * Rate limited: the client retries at once (Retry-After 0), gives up on the last answer's 30 s,
- * and the app-wide banner counts that down.
+ * Rate limited: the server answers 429 with Retry-After 30. A read is never retried in the client
+ * (lib/api/rateLimit), so that first answer stands: its 30 s reaches the app-wide banner, which
+ * counts it down, and the account read fails with it.
  */
 export const RateLimited: Story = {
   decorators: [withSignedIn],
-  loaders: [
-    async (): Promise<Record<string, never>> => {
-      limited.count = 0;
-      return Promise.resolve({});
-    },
-  ],
   parameters: {
     msw: {
       handlers: [
-        http.get(USER, () => {
-          limited.count += 1;
-          const retryAfter = limited.count < CLIENT_TRIES ? '0' : '30';
-          return HttpResponse.json({ detail: 'Slow down' }, { status: 429, headers: { 'Retry-After': retryAfter } });
-        }),
+        http.get(USER, () => HttpResponse.json({ detail: 'Slow down' }, { status: 429, headers: { 'Retry-After': '30' } })),
       ],
     },
   },
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByText(/Too many requests/)).toBeInTheDocument();
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(/Too many requests\. Retrying in 30s/)).toBeInTheDocument();
+    await expect(await canvas.findByText(/The server is busy\. Try again in 30 seconds\./)).toBeInTheDocument();
   },
 };
 

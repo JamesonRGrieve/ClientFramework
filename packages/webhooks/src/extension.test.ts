@@ -15,4 +15,8 @@ describe('webhooksExtension', () => {
     ]);
     expect(webhooksExtension.navItems).toEqual([{ title: 'Webhooks', url: '/webhooks' }]);
   });
+
+  it('keeps its pages behind sign-in', () => {
+    expect(webhooksExtension.privateRoutes).toEqual(['/webhooks']);
+  });
 });

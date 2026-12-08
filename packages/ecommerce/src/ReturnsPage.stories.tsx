@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
 import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
-import { ecommerceHandlers } from './ecommerce.mocks';
+import { ecommerceHandlers, storeFixture } from './ecommerce.mocks';
 import { ReturnsPage } from './ReturnsPage';
 
 const meta: Meta<typeof ReturnsPage> = {
@@ -15,3 +15,16 @@ export default meta;
 type Story = StoryObj<typeof ReturnsPage>;
 
 export const OneReturn: Story = {};
+
+// A return the server holds no reason for.
+const unexplained = storeFixture();
+export const NoReasonGiven: Story = {
+  parameters: {
+    msw: {
+      handlers: ecommerceHandlers({
+        ...unexplained,
+        returns: unexplained.returns.map((storeReturn) => ({ ...storeReturn, reason: null })),
+      }),
+    },
+  },
+};

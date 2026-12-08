@@ -4,7 +4,16 @@
 export { rotaExtension } from './extension';
 export { RotaPage } from './RotaPage';
 export { ROTA_PATH } from './routes';
-export { ROTA_ENDPOINT, ROTA_NIGHT_ENDPOINT, useMyRotas, useRotaActions, useSchedule, useSwaps } from './rotaApi';
+export {
+  ROTA_ENDPOINT,
+  ROTA_NIGHT_ENDPOINT,
+  SWAP_ANSWERED,
+  SWAP_CHANGED_HANDS,
+  useMyRotas,
+  useRotaActions,
+  useSchedule,
+  useSwaps,
+} from './rotaApi';
 export type { RotaActions } from './rotaApi';
 export {
   cycleNightLabel,
