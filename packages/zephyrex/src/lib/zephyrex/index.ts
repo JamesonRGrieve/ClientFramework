@@ -43,6 +43,7 @@ export {
   useHasSession,
   useMayAsk,
   useProtectedKey,
+  useRead,
   useUser,
   useRole,
   useTeams,
@@ -56,7 +57,7 @@ export {
   ADMIN_ROLE_ID,
   SUPERADMIN_ROLE_ID,
 } from './hooks';
-export type { User, Role, Team, TeamMembership, ServerExtension, Provider, Notification } from './hooks';
+export type { User, Role, Team, TeamMembership, ServerExtension, Provider, Notification, UseReadOptions } from './hooks';
 export type { RoleGate, RoleFlags } from './roleGate';
 export { activeTeamId, setActiveTeam } from './cookies';
 

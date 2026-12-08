@@ -3,7 +3,7 @@
 
 import { hasSession } from '@zephyrex/auth';
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from 'react';
-import useSWR, { type SWRResponse, useSWRConfig } from 'swr';
+import useSWR, { type SWRConfiguration, type SWRResponse, useSWRConfig } from 'swr';
 import { z } from 'zod';
 import { HTTP_STATUS } from '../api/httpStatus';
 import { ApiError, StaleWriteError, type Versioned, type ZephyrexClient } from './client';
@@ -62,6 +62,39 @@ export function useProtectedKey(path: string | null, params?: Record<string, str
   return mayAsk && path !== null ? client.url(path, params) : null;
 }
 
+export interface UseReadOptions<T> {
+  /** The query string, part of the key: `client.url(path, params)`. */
+  params?: Record<string, string>;
+  /** False to ask nothing yet (the read waits on something else). Default true. */
+  enabled?: boolean;
+  /** A route a signed-out page may read (health, a public catalogue). Default false. */
+  public?: boolean;
+  /** SWR's own options for this read. */
+  swr?: SWRConfiguration<T, Error>;
+}
+
+/**
+ * One read of `path`, cached by SWR under `client.url(path, params)`: the key `useProtectedKey`,
+ * `useList` and the packages' own hooks use, so a `mutate` of that key, or another hook reading it,
+ * shares the entry.
+ *
+ * A signed-out page asks nothing (`useMayAsk`), so a public page draws no 401s, unless the route is
+ * `public`; nothing is asked while `path` is null or `enabled` is false. `read` does the request,
+ * given the client, the path and the params: parse the answer there.
+ *
+ * For a paginated list route, `useList` reads every page and keeps the rows writable.
+ */
+export function useRead<T>(
+  path: string | null,
+  read: (client: ZephyrexClient, path: string, params?: Record<string, string>) => Promise<T>,
+  { params, enabled = true, public: open = false, swr }: UseReadOptions<T> = {},
+): SWRResponse<T, Error> {
+  const client = useClient();
+  const mayAsk = useMayAsk();
+  const key = enabled && path !== null && (open || mayAsk) ? client.url(path, params) : null;
+  return useSWR<T, Error>(key, async () => read(client, path ?? '', params), swr);
+}
+
 const optionalText = z.string().nullable().optional();
 
 // --- User ---
@@ -89,11 +122,7 @@ export type User = z.infer<typeof UserSchema>;
  * shell can call this on every page without drawing a 401 for a signed-out visitor.
  */
 export function useUser(): SWRResponse<User, Error> {
-  const client = useClient();
-  return useSWR<User, Error>(
-    useProtectedKey('/v1/user'),
-    async () => z.object({ user: UserSchema }).parse(await client.get('/v1/user')).user,
-  );
+  return useRead('/v1/user', async (client, path) => z.object({ user: UserSchema }).parse(await client.get(path)).user);
 }
 
 // --- Role ---
@@ -118,12 +147,10 @@ export interface Role extends RoleFlags {
  * memberships, not users, so this reads the team's members (GET /v1/team/{id}/user).
  */
 export function useRole(teamId: string | null = activeTeamId()): Role {
-  const client = useClient();
   const { data: user } = useUser();
-  const { data: members } = useSWR<TeamMembership[], Error>(
-    useProtectedKey(teamId === null ? null : `/v1/team/${teamId}/user`),
-    async () =>
-      z.object({ user_teams: z.array(TeamMembershipSchema) }).parse(await client.get(`/v1/team/${teamId}/user`)).user_teams,
+  const { data: members } = useRead(
+    teamId === null ? null : `/v1/team/${teamId}/user`,
+    async (client, path) => z.object({ user_teams: z.array(TeamMembershipSchema) }).parse(await client.get(path)).user_teams,
   );
   const roleId = members?.find((member) => member.user_id === user?.id)?.role_id ?? null;
   // ROOT is the account, not a team role: false while the user loads, and for any other account.
@@ -159,11 +186,10 @@ export const SYSTEM_TEAM_ID = 'FFFFFFFF-FFFF-FFFF-0000-FFFFFFFFFFFF';
  * active team is kept on one of them: a removed or missing one is replaced by the first.
  */
 export function useTeams(): SWRResponse<Team[], Error> {
-  const client = useClient();
-  return useSWR<Team[], Error>(useProtectedKey('/v1/team'), async () => {
+  return useRead('/v1/team', async (client, path) => {
     const teams = z
       .object({ teams: z.array(TeamSchema) })
-      .parse(await client.get('/v1/team'))
+      .parse(await client.get(path))
       .teams.filter((team) => team.id !== SYSTEM_TEAM_ID);
     const active = teamToActivate(
       teams.map((team) => team.id),
@@ -190,10 +216,9 @@ export function useSelectedTeam(teamId?: string): Team | null | undefined {
 }
 
 export function useTeam(id?: string): SWRResponse<Team, Error> {
-  const client = useClient();
-  return useSWR<Team, Error>(
-    useProtectedKey(id !== undefined && id !== '' ? `/v1/team/${id}` : null),
-    async () => z.object({ team: TeamSchema }).parse(await client.get(`/v1/team/${id}`)).team,
+  return useRead(
+    id !== undefined && id !== '' ? `/v1/team/${id}` : null,
+    async (client, path) => z.object({ team: TeamSchema }).parse(await client.get(path)).team,
   );
 }
 
@@ -250,10 +275,9 @@ const ProviderSchema = z.object({
 export type Provider = z.infer<typeof ProviderSchema>;
 
 export function useProviders(): SWRResponse<Provider[], Error> {
-  const client = useClient();
-  return useSWR<Provider[], Error>(
-    useProtectedKey('/v1/provider'),
-    async () => z.object({ providers: z.array(ProviderSchema) }).parse(await client.get('/v1/provider')).providers,
+  return useRead(
+    '/v1/provider',
+    async (client, path) => z.object({ providers: z.array(ProviderSchema) }).parse(await client.get(path)).providers,
   );
 }
 
@@ -326,12 +350,8 @@ export function toInbox(
  * Without a session nothing is asked, so a signed-out page draws no 401s.
  */
 export function useNotifications(): SWRResponse<Notification[], Error> {
-  const client = useClient();
-  return useSWR<Notification[], Error>(useProtectedKey('/v1/user-notifications'), async () => {
-    const [deliveries, notifications] = await Promise.all([
-      client.get('/v1/user-notifications'),
-      client.get('/v1/notifications'),
-    ]);
+  return useRead('/v1/user-notifications', async (client, path) => {
+    const [deliveries, notifications] = await Promise.all([client.get(path), client.get('/v1/notifications')]);
     return toInbox(
       z.object({ user_notifications: z.array(UserNotificationSchema) }).parse(deliveries).user_notifications,
       z.object({ notifications: z.array(NotificationSchema) }).parse(notifications).notifications,

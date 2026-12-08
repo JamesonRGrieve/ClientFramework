@@ -127,7 +127,11 @@ describe('useUpload', () => {
   });
 
   it('reports a step-up as such, and leaves the session as it was', async () => {
+    // A session of its own, so a post here can't be one another test's session already made.
+    document.cookie = 'zx_csrf=csrf-upload-step-up; path=/';
     const told = vi.fn();
+    const posted = vi.fn();
+    vi.stubGlobal('navigator', { ...navigator, serviceWorker: { controller: { postMessage: posted } } });
     window.addEventListener(SESSION_CHANGED_EVENT, told);
     const body = JSON.stringify({
       detail: { code: 'step_up_required', message: 'Sign in again', max_age_seconds: 900 },
@@ -136,6 +140,8 @@ describe('useUpload', () => {
     window.removeEventListener(SESSION_CHANGED_EVENT, told);
     expect(isStepUpRequired(error)).toBe(true);
     expect(told).not.toHaveBeenCalled();
+    // No purge either: the worker's cached answers belong to a session that still stands.
+    expect(posted).not.toHaveBeenCalled();
   });
 
   it('tells the page an ended session ended, as ZephyrexClient does', async () => {

@@ -4,7 +4,7 @@
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse } from 'swr';
 import { z } from 'zod';
-import { type Team, TeamSchema, useClient, useProtectedKey, useTeams, useUser } from '../../hooks';
+import { type Team, TeamSchema, useClient, useRead, useTeams, useUser } from '../../hooks';
 import { type GuardedSave, useGuardedSave } from '../../useGuardedSave';
 import {
   invitableRoles,
@@ -26,10 +26,9 @@ const ROLES_PATH = '/v1/role';
 
 /** The team's memberships, each with its user and role. */
 export function useTeamMembers(teamId: string | undefined): SWRResponse<Membership[], Error> {
-  const client = useClient();
-  return useSWR<Membership[], Error>(
-    useProtectedKey(teamId === undefined || teamId === '' ? null : membersPath(teamId)),
-    async () => MembershipsResponseSchema.parse(await client.get(membersPath(teamId ?? ''))).user_teams,
+  return useRead(
+    teamId === undefined || teamId === '' ? null : membersPath(teamId),
+    async (client, path) => MembershipsResponseSchema.parse(await client.get(path)).user_teams,
   );
 }
 
@@ -61,8 +60,7 @@ export function useTeammates(): SWRResponse<Person[], Error> {
 
 /** Every role the signed-in user can see: the system roles and their teams' own. */
 export function useRoles(): SWRResponse<Role[], Error> {
-  const client = useClient();
-  return useSWR<Role[], Error>(useProtectedKey(ROLES_PATH), async () => client.list(ROLES_PATH, 'roles', RoleSchema));
+  return useRead(ROLES_PATH, async (client, path) => client.list(path, 'roles', RoleSchema));
 }
 
 export interface TeamAccess {

@@ -4,7 +4,7 @@
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse } from 'swr';
 import { z } from 'zod';
-import { useClient, useProtectedKey } from './hooks';
+import { useClient, useProtectedKey, useRead } from './hooks';
 import type { ProviderExtensionLink, ProviderInstance } from './providerScope';
 import { type GuardedSave, useGuardedSave } from './useGuardedSave';
 
@@ -51,23 +51,20 @@ export type ProviderInstanceUsage = z.infer<typeof UsageSchema>;
 
 /** Which extensions each provider supports. */
 export function useProviderExtensionLinks(): SWRResponse<ProviderExtensionLink[], Error> {
-  const client = useClient();
-  return useSWR<ProviderExtensionLink[], Error>(
-    useProtectedKey(LINKS_PATH),
-    async () =>
-      z.object({ provider_extensions: z.array(ProviderExtensionLinkSchema) }).parse(await client.get(LINKS_PATH))
+  return useRead(
+    LINKS_PATH,
+    async (client, path) =>
+      z.object({ provider_extensions: z.array(ProviderExtensionLinkSchema) }).parse(await client.get(path))
         .provider_extensions,
   );
 }
 
 /** Every provider instance the signed-in user can see. */
 export function useProviderInstances(): SWRResponse<ProviderInstance[], Error> {
-  const client = useClient();
-  return useSWR<ProviderInstance[], Error>(
-    useProtectedKey(INSTANCES_PATH),
-    async () =>
-      z.object({ provider_instances: z.array(ProviderInstanceSchema) }).parse(await client.get(INSTANCES_PATH))
-        .provider_instances,
+  return useRead(
+    INSTANCES_PATH,
+    async (client, path) =>
+      z.object({ provider_instances: z.array(ProviderInstanceSchema) }).parse(await client.get(path)).provider_instances,
   );
 }
 

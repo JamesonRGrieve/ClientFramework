@@ -2,10 +2,10 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import useSWR, { type KeyedMutator } from 'swr';
+import type { KeyedMutator } from 'swr';
 import { z } from 'zod';
 import { StaleWriteError } from '../../../client';
-import { useClient, useProtectedKey } from '../../../hooks';
+import { useClient, useRead } from '../../../hooks';
 import { type Conflict, useGuardedSave } from '../../../useGuardedSave';
 import { type ProfileChanges, type UserProfile, UserProfileResponseSchema, UserProfileSchema } from './profileModel';
 
@@ -58,12 +58,12 @@ export interface ProfileState {
 export function useProfile(): ProfileState {
   const client = useClient();
   const [deleted, setDeleted] = useState(false);
-  const { data, error, isLoading, mutate } = useSWR<UserProfile, Error>(
-    useProtectedKey(PROFILE_ENDPOINT),
-    async () => UserProfileResponseSchema.parse(await client.get(PROFILE_ENDPOINT)).user,
+  const { data, error, isLoading, mutate } = useRead(
+    PROFILE_ENDPOINT,
+    async (reader, path) => UserProfileResponseSchema.parse(await reader.get(path)).user,
     // Once the account is deleted its session is gone too: asking again (on focus, say) would only
     // draw a 401. Paused, not dropped, so the profile stays until the page moves on.
-    { isPaused: () => deleted },
+    { swr: { isPaused: () => deleted } },
   );
 
   const write = useCallback(

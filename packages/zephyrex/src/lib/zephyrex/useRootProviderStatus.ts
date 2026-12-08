@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import useSWR, { type SWRResponse } from 'swr';
+import type { SWRResponse } from 'swr';
 import { z } from 'zod';
-import { useClient, useProtectedKey } from './hooks';
+import { useRead } from './hooks';
 
 export const ROOT_PROVIDER_STATUS_PATH = '/v1/provider/root/status';
 
@@ -55,9 +55,9 @@ export function rootProviderStatusQuery({ extension, health }: RootProviderStatu
 export function useRootProviderStatus(
   options: RootProviderStatusOptions = {},
 ): SWRResponse<RootProviderStatusResponse, Error> {
-  const client = useClient();
-  const query = rootProviderStatusQuery(options);
-  return useSWR<RootProviderStatusResponse, Error>(useProtectedKey(ROOT_PROVIDER_STATUS_PATH, query), async () =>
-    RootProviderStatusResponseSchema.parse(await client.get(ROOT_PROVIDER_STATUS_PATH, query)),
+  return useRead(
+    ROOT_PROVIDER_STATUS_PATH,
+    async (client, path, params) => RootProviderStatusResponseSchema.parse(await client.get(path, params)),
+    { params: rootProviderStatusQuery(options) },
   );
 }
