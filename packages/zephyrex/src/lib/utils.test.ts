@@ -4,8 +4,7 @@ import { cn } from './utils';
 
 describe('cn', () => {
   it('joins class names, leaving out the falsy ones', () => {
-    const hidden = false;
-    expect(cn('px-2', hidden && 'hidden', undefined, null, '', 'font-medium')).toBe('px-2 font-medium');
+    expect(cn('px-2', false, undefined, null, '', 'font-medium')).toBe('px-2 font-medium');
   });
 
   it('takes conditional objects and arrays, as clsx does', () => {

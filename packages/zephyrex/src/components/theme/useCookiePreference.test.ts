@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+// @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
+import type * as CookiesNext from 'cookies-next/client';
 import { setCookie } from 'cookies-next/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCookiePreference } from './useCookiePreference';
 
 // The real cookie writer, watched: the tests count how often the choice is written.
 vi.mock('cookies-next/client', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('cookies-next/client')>();
+  const actual = await importOriginal<typeof CookiesNext>();
   return { ...actual, setCookie: vi.fn(actual.setCookie) };
 });
 

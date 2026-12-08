@@ -33,19 +33,18 @@ describe('UserPage', () => {
     expect(await pagesFor([])).toMatchObject(holding({ signupOpen: false, waitlistPath: '/waitlist' }));
   });
 
-  it('links no waitlist that is not a page of this app', async () => {
-    vi.stubEnv('REGISTRATION_MODE', 'closed');
-    for (const elsewhere of ['https://example.com/waitlist', '//example.com/waitlist', 'waitlist', '']) {
+  it.each(['https://example.com/waitlist', '//example.com/waitlist', 'waitlist', ''])(
+    'links no waitlist that is not a page of this app (%j)',
+    async (elsewhere) => {
+      vi.stubEnv('REGISTRATION_MODE', 'closed');
       vi.stubEnv('SIGNUP_DISABLED_PATH', elsewhere);
       expect(await pagesFor([])).toMatchObject(holding({ signupOpen: false, waitlistPath: undefined }));
-    }
-  });
+    },
+  );
 
-  it('keeps sign-up open, with no waitlist, in the other modes', async () => {
+  it.each(['open', 'invite', 'sso', 'unknown'])('keeps sign-up open, with no waitlist, in mode %s', async (mode) => {
     vi.stubEnv('SIGNUP_DISABLED_PATH', '/waitlist');
-    for (const mode of ['open', 'invite', 'sso', 'unknown']) {
-      vi.stubEnv('REGISTRATION_MODE', mode);
-      expect(await pagesFor([])).toMatchObject(holding({ signupOpen: true, waitlistPath: undefined }));
-    }
+    vi.stubEnv('REGISTRATION_MODE', mode);
+    expect(await pagesFor([])).toMatchObject(holding({ signupOpen: true, waitlistPath: undefined }));
   });
 });

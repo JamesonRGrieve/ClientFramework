@@ -8,6 +8,12 @@ const PRIVATE = 'This server doesn’t publish its REST reference.';
 const UNCHECKED = 'Whether this server publishes its REST reference could not be checked.';
 const LINK = 'REST API Documentation';
 
+/** A request that never settles. */
+const unanswered = (): Promise<Response> =>
+  new Promise<Response>(() => {
+    // Never resolves or rejects: the check stays out.
+  });
+
 const renderPage = (): ReturnType<typeof render> =>
   render(
     <TestWrapper>
@@ -37,7 +43,7 @@ describe('ApiReferencePage', () => {
 
   it('says nothing about the reference while the check is still out', () => {
     // A request that never answers: the page has its heading and no verdict either way.
-    vi.stubGlobal('fetch', vi.fn().mockReturnValue(new Promise<Response>(() => undefined)));
+    vi.stubGlobal('fetch', vi.fn().mockReturnValue(unanswered()));
     const view = renderPage();
     expect(view.getByRole('heading', { level: 1, name: 'API reference' })).toBeInTheDocument();
     expect(view.queryByRole('link', { name: LINK })).toBeNull();

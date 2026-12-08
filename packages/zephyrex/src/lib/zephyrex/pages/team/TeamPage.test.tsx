@@ -27,13 +27,16 @@ const showing = (team: Record<string, unknown>): object => ({
   },
 });
 
+/** Matches any team id at all (held as unknown, so the tree stays typed). */
+const ANY_ID: unknown = expect.anything();
+
 /** Either part given any team id at all. */
 const naming = (where: 'sidebar' | 'members'): object =>
   where === 'sidebar'
-    ? { props: { children: { props: { sidebar: { props: { teamId: expect.anything() } } } } } }
+    ? { props: { children: { props: { sidebar: { props: { teamId: ANY_ID } } } } } }
     : {
         props: {
-          children: { props: { children: [{}, { props: { children: { props: { teamId: expect.anything() } } } }] } },
+          children: { props: { children: [{}, { props: { children: { props: { teamId: ANY_ID } } } }] } },
         },
       };
 

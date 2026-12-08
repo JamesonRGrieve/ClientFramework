@@ -9,6 +9,8 @@ import type { DeprecationInfo } from '@/lib/api/types';
 vi.mock('@/hooks/api', () => ({ useDeprecations: vi.fn() }));
 
 const SUNSET = 'Wed, 01 Jan 2031 00:00:00 GMT';
+const WIDGETS = '/v1/widgets';
+const REPORTS = '/v1/reports';
 const DEPRECATED = 'Mon, 01 Dec 2025 00:00:00 GMT';
 const dismiss = vi.fn<(resource: string) => void>();
 
@@ -29,15 +31,15 @@ describe('DeprecationBanner', () => {
 
   it('lists each deprecated resource with its deprecation and sunset dates', () => {
     showing([
-      { resource: '/v1/widgets', deprecation: DEPRECATED, sunset: SUNSET },
-      { resource: '/v1/reports', deprecation: 'true' },
+      { resource: WIDGETS, deprecation: DEPRECATED, sunset: SUNSET },
+      { resource: REPORTS, deprecation: 'true' },
     ]);
     const view = render(<DeprecationBanner />);
     const [widgets, reports] = view.getAllByRole('alert');
-    expect(widgets).toHaveTextContent('/v1/widgets');
+    expect(widgets).toHaveTextContent(WIDGETS);
     expect(widgets).toHaveTextContent(`Deprecated: ${DEPRECATED}`);
     expect(widgets).toHaveTextContent(`Sunset: ${SUNSET}`);
-    expect(reports).toHaveTextContent('/v1/reports');
+    expect(reports).toHaveTextContent(REPORTS);
     expect(reports).toHaveTextContent('Deprecated: true');
     // No Sunset header, no sunset line.
     expect(reports).not.toHaveTextContent('Sunset');
@@ -45,21 +47,21 @@ describe('DeprecationBanner', () => {
 
   it('shows a sunset alone when the server sent no Deprecation date', () => {
     showing([{ resource: '/v1/legacy', sunset: SUNSET }]);
-    const alert = render(<DeprecationBanner />).getByRole('alert');
-    expect(alert).toHaveTextContent(`Sunset: ${SUNSET}`);
-    expect(alert).not.toHaveTextContent('Deprecated:');
+    const notice = render(<DeprecationBanner />).getByRole('alert');
+    expect(notice).toHaveTextContent(`Sunset: ${SUNSET}`);
+    expect(notice).not.toHaveTextContent('Deprecated:');
   });
 
   it("dismisses the notice it belongs to, by that notice's resource", () => {
     showing([
-      { resource: '/v1/widgets', deprecation: 'true' },
-      { resource: '/v1/reports', deprecation: 'true' },
+      { resource: WIDGETS, deprecation: 'true' },
+      { resource: REPORTS, deprecation: 'true' },
     ]);
     const view = render(<DeprecationBanner />);
     // One Dismiss per notice, each in its own alert, in the notices' order.
-    for (const alert of view.getAllByRole('alert')) {
-      fireEvent.click(within(alert).getByRole('button', { name: 'Dismiss' }));
+    for (const notice of view.getAllByRole('alert')) {
+      fireEvent.click(within(notice).getByRole('button', { name: 'Dismiss' }));
     }
-    expect(dismiss.mock.calls).toEqual([['/v1/widgets'], ['/v1/reports']]);
+    expect(dismiss.mock.calls).toEqual([[WIDGETS], [REPORTS]]);
   });
 });

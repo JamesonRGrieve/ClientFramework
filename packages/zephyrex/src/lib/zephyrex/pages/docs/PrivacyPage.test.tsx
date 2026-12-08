@@ -4,6 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { PrivacyPage } from './PrivacyPage';
 import { TestWrapper } from '@/testing/TestWrapper';
 
+/** The h1 the page adds above a policy without its own title. */
+const TITLE = 'Privacy policy';
+
 describe('PrivacyPage', () => {
   it('heads a policy without its own title with the one h1, and lays a table out as a table', () => {
     const view = render(
@@ -12,7 +15,7 @@ describe('PrivacyPage', () => {
       </TestWrapper>,
     );
     expect(view.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(view.getByRole('heading', { level: 1, name: 'Privacy policy' })).toBeInTheDocument();
+    expect(view.getByRole('heading', { level: 1, name: TITLE })).toBeInTheDocument();
     expect(view.getByRole('table')).toHaveTextContent('Until you leave');
     expect(view.queryByRole('button', { name: /^Copy row/ })).toBeNull();
   });
@@ -24,7 +27,7 @@ describe('PrivacyPage', () => {
       </TestWrapper>,
     );
     expect(view.getByRole('heading', { name: 'Our Policy' })).toBeInTheDocument();
-    expect(view.queryByRole('heading', { name: 'Privacy policy' })).toBeNull();
+    expect(view.queryByRole('heading', { name: TITLE })).toBeNull();
     expect(view.getByText('We keep what we need.')).toBeInTheDocument();
   });
 
@@ -34,13 +37,13 @@ describe('PrivacyPage', () => {
         <PrivacyPage content={'\n\n# Our Policy\n\nText.'} />
       </TestWrapper>,
     );
-    expect(titled.queryByRole('heading', { name: 'Privacy policy' })).toBeNull();
+    expect(titled.queryByRole('heading', { name: TITLE })).toBeNull();
     titled.unmount();
     const untitled = render(
       <TestWrapper>
         <PrivacyPage content={'## What we keep\n\nText.'} />
       </TestWrapper>,
     );
-    expect(untitled.getByRole('heading', { level: 1, name: 'Privacy policy' })).toBeInTheDocument();
+    expect(untitled.getByRole('heading', { level: 1, name: TITLE })).toBeInTheDocument();
   });
 });
