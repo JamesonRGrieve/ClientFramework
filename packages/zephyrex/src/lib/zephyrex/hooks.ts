@@ -137,6 +137,22 @@ const TeamMembershipSchema = z.object({
 });
 export type TeamMembership = z.infer<typeof TeamMembershipSchema>;
 
+/**
+ * The answer to `read`, or null when the server answers 404: its word that the thing isn't there for
+ * this user. A team the caller can't see is a 404 whether it exists or not. Resolved as data, it is a
+ * settled answer: no error is set, so nothing shows a failed load or tries again.
+ */
+export async function orNotFound<T>(read: Promise<T>): Promise<T | null> {
+  try {
+    return await read;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === HTTP_STATUS.NOT_FOUND) {
+      return null;
+    }
+    throw error;
+  }
+}
+
 /** The viewer's role in a team, and whether they are the server's ROOT account (false until known). */
 export interface Role extends RoleFlags {
   roleId: string | null;
@@ -148,10 +164,11 @@ export interface Role extends RoleFlags {
  */
 export function useRole(teamId: string | null = activeTeamId()): Role {
   const { data: user } = useUser();
-  const { data: members } = useRead(
-    teamId === null ? null : `/v1/team/${teamId}/user`,
-    async (client, path) => z.object({ user_teams: z.array(TeamMembershipSchema) }).parse(await client.get(path)).user_teams,
-  );
+  // A team the user can't see answers 404: no membership, so no role (and the same null useTeamMembers reads).
+  const { data: members } = useRead(teamId === null ? null : `/v1/team/${teamId}/user`, async (client, path) => {
+    const answer = await orNotFound(client.get(path));
+    return answer === null ? null : z.object({ user_teams: z.array(TeamMembershipSchema) }).parse(answer).user_teams;
+  });
   const roleId = members?.find((member) => member.user_id === user?.id)?.role_id ?? null;
   // ROOT is the account, not a team role: false while the user loads, and for any other account.
   const isRoot = user?.is_root === true;
@@ -215,11 +232,16 @@ export function useSelectedTeam(teamId?: string): Team | null | undefined {
   return teams.find((team) => team.id === id) ?? null;
 }
 
-export function useTeam(id?: string): SWRResponse<Team, Error> {
-  return useRead(
-    id !== undefined && id !== '' ? `/v1/team/${id}` : null,
-    async (client, path) => z.object({ team: TeamSchema }).parse(await client.get(path)).team,
-  );
+/**
+ * One team by id: undefined while it loads, and null when the server answers 404, which it does for a
+ * team the caller can't see, whether it doesn't exist or they aren't a member ("Team not found").
+ * Any other failure is the error.
+ */
+export function useTeam(id?: string): SWRResponse<Team | null, Error> {
+  return useRead(id !== undefined && id !== '' ? `/v1/team/${id}` : null, async (client, path) => {
+    const answer = await orNotFound(client.get(path));
+    return answer === null ? null : z.object({ team: TeamSchema }).parse(answer).team;
+  });
 }
 
 // --- Extensions (server-side) ---

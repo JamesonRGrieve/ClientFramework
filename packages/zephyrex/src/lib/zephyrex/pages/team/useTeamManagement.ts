@@ -4,7 +4,7 @@
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse } from 'swr';
 import { z } from 'zod';
-import { type Team, TeamSchema, useClient, useRead, useTeams, useUser } from '../../hooks';
+import { orNotFound, type Team, TeamSchema, useClient, useRead, useTeams, useUser } from '../../hooks';
 import { type GuardedSave, useGuardedSave } from '../../useGuardedSave';
 import {
   invitableRoles,
@@ -24,12 +24,15 @@ const membersPath = (teamId: string): string => `/v1/team/${segment(teamId)}/use
 const memberPath = (member: Membership): string => `${membersPath(member.team_id)}/${segment(member.user_id)}`;
 const ROLES_PATH = '/v1/role';
 
-/** The team's memberships, each with its user and role. */
-export function useTeamMembers(teamId: string | undefined): SWRResponse<Membership[], Error> {
-  return useRead(
-    teamId === undefined || teamId === '' ? null : membersPath(teamId),
-    async (client, path) => MembershipsResponseSchema.parse(await client.get(path)).user_teams,
-  );
+/**
+ * The team's memberships, each with its user and role: null when the server answers 404, which it
+ * does for a team the caller can't see, whether it doesn't exist or they aren't a member.
+ */
+export function useTeamMembers(teamId: string | undefined): SWRResponse<Membership[] | null, Error> {
+  return useRead(teamId === undefined || teamId === '' ? null : membersPath(teamId), async (client, path) => {
+    const answer = await orNotFound(client.get(path));
+    return answer === null ? null : MembershipsResponseSchema.parse(answer).user_teams;
+  });
 }
 
 /**
@@ -64,7 +67,8 @@ export function useRoles(): SWRResponse<Role[], Error> {
 }
 
 export interface TeamAccess {
-  members: SWRResponse<Membership[], Error>;
+  /** Null when the team answers 404: no such team, or not one of the viewer's. */
+  members: SWRResponse<Membership[] | null, Error>;
   roles: Role[];
   /** The viewer's own role on the team, once their membership has loaded. */
   ownRoleId: string | undefined;
