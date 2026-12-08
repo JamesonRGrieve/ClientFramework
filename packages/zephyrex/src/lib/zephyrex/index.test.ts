@@ -104,6 +104,7 @@ const EXPORTS = [
   'useProviders',
   'useProviderSettingCatalogue',
   'useRateLimit',
+  'useRead',
   'useRetryCountdown',
   'useRole',
   'useRootProviderStatus',
