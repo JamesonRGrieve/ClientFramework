@@ -17,7 +17,9 @@ function unmatched(query: string): MediaQueryList {
     matches: false,
     media: query,
     onchange: null,
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- MediaQueryList still declares it, so the stand-in must too
     addListener: () => undefined,
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- MediaQueryList still declares it, so the stand-in must too
     removeListener: () => undefined,
     addEventListener: () => undefined,
     removeEventListener: () => undefined,

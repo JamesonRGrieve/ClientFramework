@@ -33,7 +33,7 @@ describe('UserAvatar', () => {
 
   it('never sends the email to Gravatar when the app turns it off', () => {
     const view = render(
-      <TestWrapper config={{ app: { name: 'Test App', gravatar: false } }}>
+      <TestWrapper config={{ app: { name: 'Test App' }, security: { thirdParty: { gravatar: false } } }}>
         <UserAvatar user={ADA} />
       </TestWrapper>,
     );
