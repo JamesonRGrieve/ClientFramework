@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { render, within } from '@testing-library/react';
+import { render, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -51,6 +51,8 @@ interface Server {
   themRemoved: boolean;
   /** Whether someone else changed THEM's role after the page loaded. */
   theirRoleChanged: boolean;
+  /** Whether the members read fails with a 500. */
+  membersDown: boolean;
   calls: { url: string; init: RequestInit | undefined }[];
 }
 
@@ -95,6 +97,9 @@ function read(server: Server, url: string): Response {
     return json({ teams: [{ id: TEAM, name: 'Alpha', description: null }] });
   }
   if (url === `${SERVER}/v1/team/${TEAM}/user`) {
+    if (server.membersDown) {
+      return new Response('{"detail":"The database is restarting"}', { status: HTTP_SERVER_ERROR });
+    }
     return json({
       user_teams: [
         member('m1', ME, server.myRole, MY_EMAIL),
@@ -104,6 +109,10 @@ function read(server: Server, url: string): Response {
   }
   if (url.startsWith(`${SERVER}/v1/role`)) {
     return json({ roles: ROLES, pagination: { has_more: false } });
+  }
+  if (url === `${SERVER}/v1/extension`) {
+    // A server running no extensions: a server extension's team sections go once this is read.
+    return json({ extensions: [] });
   }
   return json({});
 }
@@ -135,6 +144,7 @@ describe('TeamMembers', () => {
       myRole: 'r-admin',
       themRemoved: false,
       theirRoleChanged: false,
+      membersDown: false,
       calls: [],
     };
     serve(server);
@@ -202,6 +212,19 @@ describe('TeamMembers', () => {
     expect(view.getByText('me@example.com')).toBeInTheDocument();
   });
 
+  it('says the members could not be loaded, with the reason, and loads them again on asking', async () => {
+    server.membersDown = true;
+    const view = renderMembers();
+    expect(await view.findByRole('alert')).toHaveTextContent(
+      "The team's members could not be loaded.The database is restarting",
+    );
+    server.membersDown = false;
+    await userEvent.click(view.getByRole('button', { name: 'Try again' }));
+    const list = await view.findByRole('list', { name: 'Team members' });
+    expect(await within(list).findByText(THEIR_EMAIL)).toBeInTheDocument();
+    expect(view.queryByRole('alert')).toBeNull();
+  });
+
   it('offers a member who is not an admin only leaving', async () => {
     server.myRole = 'r-user';
     const view = renderMembers();
@@ -240,6 +263,9 @@ describe('TeamMembers', () => {
       </TestWrapper>,
     );
     expect(await view.findByText(THEIR_EMAIL)).toBeInTheDocument();
-    expect(view.queryByText('From the server extension')).toBeNull();
+    // Shown until the server's list is read, as every registered extension is; gone once it says so.
+    await waitFor(() => {
+      expect(view.queryByText('From the server extension')).toBeNull();
+    });
   });
 });

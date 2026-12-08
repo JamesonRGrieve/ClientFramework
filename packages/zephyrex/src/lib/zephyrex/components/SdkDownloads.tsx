@@ -3,6 +3,7 @@
 
 import type { JSX } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui/card';
+import { LoadProblem } from '../../../components/ui/load-problem';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../components/ui/table';
 import { formatByteSize } from '../../byte-size';
 import { useClient } from '../hooks';
@@ -15,11 +16,11 @@ const languageName = (language: string): string => LANGUAGE_NAMES[language] ?? l
 /** The client SDKs this server has generated, each downloadable as a zip with its checksum to verify it by. */
 export function SdkDownloads(): JSX.Element {
   const client = useClient();
-  const { data: sdks, error } = useSdks();
+  const { data: sdks, error, mutate } = useSdks();
 
   let body: JSX.Element;
   if (error !== undefined) {
-    body = <p className='text-sm text-destructive'>Failed to load the client SDKs.</p>;
+    body = <LoadProblem what='the client SDKs' error={error} onRetry={mutate} />;
   } else if (sdks === undefined) {
     body = <p className='text-sm text-muted-foreground'>Loading…</p>;
   } else if (sdks.length === 0) {

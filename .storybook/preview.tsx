@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { mswLoader as MswLoader } from 'msw-storybook-addon/csf3';
+import type { AnyHandler } from 'msw';
+import type { MswParameter, mswLoader as MswLoader } from 'msw-storybook-addon/csf3';
 import React from 'react';
 import { TooltipProvider } from '../packages/zephyrex/src/components/ui/tooltip';
 import './storybook.css';
@@ -8,9 +9,47 @@ type MswStoryLoader = ReturnType<typeof MswLoader>;
 
 let msw: Promise<MswStoryLoader> | undefined;
 
+/** A story's own handlers, in any of the forms `parameters.msw` takes (as the addon reads them). */
+function storyHandlers(parameter: MswParameter | undefined): AnyHandler[] {
+  if (parameter === undefined) {
+    return [];
+  }
+  if (Array.isArray(parameter)) {
+    return parameter;
+  }
+  const { handlers } = parameter;
+  if (handlers === undefined) {
+    return [];
+  }
+  return Array.isArray(handlers) ? handlers : Object.values(handlers).flat();
+}
+
+/**
+ * msw-storybook-addon's loader, with answers every story gets unless it mocks the request itself. A
+ * story's handlers go first: the addon hands the list to msw, which answers with the first handler
+ * that matches. The defaults are needed by stories that mock nothing: the shell asks the server which
+ * extensions it runs on every signed-in page, and unanswered, that went to the network, failed, and
+ * put the extensions banner on stories that have nothing to do with extensions.
+ */
 async function loadMsw(): Promise<MswStoryLoader> {
-  const { mswLoader } = await import('msw-storybook-addon/csf3');
-  return mswLoader();
+  // msw/http: the HTTP half is all the defaults need.
+  const [{ mswLoader }, { http, HttpResponse }] = await Promise.all([
+    import('msw-storybook-addon/csf3'),
+    import('msw/http'),
+  ]);
+  const load = mswLoader();
+  const defaults: AnyHandler[] = [
+    // The default for every story: the server runs no extensions. A story that needs some overrides it
+    // with its own `/v1/extension` handler (testing/msw's `serverExtensions(...)`, or a failing answer).
+    http.get('*/v1/extension', () => HttpResponse.json({ extensions: [] })),
+  ];
+  return async (context) => {
+    // The loader is given this render's own context, not a copy: it sets `context.msw`, and the addon's
+    // beforeEach starts a second worker when that is missing (the global WebSocket is then patched
+    // twice, and every story fails). This render's parameters get the defaults added to them.
+    context.parameters = { ...context.parameters, msw: [...storyHandlers(context.parameters.msw), ...defaults] };
+    return load(context);
+  };
 }
 
 /**

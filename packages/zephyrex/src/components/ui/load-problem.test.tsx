@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { LoadProblem } from './load-problem';
 import { ApiError } from '@/lib/zephyrex/client';
 
+const JSON_PUNCTUATION = /[[\]{}"]/;
 const COUNTDOWN = /Trying again in/;
 const TRY_AGAIN = /Try again/;
 
@@ -12,6 +14,25 @@ describe('LoadProblem', () => {
     render(<LoadProblem what='your gift list' error={new Error('Server unavailable')} />);
     expect(screen.getByRole('alert')).toHaveTextContent('Your gift list could not be loaded.');
     expect(screen.getByText('Server unavailable')).toBeInTheDocument();
+  });
+
+  it('says an answer of the wrong shape in plain words, its schema issues behind Details', () => {
+    const { error } = z.object({ extensions: z.array(z.string()) }).safeParse({ extensions: {} });
+    expect(error).toBeInstanceOf(z.ZodError);
+    render(<LoadProblem what='the list of features this server runs' error={error} />);
+    const box = screen.getByRole('alert');
+    expect(box).toHaveTextContent('The server’s answer was not in the form this app expects.');
+    expect(box).not.toHaveTextContent(JSON_PUNCTUATION);
+    expect(box).not.toHaveTextContent('invalid_type');
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
+    expect(box).toHaveTextContent('invalid_type');
+  });
+
+  it('says an answer that is not JSON in plain words', () => {
+    render(<LoadProblem what='your teams' error={new SyntaxError('Unexpected token < in JSON at position 0')} />);
+    const box = screen.getByRole('alert');
+    expect(box).toHaveTextContent('The server’s answer was not in the form this app expects.');
+    expect(box).not.toHaveTextContent('Unexpected token');
   });
 
   it('takes a page’s spacing on the alert itself, keeping its own look', () => {

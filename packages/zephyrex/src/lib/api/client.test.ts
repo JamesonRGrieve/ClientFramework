@@ -4,10 +4,14 @@ import { deleteCookie, setCookie } from 'cookies-next/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient, configureApiClient, getApiClient } from './client';
 import { ApiError } from './errors';
+import { isStepUpRequired } from './stepUp';
 
 const HTTP_OK = 200;
 const HTTP_NO_CONTENT = 204;
 const HTTP_TOO_MANY = 429;
+/** Past the 2 s a write waits out by itself. */
+const LONG_RETRY_AFTER_SECONDS = 5;
+const TOO_MANY_DETAIL = 'Too many requests';
 
 const answering = (response: Response): ReturnType<typeof vi.fn<typeof fetch>> =>
   vi.fn<typeof fetch>(async () => Promise.resolve(response));
@@ -23,6 +27,16 @@ const sent = (fetchImpl: ReturnType<typeof vi.fn<typeof fetch>>): { url: string;
   const [url, init] = fetchImpl.mock.calls[0] ?? ['', {}];
   return { url: url instanceof Request ? url.url : String(url), init: init ?? {} };
 };
+
+/** What `pending` failed with, typed for a guard; null when it succeeded. */
+async function rejection<T>(pending: Promise<T>): Promise<Error | null> {
+  try {
+    await pending;
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error : null;
+  }
+}
 
 describe('ApiClient', () => {
   afterEach(() => {
@@ -63,12 +77,55 @@ describe('ApiClient', () => {
   it('reports rate limits and raises the server’s error', async () => {
     const onRateLimit = vi.fn();
     const fetchImpl = answering(
-      json({ detail: 'Too many requests' }, { status: HTTP_TOO_MANY, headers: { 'Retry-After': '3' } }),
+      json({ detail: TOO_MANY_DETAIL }, { status: HTTP_TOO_MANY, headers: { 'Retry-After': '3' } }),
     );
     const failure = new ApiClient({ fetchImpl, onRateLimit }).get('/v1/team');
     await expect(failure).rejects.toBeInstanceOf(ApiError);
-    await expect(failure).rejects.toMatchObject({ status: HTTP_TOO_MANY, detail: 'Too many requests' });
+    await expect(failure).rejects.toMatchObject({ status: HTTP_TOO_MANY, detail: TOO_MANY_DETAIL });
     expect(onRateLimit).toHaveBeenCalled();
+  });
+
+  describe('on 429, by the same rule as ZephyrexClient', () => {
+    const limited = (seconds: number): Response =>
+      json({ detail: TOO_MANY_DETAIL }, { status: HTTP_TOO_MANY, headers: { 'Retry-After': String(seconds) } });
+    const repliesInTurn = (...responses: Response[]): ReturnType<typeof vi.fn<typeof fetch>> => {
+      const fetchImpl = vi.fn<typeof fetch>();
+      for (const response of responses) {
+        fetchImpl.mockResolvedValueOnce(response);
+      }
+      return fetchImpl;
+    };
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('fails a read at once, carrying the wait: asked once, the page tries again', async () => {
+      vi.useFakeTimers();
+      const fetchImpl = repliesInTurn(limited(LONG_RETRY_AFTER_SECONDS), json({ teams: [] }));
+      const failure = new ApiClient({ fetchImpl }).get('/v1/team').catch((error: Error) => error);
+      await vi.runAllTimersAsync();
+      await expect(failure).resolves.toMatchObject({ status: HTTP_TOO_MANY, retryAfter: LONG_RETRY_AFTER_SECONDS });
+      expect(fetchImpl).toHaveBeenCalledOnce();
+    });
+
+    it('sends a write once more after a Retry-After of 2 s or less', async () => {
+      vi.useFakeTimers();
+      const fetchImpl = repliesInTurn(limited(1), json({ team: { id: 't1' } }));
+      const created = new ApiClient({ fetchImpl }).post('/v1/team', { name: 'Alpha' });
+      await vi.runAllTimersAsync();
+      await expect(created).resolves.toMatchObject({ status: HTTP_OK, data: { team: { id: 't1' } } });
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    });
+
+    it('fails a write at once when the server asks for longer than 2 s', async () => {
+      vi.useFakeTimers();
+      const fetchImpl = repliesInTurn(limited(LONG_RETRY_AFTER_SECONDS), json({ team: { id: 't1' } }));
+      const failure = new ApiClient({ fetchImpl }).post('/v1/team', { name: 'Alpha' }).catch((error: Error) => error);
+      await vi.runAllTimersAsync();
+      await expect(failure).resolves.toMatchObject({ status: HTTP_TOO_MANY, retryAfter: LONG_RETRY_AFTER_SECONDS });
+      expect(fetchImpl).toHaveBeenCalledOnce();
+    });
   });
 
   it('cancels a search or read through its signal: the AbortError rejects, and nothing is reported', async () => {
@@ -116,6 +173,34 @@ describe('ApiClient', () => {
     expect(url).toBe('/v1/watch_item/search?limit=20&sort_by=title');
     expect(init?.method).toBe('POST');
     expect(init?.body).toBe(JSON.stringify({ watch_item: { title: { inc: 'dune' }, year: { gteq: 1984 } } }));
+  });
+
+  describe('on 401', () => {
+    const HTTP_UNAUTHORIZED = 401;
+    const STEP_UP_WINDOW = 900;
+    const SIGN_IN_AGAIN = 'To switch off a second factor, sign in again';
+
+    it('throws a step-up refusal as its own type, sent once', async () => {
+      const fetchImpl = answering(
+        json(
+          { detail: { code: 'step_up_required', message: SIGN_IN_AGAIN, max_age_seconds: STEP_UP_WINDOW } },
+          { status: HTTP_UNAUTHORIZED },
+        ),
+      );
+      const refused = await rejection(new ApiClient({ baseUrl: '', fetchImpl }).post('/v1/user/mfa/m1/disable'));
+      expect(isStepUpRequired(refused)).toBe(true);
+      expect(refused).toMatchObject({ message: SIGN_IN_AGAIN, maxAgeSeconds: STEP_UP_WINDOW, status: HTTP_UNAUTHORIZED });
+      expect(refused).not.toBeInstanceOf(ApiError);
+      expect(fetchImpl).toHaveBeenCalledOnce();
+    });
+
+    it('throws any other 401 as an ApiError, as before', async () => {
+      const fetchImpl = answering(json({ detail: 'Not authenticated' }, { status: HTTP_UNAUTHORIZED }));
+      const refused = await rejection(new ApiClient({ baseUrl: '', fetchImpl }).get('/v1/user'));
+      expect(isStepUpRequired(refused)).toBe(false);
+      expect(refused).toBeInstanceOf(ApiError);
+      expect(refused).toMatchObject({ status: HTTP_UNAUTHORIZED, message: 'Not authenticated' });
+    });
   });
 });
 

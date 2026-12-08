@@ -34,6 +34,19 @@ describe('ApiReferencePage', () => {
     expect(await view.findByText('This server doesn’t publish its REST reference.')).toBeInTheDocument();
     expect(view.queryByRole('link', { name: 'REST API Documentation' })).toBeNull();
   });
+
+  it('says it could not check, rather than that the reference is private, when the server does not answer', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    const view = render(
+      <TestWrapper>
+        <ApiReferencePage />
+      </TestWrapper>,
+    );
+    expect(
+      await view.findByText('Whether this server publishes its REST reference could not be checked.'),
+    ).toBeInTheDocument();
+    expect(view.queryByText('This server doesn’t publish its REST reference.')).toBeNull();
+  });
 });
 
 describe('PrivacyPage', () => {

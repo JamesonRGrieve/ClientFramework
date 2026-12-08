@@ -97,6 +97,12 @@ export interface ZephyrexClientExtension {
   pages?: RouteDefinition[];
   navItems?: NavItemDefinition[];
   middleware?: MiddlewareHook[];
+  /**
+   * Path prefixes of this extension's pages that need a signed-in user, e.g. `['/oauth']`. They join
+   * the app's `auth.privateRoutes`: a signed-out visit is sent to sign in and brought back to the
+   * same path and query. An app can add routes but can't unlist one an extension guards.
+   */
+  privateRoutes?: string[];
 
   // Providers (React context wrappers)
   providers?: ComponentType<{ children: ReactNode }>[];

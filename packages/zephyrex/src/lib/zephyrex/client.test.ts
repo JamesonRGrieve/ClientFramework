@@ -4,6 +4,7 @@ import { etagOf as authEtagOf } from '@zephyrex/auth';
 import { deleteCookie, setCookie } from 'cookies-next/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { isStepUpRequired } from '../api/stepUp';
 import {
   ApiError,
   etagOf,
@@ -16,11 +17,15 @@ import {
   StaleWriteError,
   ZephyrexClient,
 } from './client';
+import { SESSION_CHANGED_EVENT } from './sessionSignal';
 
 const BASE = 'https://api.example.com';
 const HTTP_OK = 200;
 const HTTP_NO_CONTENT = 204;
 const HTTP_UNAUTHORIZED = 401;
+/** A step-up refusal's window and message, as the server words it. */
+const STEP_UP_WINDOW = 900;
+const SIGN_IN_AGAIN = 'To issue an API key, sign in again: it needs a sign-in within the last 15 minutes';
 const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
 const HTTP_CONFLICT = 409;
@@ -40,6 +45,8 @@ const HTTP_BAD_GATEWAY = 502;
 const HTTP_BAD_REQUEST = 400;
 const NOT_FOUND_BODY = '{"detail":"Not found"}';
 const RETRY_AFTER_SECONDS = 2;
+/** Past the 2 s a write waits out by itself. */
+const LONG_RETRY_AFTER_SECONDS = 5;
 const MS = 1000;
 
 const client = (baseUrl = `${BASE}/`): ZephyrexClient => new ZephyrexClient({ baseUrl });
@@ -320,48 +327,64 @@ describe('ZephyrexClient', () => {
   });
 
   describe('on 429', () => {
+    const limited = (seconds: number): Response =>
+      new Response('slow down', { status: HTTP_TOO_MANY, headers: { 'Retry-After': String(seconds) } });
+
     beforeEach(() => {
       vi.useFakeTimers();
-      vi.spyOn(Math, 'random').mockReturnValue(0);
     });
 
-    it('waits Retry-After, then retries', async () => {
-      const fetchMock = reply(
-        new Response('slow down', { status: HTTP_TOO_MANY, headers: { 'Retry-After': String(RETRY_AFTER_SECONDS) } }),
-        new Response('{"ok":true}', { status: HTTP_OK }),
-      );
-      const pending = client().get('/v1/team');
-      await vi.advanceTimersByTimeAsync(RETRY_AFTER_SECONDS * MS);
-      await expect(pending).resolves.toEqual({ ok: true });
-      expect(fetchMock).toHaveBeenCalledTimes(2);
-    });
-
-    it('stops waiting to retry once the signal aborts, without asking again', async () => {
-      const fetchMock = reply(
-        new Response('slow down', { status: HTTP_TOO_MANY, headers: { 'Retry-After': String(RETRY_AFTER_SECONDS) } }),
-      );
-      const cancel = new AbortController();
-      const pending = client().get('/v1/team', undefined, { signal: cancel.signal });
-      await vi.advanceTimersByTimeAsync(MS);
-      // It rejects only once aborted, and this awaits it in the same turn: never unhandled.
-      cancel.abort();
-      await expect(pending).rejects.toSatisfy(isAbortError);
-      await vi.runAllTimersAsync();
-      expect(fetchMock).toHaveBeenCalledOnce();
-    });
-
-    it('gives up with RateLimitError after the last retry', async () => {
-      const limited = (): Response => new Response('slow down', { status: HTTP_TOO_MANY, headers: { 'Retry-After': '1' } });
-      const fetchMock = reply(limited(), limited(), limited(), limited());
+    it('fails a read at once with RateLimitError and the wait, asking once: the page tries again', async () => {
+      const fetchMock = reply(limited(RETRY_AFTER_SECONDS), new Response('{"ok":true}', { status: HTTP_OK }));
       const failure = client()
         .get('/v1/team')
         .catch((error: Error) => error);
       await vi.runAllTimersAsync();
+      await expect(failure).resolves.toEqual(new RateLimitError(RETRY_AFTER_SECONDS * MS, 'slow down'));
+      expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
+    it('sends a write once more after a Retry-After of 2 s or less', async () => {
+      const fetchMock = reply(limited(RETRY_AFTER_SECONDS), new Response('{"ok":true}', { status: HTTP_OK }));
+      const pending = client().post('/v1/team', { name: 'Alpha' });
+      await vi.advanceTimersByTimeAsync(RETRY_AFTER_SECONDS * MS - 1);
+      expect(fetchMock).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(pending).resolves.toEqual({ ok: true });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('fails a write whose short retry is limited again, without a third try', async () => {
+      const fetchMock = reply(limited(1), limited(1), limited(1));
+      const failure = client()
+        .post('/v1/team', { name: 'Alpha' })
+        .catch((error: Error) => error);
+      await vi.runAllTimersAsync();
       await expect(failure).resolves.toEqual(new RateLimitError(MS, 'slow down'));
-      expect(fetchMock).toHaveBeenCalledTimes(4);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('fails a write at once when the server asks for longer than 2 s, for the banner to show the wait', async () => {
+      const fetchMock = reply(limited(LONG_RETRY_AFTER_SECONDS));
+      const failure = client()
+        .post('/v1/team', { name: 'Alpha' })
+        .catch((error: Error) => error);
+      await vi.runAllTimersAsync();
+      await expect(failure).resolves.toEqual(new RateLimitError(LONG_RETRY_AFTER_SECONDS * MS, 'slow down'));
+      expect(fetchMock).toHaveBeenCalledOnce();
     });
   });
 });
+
+/** What `pending` failed with, typed for a guard; null when it succeeded. */
+async function rejection<T>(pending: Promise<T>): Promise<Error | null> {
+  try {
+    await pending;
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error : null;
+  }
+}
 
 describe('on 401', () => {
   afterEach(() => {
@@ -417,6 +440,63 @@ describe('on 401', () => {
     await expect(new fresh.ZephyrexClient({ baseUrl: BASE }).get('/v1/user')).rejects.toMatchObject({
       status: HTTP_UNAUTHORIZED,
     });
+  });
+
+  it('tells every session reader on the page to look again, each time', async () => {
+    const heard = vi.fn();
+    window.addEventListener(SESSION_CHANGED_EVENT, heard);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.resolve(new Response('', { status: HTTP_UNAUTHORIZED }))),
+    );
+    await expect(client().get('/v1/user')).rejects.toMatchObject({ status: HTTP_UNAUTHORIZED });
+    await expect(client().get('/v1/team')).rejects.toMatchObject({ status: HTTP_UNAUTHORIZED });
+    window.removeEventListener(SESSION_CHANGED_EVENT, heard);
+    expect(heard).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the session through a step-up refusal: typed, no notice, no purge, asked once', async () => {
+    const posted = vi.fn();
+    vi.stubGlobal('navigator', { ...navigator, serviceWorker: { controller: { postMessage: posted } } });
+    const fetchMock = vi.fn(async () =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({ detail: { code: 'step_up_required', message: SIGN_IN_AGAIN, max_age_seconds: STEP_UP_WINDOW } }),
+          {
+            status: HTTP_UNAUTHORIZED,
+            headers: { 'WWW-Authenticate': 'Bearer error="insufficient_user_authentication", max_age=900' },
+          },
+        ),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const heard = vi.fn();
+    window.addEventListener(SESSION_CHANGED_EVENT, heard);
+    // A session of its own, so a wrong signed-out post could not hide behind once-per-session.
+    setCookie('zx_csrf', 'csrf-step-up');
+    const refused = await rejection(client().post('/v1/api-key', { api_key: { name: 'ci' } }));
+    window.removeEventListener(SESSION_CHANGED_EVENT, heard);
+    expect(isStepUpRequired(refused)).toBe(true);
+    expect(refused).toMatchObject({ message: SIGN_IN_AGAIN, maxAgeSeconds: STEP_UP_WINDOW, status: HTTP_UNAUTHORIZED });
+    expect(refused).not.toBeInstanceOf(ApiError);
+    expect(heard).not.toHaveBeenCalled();
+    expect(posted).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('still takes an ordinary 401 as the session ending, beside the step-up rule', async () => {
+    const heard = vi.fn();
+    window.addEventListener(SESSION_CHANGED_EVENT, heard);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.resolve(new Response('{"detail":"Not authenticated"}', { status: HTTP_UNAUTHORIZED }))),
+    );
+    const refused = await rejection(client().get('/v1/user'));
+    window.removeEventListener(SESSION_CHANGED_EVENT, heard);
+    expect(isStepUpRequired(refused)).toBe(false);
+    expect(refused).toBeInstanceOf(ApiError);
+    expect(refused).toMatchObject({ status: HTTP_UNAUTHORIZED, message: 'Not authenticated' });
+    expect(heard).toHaveBeenCalledOnce();
   });
 });
 
@@ -514,5 +594,22 @@ describe('parseRetryAfter', () => {
     expect(parseRetryAfter(withHeader(null))).toBe(MS);
     expect(parseRetryAfter(withHeader('soon'))).toBe(MS);
     vi.useRealTimers();
+  });
+});
+
+describe('RateLimitError', () => {
+  const THIRTY_SECONDS = 30;
+
+  it('tells a person the wait in seconds when the server named one over a second', () => {
+    const error = new RateLimitError(THIRTY_SECONDS * MS, 'slow down');
+    expect(error.message).toBe('The server is busy. Try again in 30 seconds.');
+    // Code still reads the wait exactly.
+    expect(error.retryAfterMs).toBe(THIRTY_SECONDS * MS);
+  });
+
+  it('says "a moment" for a wait of a second or less, never milliseconds', () => {
+    expect(new RateLimitError(0, '').message).toBe('The server is busy. Try again in a moment.');
+    expect(new RateLimitError(MS, '').message).toBe('The server is busy. Try again in a moment.');
+    expect(new RateLimitError(MS, '').message).not.toMatch(/ms\b/);
   });
 });

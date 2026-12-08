@@ -22,6 +22,9 @@ export {
   LIST_MAX_ROWS,
   SIGNED_OUT_MESSAGE,
 } from './client';
+// A 401 that asks for a recent sign-in, from either client (see StepUpRequiredError).
+export { isStepUpRequired, StepUpRequiredError } from '../api/stepUp';
+export type { SignInMethods } from '../api/stepUp';
 export type {
   ZephyrexClientConfig,
   IntegrityCode,
@@ -123,7 +126,7 @@ export type {
 } from './useRootProviderStatus';
 
 // Components
-export { RequireRole } from './components/RequireRole';
+export { RequireRole, type RequireRoleProps } from './components/RequireRole';
 export { useNavItems } from './useNavItems';
 export { RequireFeature, UpgradePrompt } from './components/RequireFeature';
 export { ErrorBoundary } from './components/ErrorBoundary';
@@ -153,7 +156,9 @@ export {
 } from './ManagementTabRegistry';
 
 // Extension System
-export { useActiveExtensions, AutoSettingsPanel } from './ExtensionRegistry';
+export { useActiveExtensions, useExtensionsProblem, AutoSettingsPanel } from './ExtensionRegistry';
+export { notifySessionChanged, SESSION_CHANGED_EVENT } from './sessionSignal';
+export type { ExtensionsProblem } from './ExtensionRegistry';
 
 // Types
 export type {

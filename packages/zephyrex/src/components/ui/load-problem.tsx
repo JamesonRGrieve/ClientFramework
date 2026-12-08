@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import { AlertCircle } from 'lucide-react';
+import { AlertCircle, ChevronRight } from 'lucide-react';
 import type { ReactElement } from 'react';
+import { z } from 'zod';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { RetryRing } from '@/components/ui/retry-ring';
 import { cn } from '@/lib/utils';
-import { useRetryCountdown } from '@/lib/zephyrex/useRetryCountdown';
+import { retryIntervalFor, useRetryCountdown } from '@/lib/zephyrex/useRetryCountdown';
 
 const NO_RETRY = async (): Promise<void> => Promise.resolve();
 
@@ -31,9 +33,51 @@ function isLasting(error: Error | undefined): boolean {
   return status >= CLIENT_ERROR_FIRST && status < SERVER_ERROR_FIRST && !PASSING_CLIENT_ERRORS.has(status);
 }
 
+/** Said in place of an answer the app could not read: its own words are for whoever debugs it. */
+const UNREADABLE_ANSWER = 'The server’s answer was not in the form this app expects.';
+
+/**
+ * The reason to show, and any details to keep behind a disclosure. An answer that failed its schema
+ * (a ZodError, whose message is the issue list as JSON) or was not JSON at all (a SyntaxError) is
+ * said in one plain sentence, with its own message as the details; any other error is its message.
+ */
+function reasonOf(error: Error): { reason: string; details?: string } {
+  if (error instanceof z.ZodError || error instanceof SyntaxError) {
+    return { reason: UNREADABLE_ANSWER, details: error.message };
+  }
+  return { reason: error.message };
+}
+
+/** The reason under the title, with its details (if any) behind a closed "Details" disclosure. */
+function Reason({ error }: { error: Error }): ReactElement {
+  const { reason, details } = reasonOf(error);
+  return (
+    <>
+      <AlertDescription className='text-muted-foreground [overflow-wrap:anywhere]'>{reason}</AlertDescription>
+      {details !== undefined && (
+        <Collapsible className='text-xs text-muted-foreground'>
+          <CollapsibleTrigger className='group inline-flex items-center gap-1 rounded-sm underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'>
+            <ChevronRight
+              aria-hidden='true'
+              className='size-3 transition-transform group-data-[state=open]:rotate-90 motion-reduce:transition-none'
+            />
+            Details
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <pre className='mt-1 max-h-40 overflow-auto rounded-sm bg-muted p-2 font-mono whitespace-pre-wrap [overflow-wrap:anywhere]'>
+              {details}
+            </pre>
+          </CollapsibleContent>
+        </Collapsible>
+      )}
+    </>
+  );
+}
+
 /**
  * Something a page needed did not load: what it was in plain words, the server's reason under it,
- * and a way to try again in place. With `onRetry` it also tries again by itself every 10 s, the
+ * and a way to try again in place. With `onRetry` it also tries again by itself every 10 s, or the
+ * server's Retry-After when longer, the
  * button's ring emptying as the count runs (a server that is booting comes back on its own). It does
  * not when the error is a 4xx answer other than 408 or 429: a refusal or a missing thing stays so, and
  * the button is left for whoever has changed something.
@@ -58,6 +102,7 @@ export function LoadProblem({
   const clock = autoRetry && !isLasting(error);
   const { secondsLeft, totalSeconds, retrying, retryNow } = useRetryCountdown(onRetry ?? NO_RETRY, {
     enabled: onRetry !== undefined && clock,
+    intervalMs: retryIntervalFor(error),
   });
   return (
     <Alert variant='destructive' className={cn('flex items-start gap-3', className)}>
@@ -66,15 +111,13 @@ export function LoadProblem({
       </span>
       <div className='grid min-w-0 flex-1 gap-1'>
         <AlertTitle className='mb-0'>{`${what.charAt(0).toUpperCase()}${what.slice(1)} could not be loaded.`}</AlertTitle>
-        {error !== undefined && (
-          <AlertDescription className='text-muted-foreground [overflow-wrap:anywhere]'>{error.message}</AlertDescription>
-        )}
+        {error !== undefined && <Reason error={error} />}
         {onRetry !== undefined && clock && (
           <p className='text-xs text-muted-foreground'>
             {/* The count is shown, not announced each second; the live line says when a try starts. */}
             <span aria-hidden='true'>{retrying ? 'Trying again…' : `Trying again in ${String(secondsLeft)} s…`}</span>
             <span className='sr-only' aria-live='polite'>
-              {retrying ? 'Trying again.' : 'It will try again every 10 seconds.'}
+              {retrying ? 'Trying again.' : `It will try again every ${String(totalSeconds)} seconds.`}
             </span>
           </p>
         )}

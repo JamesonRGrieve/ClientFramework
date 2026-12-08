@@ -127,7 +127,7 @@ export const MembersError: Story = {
     },
   },
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByText(/The members could not be loaded/)).toBeInTheDocument();
+    await expect(await within(canvasElement).findByText("The team's members could not be loaded.")).toBeInTheDocument();
   },
 };
 
