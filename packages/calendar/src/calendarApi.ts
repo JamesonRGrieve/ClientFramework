@@ -2,7 +2,7 @@
 'use client';
 
 import useSWR, { type SWRResponse } from 'swr';
-import { useClient, useProtectedKey, type ZephyrexClient } from 'zephyrex';
+import { StaleWriteError, useClient, useProtectedKey, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 import {
   AccountSchema,
@@ -23,6 +23,18 @@ const SHARED_WITH_ME = `${CALENDARS_ENDPOINT}/shared-with-me`;
 
 const AccountListSchema = z.object({ accounts: z.array(AccountSchema) });
 const ShareListSchema = z.object({ shares: z.array(ShareSchema) });
+
+/** A change to a share refused because it changed since it was read (412). */
+export const STALE_SHARE = 'That share changed since you opened it. It now shows as it stands: look again, then try again.';
+
+/** `write`, with a refusal as stale put in plain words. */
+async function asRead(write: Promise<unknown>): Promise<void> {
+  try {
+    await write;
+  } catch (error) {
+    throw error instanceof StaleWriteError ? new Error(STALE_SHARE, { cause: error }) : error;
+  }
+}
 
 /** The signed-in user's own calendars. */
 export function useCalendarAccounts(): SWRResponse<CalendarAccount[], Error> {
@@ -87,11 +99,17 @@ export const calendarApi = {
   disconnect: async (client: ZephyrexClient, account: CalendarAccount): Promise<void> => {
     await client.post(`${ACCOUNTS}/${encodeURIComponent(account.id)}/remove`, {});
   },
+  /** Shares with someone not yet shared with. */
   share: async (client: ZephyrexClient, viewerUserId: string, canBook: boolean): Promise<void> => {
     await client.post(SHARES, { viewer_user_id: viewerUserId, can_book: canBook });
   },
-  unshare: async (client: ZephyrexClient, viewerUserId: string): Promise<void> => {
-    await client.post(`${SHARES}/${encodeURIComponent(viewerUserId)}/remove`, {});
+  /** Whether someone already shared with may book, against the share as read: STALE_SHARE if it changed. */
+  changeShare: async (client: ZephyrexClient, seen: AvailabilityShare, canBook: boolean): Promise<void> => {
+    await asRead(client.postGuarded(SHARES, { viewer_user_id: seen.user_id, can_book: canBook }, seen));
+  },
+  /** Stops a share, against the share as read: STALE_SHARE if it changed. */
+  unshare: async (client: ZephyrexClient, seen: AvailabilityShare): Promise<void> => {
+    await asRead(client.postGuarded(`${SHARES}/${encodeURIComponent(seen.user_id)}/remove`, {}, seen));
   },
   findFree: async (client: ZephyrexClient, request: FreeRequest): Promise<FreeTime> =>
     FreeTimeSchema.parse(await client.post(`${CALENDARS_ENDPOINT}/free`, request)),

@@ -403,7 +403,7 @@ function ShareAvailability({ people, nameOf }: { people: readonly CalendarPerson
                     id={`${bookId}-${share.user_id}`}
                     checked={share.can_book}
                     disabled={busy}
-                    onCheckedChange={(on) => run(calendarApi.share(client, share.user_id, on), 'That could not be saved.')}
+                    onCheckedChange={(on) => run(calendarApi.changeShare(client, share, on), 'That could not be saved.')}
                   />
                   May book
                 </label>
@@ -420,7 +420,7 @@ function ShareAvailability({ people, nameOf }: { people: readonly CalendarPerson
                       () => {
                         const stop = async (): Promise<void> => {
                           try {
-                            await calendarApi.unshare(client, share.user_id);
+                            await calendarApi.unshare(client, share);
                           } catch (failure) {
                             // They still see it: show the share again beside the reason.
                             unhide(share.user_id);

@@ -2,6 +2,7 @@
 import { within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { STALE_WATCH_LIST } from './mediaApi';
 import { ALEX, emptyMediaStore, GONE, mediaFixture, ME, SAM } from './media.mocks';
 import { present, renderMedia } from './testing.mocks';
 import { WatchListPage } from './WatchListPage';
@@ -57,6 +58,41 @@ describe('WatchListPage', () => {
       expect(store.lists[0]?.titles[0]?.watched_on).toBe('2026-11-02');
     });
     expect(await within(await view.findByRole('region', TONIGHT)).findByText('Forrest Gump (1994)')).toBeInTheDocument();
+  });
+
+  it('refuses a want on a title that changed since it was read, and shows it as it stands', async () => {
+    const store = mediaFixture();
+    const user = userEvent.setup();
+    const view = renderMedia(<WatchListPage people={PEOPLE} />, store);
+    const titles = await view.findByRole('list', ON_LIST);
+    const gump = present(within(titles).getAllByRole('listitem')[1], 'a second title');
+    // Alex stops wanting it on another device.
+    const changed = present(store.lists[0]?.titles[1], 'the second title');
+    changed.wanted_by = [];
+    changed.updated_at = '2026-11-03T09:00:00';
+    await user.click(within(gump).getByRole('button', { name: 'Want Forrest Gump (1994)' }));
+
+    expect(await view.findByRole('alert')).toHaveTextContent(STALE_WATCH_LIST);
+    expect(changed.wanted_by).toEqual([]);
+    await vi.waitFor(() => {
+      expect(view.getByRole('list', ON_LIST)).not.toHaveTextContent('Wanted by Alex');
+    });
+  });
+
+  it('refuses taking someone off a list whose members changed since it was read', async () => {
+    const store = mediaFixture();
+    const user = userEvent.setup();
+    const view = renderMedia(<WatchListPage people={PEOPLE} />, store);
+    const takeOff = await view.findByRole('button', { name: 'Take off the list: Alex' });
+    // Sam was added from another device.
+    const list = present(store.lists[0], 'the list');
+    list.member_ids = [ALEX, SAM];
+    list.updated_at = '2026-11-03T09:00:00';
+    await user.click(takeOff);
+
+    expect(await view.findByRole('alert')).toHaveTextContent(STALE_WATCH_LIST);
+    expect(list.member_ids).toEqual([ALEX, SAM]);
+    expect(await view.findByRole('button', { name: 'Take off the list: Sam' })).toBeInTheDocument();
   });
 
   it('shares the list you keep, and takes someone off', async () => {
