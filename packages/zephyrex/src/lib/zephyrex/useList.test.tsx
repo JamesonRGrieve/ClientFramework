@@ -24,6 +24,7 @@ const BASE = testConfig.server.baseUrl;
 const ENDPOINT = '/v1/chain';
 const HTTP_OK = 200;
 const HTTP_NO_CONTENT = 204;
+const HTTP_NOT_FOUND = 404;
 const HTTP_PRECONDITION_FAILED = 412;
 /** Versions as the server writes them: UTC, no zone suffix. */
 const EARLIER = '2026-12-01T00:00:00';
@@ -364,12 +365,18 @@ describe('useList incremental', () => {
   const MINUTE_MS = 60_000;
   const SETTLE_MS = 20;
 
-  /** Lists `all` on a full read and `changed` on a changed-since read; returns every URL asked. */
+  /**
+   * Lists `all` on a full read and `changed` on a changed-since read, as a server without the
+   * changes feed does (its feed route answers 404); returns every list URL asked.
+   */
   const serveChanges = (all: Row[], changed: Row[]): string[] => {
     const asked: string[] = [];
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string) => {
+        if (url.includes(`${ENDPOINT}/changes`)) {
+          return Promise.resolve(new Response('', { status: HTTP_NOT_FOUND }));
+        }
         if (url.includes(ENDPOINT)) {
           asked.push(url);
         }

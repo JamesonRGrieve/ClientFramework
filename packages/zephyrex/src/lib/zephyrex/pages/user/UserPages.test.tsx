@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ZephyrexClientExtension } from '../../types';
 import { UserPage } from './UserPage';
 import { UserPages } from './UserPages';
+import { withoutSession } from '@/testing/session';
 import { TestWrapper } from '@/testing/TestWrapper';
 
 const WAITLIST_LINK = /Join the waitlist/;
@@ -31,6 +32,8 @@ describe('UserPages', () => {
   });
 
   it('mounts a registered extension’s auth page inside the auth router, without asking the server', async () => {
+    // An auth page is a signed-out visitor's: the setup starts every test signed in.
+    withoutSession();
     const fetchMock = vi.fn(async () => Promise.resolve(new Response('{}')));
     vi.stubGlobal('fetch', fetchMock);
     const view = render(

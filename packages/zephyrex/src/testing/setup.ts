@@ -4,10 +4,12 @@
  * (`setupFiles: ['zephyrex/testing/setup', …]`) instead of copying the stubs. jsdom has no layout
  * and no pointer capture, so the framework's Radix primitives need a few stand-ins; and the toast
  * store is module-level, so it is cleared after every test. Each stub is defined only where jsdom
- * lacks the API, so an app's own stand-in (or a newer jsdom) wins.
+ * lacks the API, so an app's own stand-in (or a newer jsdom) wins. Every test starts signed in
+ * (`signedInByDefault`); a test of the signed-out page calls `withoutSession()`.
  */
-import { afterEach } from 'vitest';
+import { afterEach, beforeEach } from 'vitest';
 import { clearToasts } from '../hooks/useToast';
+import { withSession } from './session';
 
 /** A media query that never matches: jsdom has no screen, so no preference holds. */
 function unmatched(query: string): MediaQueryList {
@@ -63,3 +65,23 @@ installJsdomStandIns();
 afterEach(() => {
   clearToasts();
 });
+
+/**
+ * Every test with a page starts signed in, as the pages behind sign-in are: the hooks that read
+ * what a session protects ask nothing without one. A test of the signed-out page calls
+ * `withoutSession()`. Exported for a setup file that lists its own stand-ins instead.
+ */
+export function signedInByDefault(): void {
+  if (typeof document === 'undefined') {
+    return;
+  }
+  let signOut = (): void => undefined;
+  beforeEach(() => {
+    signOut = withSession();
+  });
+  afterEach(() => {
+    signOut();
+  });
+}
+
+signedInByDefault();

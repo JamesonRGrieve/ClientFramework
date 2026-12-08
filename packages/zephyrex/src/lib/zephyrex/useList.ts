@@ -7,7 +7,7 @@ import type { z } from 'zod';
 import { type JsonRecord, LIST_MAX_ROWS, type ListOptions } from './client';
 import { useClient, useMayAsk } from './hooks';
 import { watchList } from './listCache';
-import { type FetchChanges, FULL_REREAD_AFTER_MS, listChanges, newestVersion } from './listChanges';
+import { changesFeed, type FetchChanges, FULL_REREAD_AFTER_MS, newestVersion } from './listChanges';
 
 export interface UseListOptions<T> extends ListOptions {
   /** The query every page carries, e.g. `{ chain_id: id }`. */
@@ -29,7 +29,8 @@ export interface UseListOptions<T> extends ListOptions {
    * Catch up by asking only for what changed: true, or the details below. The first read is the
    * whole list; after it, focus (and `every`, if set) reads the rows changed since the newest
    * version already read and merges them. A page away longer than `fullAfter` reads the whole list
-   * again, which is how deleted rows leave it while the changed-since read can't report them.
+   * again, which is how deleted rows leave a list the changes feed doesn't cover (one with a query,
+   * or on a server without the feed): `changesFeed` reports deletions for the rest.
    * SWR's focus revalidation is off for it unless `swr` turns it back on.
    */
   incremental?:
@@ -39,7 +40,7 @@ export interface UseListOptions<T> extends ListOptions {
         every?: number;
         /** Away longer than this (ms) reads the whole list again. Default 10 minutes. */
         fullAfter?: number;
-        /** Reads the changes since a cursor; default `listChanges` over the list's own route and query. */
+        /** Reads the changes since a cursor; default `changesFeed` over the list's own route and query. */
         fetchChanges?: FetchChanges<T>;
       };
 }
@@ -178,7 +179,7 @@ export function useList<T>(
       await mutate();
       return;
     }
-    const read = changes.fetchChanges ?? listChanges(client, endpoint, plural, schema, params, listOptions);
+    const read = changes.fetchChanges ?? changesFeed(client, endpoint, plural, schema, params, listOptions);
     const { upserts, deletedIds, cursor: next } = await read(since);
     const gone = new Set(deletedIds);
     await mutate(

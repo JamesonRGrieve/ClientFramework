@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useActiveExtensions } from './ExtensionRegistry';
 import { useServerExtensions } from './hooks';
 import type { ZephyrexClientExtension } from './types';
+import { withoutSession } from '@/testing/session';
 import { TestWrapper } from '@/testing/TestWrapper';
 
 const HTTP_OK = 200;
@@ -45,6 +46,8 @@ describe('useServerExtensions', () => {
   });
 
   it('asks nothing of the API without a session', () => {
+    // The setup starts every test signed in; this one is a visitor's page.
+    withoutSession();
     const fetchMock = answer(HTTP_OK, { extensions: [] });
     const { result } = renderHook(() => useServerExtensions(), { wrapper: TestWrapper });
     expect(result.current.data).toBeUndefined();
