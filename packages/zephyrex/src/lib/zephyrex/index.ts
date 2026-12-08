@@ -123,7 +123,7 @@ export type {
 } from './useRootProviderStatus';
 
 // Components
-export { RequireRole } from './components/RequireRole';
+export { RequireRole, type RequireRoleProps } from './components/RequireRole';
 export { useNavItems } from './useNavItems';
 export { RequireFeature, UpgradePrompt } from './components/RequireFeature';
 export { ErrorBoundary } from './components/ErrorBoundary';
