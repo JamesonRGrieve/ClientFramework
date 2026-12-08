@@ -13,6 +13,38 @@ export function renderAgents(ui: ReactElement, store: AgentStore = agentsFixture
   return render(createElement(TestWrapper, null, ui));
 }
 
+/** A read that fails as a server that is down answers it. */
+const HTTP_UNAVAILABLE = 503;
+
+/**
+ * Renders `ui` as `renderAgents` does, except that every read (GET) of `route` fails with a 503 until
+ * `recover()` is called; from then on the agent routes over `store` answer it too.
+ */
+export function renderAgentsFailing(
+  ui: ReactElement,
+  route: string,
+  store: AgentStore = agentsFixture(),
+): { view: RenderResult; recover: () => void } {
+  let down = true;
+  const answer = fetchFrom(agentHandlers(store));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const request = new Request(input instanceof Request ? input : String(input), init);
+      if (down && request.method === 'GET' && new URL(request.url).pathname.endsWith(route)) {
+        return Response.json({ detail: 'Server unavailable' }, { status: HTTP_UNAVAILABLE });
+      }
+      return answer(request);
+    }),
+  );
+  return {
+    view: render(createElement(TestWrapper, null, ui)),
+    recover: (): void => {
+      down = false;
+    },
+  };
+}
+
 /** Answers every request from the agent routes over `store`, recording each into the list returned. */
 export function recordCalls(store: AgentStore): Call[] {
   const recorded = recordingFetch(agentHandlers(store));

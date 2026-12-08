@@ -16,3 +16,36 @@ export function renderConversations(ui: ReactElement, store: ConversationStore =
   vi.stubGlobal('fetch', vi.fn(fetchFrom(conversationHandlers(store))));
   return render(createElement(TestWrapper, null, ui));
 }
+
+/** A read that fails as a server that is down answers it. */
+const HTTP_UNAVAILABLE = 503;
+
+/**
+ * Renders `ui` as `renderConversations` does, except that every read (GET) of `route` fails with a 503
+ * until `recover()` is called; from then on the conversation routes over `store` answer it too.
+ */
+export function renderConversationsFailing(
+  ui: ReactElement,
+  route: string,
+  store: ConversationStore = conversationsFixture(),
+): { view: RenderResult; recover: () => void } {
+  onTestFinished(withSession());
+  let down = true;
+  const answer = fetchFrom(conversationHandlers(store));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const request = new Request(input instanceof Request ? input : String(input), init);
+      if (down && request.method === 'GET' && new URL(request.url).pathname.endsWith(route)) {
+        return Response.json({ detail: 'Server unavailable' }, { status: HTTP_UNAVAILABLE });
+      }
+      return answer(request);
+    }),
+  );
+  return {
+    view: render(createElement(TestWrapper, null, ui)),
+    recover: (): void => {
+      down = false;
+    },
+  };
+}

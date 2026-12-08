@@ -38,10 +38,13 @@ function AbilityRow({
   agentId,
   ability,
   grant,
+  ready,
 }: {
   agentId: string;
   ability: Ability;
   grant: AgentAbility | undefined;
+  /** Whether the grants have loaded: until then the agent's grant is unknown and is not changed. */
+  ready: boolean;
 }): ReactElement {
   const id = useId();
   const client = useClient();
@@ -63,7 +66,7 @@ function AbilityRow({
   return (
     <li className='grid gap-1 px-4 py-2 text-sm'>
       <div className='flex items-start gap-2'>
-        <input id={id} type='checkbox' className='mt-1' checked={allowed} onChange={toggle} />
+        <input id={id} type='checkbox' className='mt-1' checked={allowed} disabled={!ready} onChange={toggle} />
         <Label htmlFor={id} className='grid gap-0.5'>
           <span>{abilityName(ability)}</span>
           {(ability.description ?? '') !== '' && (
@@ -87,16 +90,21 @@ function AbilityRow({
 export function AgentAbilities({ agentId }: { agentId: string }): ReactElement {
   const filterId = useId();
   const { data: abilities = [], error, isLoading, mutate } = useAbilities();
-  const { data: grants = [] } = useAgentAbilities(agentId);
+  const { data: loadedGrants, error: grantsError, mutate: retryGrants } = useAgentAbilities(agentId);
+  const grants = loadedGrants ?? [];
   const [filter, setFilter] = useState('');
   const shown = abilitiesMatching(abilities, filter);
   const allowedCount = grants.filter(({ enabled }) => enabled).length;
 
   return (
     <div className='grid gap-3'>
-      <p className='text-sm text-muted-foreground'>
-        {allowedCount === 1 ? 'It may use 1 ability.' : `It may use ${String(allowedCount)} abilities.`}
-      </p>
+      {grantsError === undefined ? (
+        <p className='text-sm text-muted-foreground'>
+          {allowedCount === 1 ? 'It may use 1 ability.' : `It may use ${String(allowedCount)} abilities.`}
+        </p>
+      ) : (
+        <LoadProblem what='what it may use' error={grantsError} onRetry={retryGrants} />
+      )}
       <div className='grid gap-1'>
         <Label htmlFor={filterId}>Find an ability</Label>
         <Input id={filterId} value={filter} onChange={(event) => setFilter(event.target.value)} />
@@ -111,6 +119,7 @@ export function AgentAbilities({ agentId }: { agentId: string }): ReactElement {
               agentId={agentId}
               ability={ability}
               grant={grants.find(({ ability_id: id }) => id === ability.id)}
+              ready={loadedGrants !== undefined}
             />
           ))}
         </ul>

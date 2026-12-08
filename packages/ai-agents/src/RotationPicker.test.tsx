@@ -2,7 +2,8 @@
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RotationPicker } from './RotationPicker';
-import { renderAgents } from './testing.mocks';
+import { ROTATION_ENDPOINT } from './agentsApi';
+import { renderAgents, renderAgentsFailing } from './testing.mocks';
 
 const PICKER = 'Thinks with';
 
@@ -28,5 +29,14 @@ describe('RotationPicker', () => {
     expect(await view.findByLabelText(PICKER)).toHaveValue('fast');
     await user.selectOptions(view.getByLabelText(PICKER), 'The default models');
     expect(onChange).toHaveBeenLastCalledWith(null);
+  });
+
+  it('keeps the rotation chosen when the rotations fail to load', async () => {
+    const onChange = vi.fn();
+    const { view } = renderAgentsFailing(<RotationPicker value='fast' onChange={onChange} />, ROTATION_ENDPOINT);
+    const current = await view.findByRole('option', { name: "Current rotation (names couldn't be loaded)" });
+    expect(current).toBeDisabled();
+    expect(view.getByLabelText(PICKER)).toHaveValue('fast');
+    expect(onChange).not.toHaveBeenCalled();
   });
 });
