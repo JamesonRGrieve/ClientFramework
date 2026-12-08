@@ -2,7 +2,10 @@
 import { render, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, type Mock, vi } from 'vitest';
+import { StepUpProvider } from 'zephyrex';
 import { TestWrapper, testConfig } from 'zephyrex/testing';
+import { z } from 'zod';
+import { INVALID_CODE, SIGNED_IN_AGAIN } from './mfaApi';
 import { MfaSettings } from './MfaSettings';
 
 const SERVER = testConfig.server.baseUrl;
@@ -12,18 +15,58 @@ const CODE_FIELD = 'Code from the app';
 const CODES_LIST = 'Recovery codes';
 const HTTP_OK = 200;
 const HTTP_NO_CONTENT = 204;
+const HTTP_UNAUTHORIZED = 401;
+const HTTP_FORBIDDEN = 403;
+const CODE_LABEL = 'Authenticator or recovery code';
+const TURN_OFF = { name: 'Turn off' };
 
 type Method = { id: string; method_type: string; is_enabled: boolean; is_primary: boolean; verification: boolean };
 
-/** A tiny in-memory stand-in for the server's MFA routes, recording each write. */
-const fakeServer = (initial: Method[]): { fetchMock: Mock; writes: string[] } => {
+/** The server's answer when turning a verified method off needs a more recent sign-in (server 332afc3c). */
+const STEP_UP_REFUSAL = {
+  detail: { code: 'step_up_required', message: 'This needs a recent sign-in.', max_age_seconds: 900 },
+};
+
+/**
+ * A tiny in-memory stand-in for the server's MFA routes, recording each write. With `signedInLongAgo`,
+ * disarming a verified method first asks for a recent sign-in, which a password and a second factor
+ * give. As the server (de00ca6f), an app code is taken once: one used to sign in again is refused after.
+ */
+const fakeServer = (initial: Method[], { signedInLongAgo = false } = {}): { fetchMock: Mock; writes: string[] } => {
   let methods = [...initial];
+  let recent = !signedInLongAgo;
+  const used = new Set<string>();
   const writes: string[] = [];
-  const json = (body: object): Response => new Response(JSON.stringify(body), { status: HTTP_OK });
+  const json = (body: object, status = HTTP_OK): Response => new Response(JSON.stringify(body), { status });
+  const codeOf = (body: BodyInit | null | undefined): string =>
+    z.object({ code: z.string() }).parse(JSON.parse(typeof body === 'string' ? body : '{}')).code;
+  /** The server's code check, with its replay rule. */
+  const takes = (body: BodyInit | null | undefined): boolean => {
+    const code = codeOf(body);
+    if (used.has(code)) {
+      return false;
+    }
+    used.add(code);
+    return true;
+  };
   const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
     if (url.endsWith('/v1/extension')) {
       // The shell's read of the server's extensions: it runs none, so no extensions banner shows.
       return Promise.resolve(json({ extensions: [] }));
+    }
+    if (url === `${SERVER}/v1/user`) {
+      // The step-up dialog's read of who is signed in.
+      return Promise.resolve(json({ user: { id: 'u1', email: 'me@example.com' } }));
+    }
+    if (url === `${SERVER}/v1/user/reauthenticate`) {
+      return Promise.resolve(
+        json({ mfa_required: true, challenge_token: 'c1', methods: [{ id: 'm1', method_type: 'totp' }] }),
+      );
+    }
+    if (url === `${SERVER}/v1/user/authorize/mfa`) {
+      used.add(codeOf(init.body));
+      recent = true;
+      return Promise.resolve(json({ token: 'renewed' }));
     }
     const [path = ''] = url.replace(`${SERVER}/v1/user/mfa`, '').split('?');
     const method = init.method ?? 'GET';
@@ -51,6 +94,16 @@ const fakeServer = (initial: Method[]): { fetchMock: Mock; writes: string[] } =>
     if (path.endsWith('/recovery/generate')) {
       return Promise.resolve(json(RECOVERY_CODES));
     }
+    const verified = methods.find(({ id }) => path.startsWith(`/${id}/`))?.verification === true;
+    if (verified && (path.endsWith('/disable') || path.endsWith('/delete'))) {
+      // As the server's _require_code_if_verified: the recent sign-in first, then the code.
+      if (!recent) {
+        return Promise.resolve(json(STEP_UP_REFUSAL, HTTP_UNAUTHORIZED));
+      }
+      if (!takes(init.body)) {
+        return Promise.resolve(json({ detail: INVALID_CODE }, HTTP_FORBIDDEN));
+      }
+    }
     if (path.endsWith('/disable')) {
       methods = methods.map((m) => ({ ...m, is_enabled: false }));
       return Promise.resolve(json({ disabled: true }));
@@ -65,7 +118,15 @@ const fakeServer = (initial: Method[]): { fetchMock: Mock; writes: string[] } =>
   return { fetchMock, writes };
 };
 
-const renderSettings = (): ReturnType<typeof render> => render(<MfaSettings />, { wrapper: TestWrapper });
+// The step-up dialog signs in again with a password; ZephyrexApp mounts its own provider once zephyrex does.
+const renderSettings = (): ReturnType<typeof render> =>
+  render(
+    <TestWrapper>
+      <StepUpProvider methods={{ password: true, passkey: false, oauthProviders: [] }}>
+        <MfaSettings />
+      </StepUpProvider>
+    </TestWrapper>,
+  );
 
 const enrolled: Method = { id: 'm1', method_type: 'totp', is_enabled: true, is_primary: true, verification: true };
 
@@ -115,13 +176,47 @@ describe('MfaSettings', () => {
     const methods = await view.findByRole('list', { name: 'Sign-in methods' });
     expect(methods).toHaveTextContent('Authenticator app');
     expect(methods).toHaveTextContent('On');
-    await user.click(within(methods).getByRole('button', { name: 'Turn off' }));
-    const form = view.getByRole('form', { name: 'Turn off' });
-    await user.type(within(form).getByLabelText('Authenticator or recovery code'), RECOVERY_CODE);
-    await user.click(within(form).getByRole('button', { name: 'Turn off' }));
+    await user.click(within(methods).getByRole('button', TURN_OFF));
+    const form = view.getByRole('form', TURN_OFF);
+    await user.type(within(form).getByLabelText(CODE_LABEL), RECOVERY_CODE);
+    await user.click(within(form).getByRole('button', TURN_OFF));
 
     expect(await within(methods).findByText('Off')).toBeInTheDocument();
     expect(writes).toEqual([`POST /m1/disable {"code":"${RECOVERY_CODE}"}`]);
+  });
+
+  it('signs in again when turning off needs a recent sign-in, then asks for a new code', async () => {
+    const { writes } = fakeServer([enrolled], { signedInLongAgo: true });
+    const user = userEvent.setup();
+    const view = renderSettings();
+
+    const methods = await view.findByRole('list', { name: 'Sign-in methods' });
+    await user.click(within(methods).getByRole('button', TURN_OFF));
+    const form = view.getByRole('form', TURN_OFF);
+    await user.type(within(form).getByLabelText(CODE_LABEL), '123456');
+    await user.click(within(form).getByRole('button', TURN_OFF));
+
+    // Signing in again, with the same code from the app for the second factor.
+    const dialog = await view.findByRole('dialog', { name: 'Sign in again' });
+    await within(dialog).findByText('Signed in as me@example.com');
+    await user.type(within(dialog).getByLabelText('Password'), 'secret');
+    await user.click(within(dialog).getByRole('button', { name: 'Sign in again' }));
+    await user.type(await within(dialog).findByLabelText(CODE_LABEL), '123456');
+    await user.click(within(dialog).getByRole('button', { name: 'Verify' }));
+
+    // That code is spent, so the change sent again is refused: the user is asked for the next one.
+    expect(await view.findByRole('alert')).toHaveTextContent(SIGNED_IN_AGAIN);
+    expect(methods).toHaveTextContent('On');
+    await user.clear(within(form).getByLabelText(CODE_LABEL));
+    await user.type(within(form).getByLabelText(CODE_LABEL), '654321');
+    await user.click(within(form).getByRole('button', TURN_OFF));
+
+    expect(await within(methods).findByText('Off')).toBeInTheDocument();
+    expect(writes).toEqual([
+      'POST /m1/disable {"code":"123456"}',
+      'POST /m1/disable {"code":"123456"}',
+      'POST /m1/disable {"code":"654321"}',
+    ]);
   });
 
   it('removes an unfinished setup without a code', async () => {

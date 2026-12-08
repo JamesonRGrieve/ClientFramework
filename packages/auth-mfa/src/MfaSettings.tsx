@@ -5,13 +5,20 @@ import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
-import { type ReactElement, type SyntheticEvent, useState } from 'react';
+import { type ReactElement, useState } from 'react';
 import { QRCode } from 'react-qr-code';
-import { useClient } from 'zephyrex';
+import { ApiError, useClient, useStepUp } from 'zephyrex';
 import { Badge } from 'zephyrex/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { CopyButton } from 'zephyrex/ui/copy-button';
-import { type MfaMethod, mfaApi, type TotpProvisioning, useMfaMethods } from './mfaApi';
+import {
+  INVALID_CODE,
+  type MfaMethod,
+  mfaApi,
+  SIGNED_IN_AGAIN,
+  type TotpProvisioning,
+  useMfaMethods,
+} from './mfaApi';
 
 const QR_SIZE = 192;
 
@@ -30,8 +37,8 @@ const methodState = (method: MfaMethod): string => {
 
 const reason = (error: Error | null, fallback: string): string => error?.message ?? fallback;
 
-const formCode = (event: SyntheticEvent<HTMLFormElement>): string => {
-  const value = new FormData(event.currentTarget).get('code');
+const formCode = (form: HTMLFormElement): string => {
+  const value = new FormData(form).get('code');
   return typeof value === 'string' ? value.trim() : '';
 };
 
@@ -46,7 +53,8 @@ function CodeForm({
   id: string;
   label: string;
   submitLabel: string;
-  onSubmit: (code: string) => Promise<void>;
+  /** Given a reader of the code as the form holds it when called, so a send made again later reads it again. */
+  onSubmit: (readCode: () => string) => Promise<void>;
   onCancel: () => void;
 }): ReactElement {
   const [pending, setPending] = useState(false);
@@ -56,9 +64,9 @@ function CodeForm({
       className='grid gap-2 md:max-w-sm'
       onSubmit={(event) => {
         event.preventDefault();
-        const code = formCode(event);
+        const form = event.currentTarget;
         setPending(true);
-        void onSubmit(code).finally(() => {
+        void onSubmit(() => formCode(form)).finally(() => {
           setPending(false);
         });
       }}
@@ -139,6 +147,7 @@ type Pending =
 /** The signed-in user's second factors: set up an authenticator app, manage recovery codes, turn methods off or remove them. */
 export function MfaSettings(): ReactElement {
   const client = useClient();
+  const { guard } = useStepUp();
   const { data: methods, error, isLoading, mutate } = useMfaMethods();
   const [pending, setPending] = useState<Pending>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -176,10 +185,28 @@ export function MfaSettings(): ReactElement {
       setPending({ kind: 'codes', codes: await mfaApi.generateRecoveryCodes(client, method.id) });
     }, 'New recovery codes could not be made.');
 
-  const change = async (kind: 'disable' | 'remove', method: MfaMethod, code?: string): Promise<void> =>
+  /**
+   * Turning off or removing a verified method needs a recent sign-in as well as its code: an older one
+   * signs in again in a dialog, then sends once more, reading the code from the form again. Signing in
+   * again with a second factor uses up the app's current code, which the server then refuses as a replay.
+   */
+  const change = async (kind: 'disable' | 'remove', method: MfaMethod, readCode?: () => string): Promise<void> =>
     attempt(
       async () => {
-        await (kind === 'disable' ? mfaApi.disable(client, method.id, code) : mfaApi.remove(client, method.id, code));
+        let sends = 0;
+        try {
+          await guard(async () => {
+            sends += 1;
+            const code = readCode?.();
+            await (kind === 'disable' ? mfaApi.disable(client, method.id, code) : mfaApi.remove(client, method.id, code));
+          });
+        } catch (failure) {
+          // Sent twice: the user signed in again between the two.
+          if (sends > 1 && failure instanceof ApiError && failure.detail === INVALID_CODE) {
+            throw new Error(SIGNED_IN_AGAIN, { cause: failure });
+          }
+          throw failure;
+        }
         setPending(null);
         await mutate();
       },
@@ -246,7 +273,7 @@ export function MfaSettings(): ReactElement {
                       id={`mfa-${pending.kind}-code`}
                       label='Authenticator or recovery code'
                       submitLabel={pending.kind === 'disable' ? 'Turn off' : 'Remove'}
-                      onSubmit={async (code) => change(pending.kind, method, code)}
+                      onSubmit={async (readCode) => change(pending.kind, method, readCode)}
                       onCancel={() => setPending(null)}
                     />
                   )}
