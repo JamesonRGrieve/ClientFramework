@@ -20,14 +20,26 @@ export {
   etagOf,
   isAbortError,
   LIST_MAX_ROWS,
+  SIGNED_OUT_MESSAGE,
 } from './client';
-export type { ZephyrexClientConfig, JsonValue, JsonBody, JsonRecord, ListOptions, ReadOptions, Versioned } from './client';
+export type {
+  ZephyrexClientConfig,
+  IntegrityCode,
+  JsonValue,
+  JsonBody,
+  JsonRecord,
+  ListOptions,
+  ReadOptions,
+  Versioned,
+} from './client';
 
 // Data Hooks
 export {
   ClientProvider,
   useClient,
   useHasSession,
+  useMayAsk,
+  useProtectedKey,
   useUser,
   useRole,
   useTeams,

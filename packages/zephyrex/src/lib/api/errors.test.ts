@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { ApiError, parseErrorResponse } from './errors';
 
 const HTTP_UNAUTHORIZED = 401;
+const HTTP_FORBIDDEN = 403;
+const HTTP_CONFLICT = 409;
+const HTTP_UNPROCESSABLE = 422;
 const HTTP_TOO_MANY_REQUESTS = 429;
 const HTTP_BAD_GATEWAY = 502;
 
@@ -29,6 +32,28 @@ describe('parseErrorResponse', () => {
       new Response(JSON.stringify({ unrelated: true }), { status: HTTP_UNAUTHORIZED, statusText: 'Unauthorized' }),
     );
     expect(bare.detail).toBe('Unauthorized');
+  });
+
+  it("reads a refused write's message, code and fields from its detail", async () => {
+    const clash = await parseErrorResponse(
+      new Response(JSON.stringify({ detail: { message: 'Name is taken', code: 'conflict', fields: ['name'] } }), {
+        status: HTTP_CONFLICT,
+      }),
+    );
+    expect(clash).toMatchObject({ message: 'Name is taken', code: 'conflict', fields: ['name'], status: HTTP_CONFLICT });
+    const unnamed = await parseErrorResponse(
+      new Response(JSON.stringify({ detail: { message: 'Bad reference', code: 'invalid_reference' } }), {
+        status: HTTP_UNPROCESSABLE,
+      }),
+    );
+    expect(unnamed).toMatchObject({ message: 'Bad reference', code: 'invalid_reference', fields: [] });
+  });
+
+  it('reads a bare JSON string body as the detail', async () => {
+    const refused = await parseErrorResponse(
+      new Response(JSON.stringify('include_deleted is for ROOT only'), { status: HTTP_FORBIDDEN, statusText: 'Forbidden' }),
+    );
+    expect(refused).toMatchObject({ message: 'include_deleted is for ROOT only', code: undefined, fields: [] });
   });
 
   it('uses a plain-text body as the detail', async () => {

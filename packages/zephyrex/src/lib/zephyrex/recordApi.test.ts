@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { etagOf, type JsonValue, StaleWriteError, ZephyrexClient } from './client';
+import { ApiError, etagOf, type JsonValue, StaleWriteError, ZephyrexClient } from './client';
 import { recordApi } from './recordApi';
 
 const BASE = 'http://api.test';
@@ -9,6 +9,7 @@ const ENDPOINT = '/v1/webhook-subscription';
 const HTTP_OK = 200;
 const HTTP_NO_CONTENT = 204;
 const HTTP_PRECONDITION_FAILED = 412;
+const HTTP_CONFLICT = 409;
 
 const RowSchema = z.object({
   id: z.string(),
@@ -96,6 +97,18 @@ describe('recordApi', () => {
     const refusal = subscriptions.update(client, row, { active: false });
     await expect(refusal).rejects.toBeInstanceOf(StaleWriteError);
     await expect(refusal).rejects.toHaveProperty('current', later);
+  });
+
+  it('rejects a write the database refused with why, per field, and a referenced delete as still in use', async () => {
+    answer(HTTP_CONFLICT, { detail: { message: 'Duplicate target', code: 'conflict', fields: ['target_url'] } });
+    const clash = subscriptions.create(client, { target_url: row.target_url, active: true });
+    await expect(clash).rejects.toBeInstanceOf(ApiError);
+    await expect(clash).rejects.toMatchObject({ code: 'conflict', fieldErrors: { target_url: 'Already in use' } });
+    answer(HTTP_CONFLICT, { detail: { message: 'Referenced by delivery', code: 'still_referenced' } });
+    await expect(subscriptions.remove(client, row)).rejects.toMatchObject({
+      code: 'still_referenced',
+      message: 'This is still in use elsewhere, so it can’t be deleted.',
+    });
   });
 
   it('deletes a row guarded by its version', async () => {

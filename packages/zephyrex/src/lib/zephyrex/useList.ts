@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 import useSWR, { type SWRConfiguration, type SWRResponse } from 'swr';
 import type { z } from 'zod';
 import { type JsonRecord, LIST_MAX_ROWS, type ListOptions } from './client';
-import { useClient } from './hooks';
+import { useClient, useMayAsk } from './hooks';
 import { watchList } from './listCache';
 import { type FetchChanges, FULL_REREAD_AFTER_MS, listChanges, newestVersion } from './listChanges';
 
@@ -18,6 +18,11 @@ export interface UseListOptions<T> extends ListOptions {
   id?: (row: T) => string;
   /** False asks nothing (the key is null), e.g. until an id is known. Default true. */
   enabled?: boolean;
+  /**
+   * A route a signed-out page may read. Without it a list asks nothing until there is a session
+   * (or the app has no accounts), so a public page draws no 401s.
+   */
+  public?: boolean;
   /** SWR's own options, such as `refreshInterval`. */
   swr?: SWRConfiguration<T[], Error>;
   /**
@@ -105,12 +110,28 @@ export function useList<T>(
   endpoint: string,
   plural: string,
   schema: z.ZodType<T>,
-  { params, sort, id = idField, enabled = true, swr, maxRows, incremental }: UseListOptions<T> = {},
+  {
+    params,
+    sort,
+    id = idField,
+    enabled = true,
+    swr,
+    maxRows,
+    includeDeleted = false,
+    incremental,
+    public: open = false,
+  }: UseListOptions<T> = {},
 ): ListResponse<T> {
   const client = useClient();
-  const key = enabled ? client.url(endpoint, params) : null;
+  const mayAsk = useMayAsk();
+  // A signed-out page asks nothing, unless the route is one it may read (`public`).
+  const key =
+    // Deleted rows read under a key of their own (the URL as sent), never sharing the live list's cache.
+    enabled && (open || mayAsk)
+      ? client.url(endpoint, includeDeleted ? { ...params, include_deleted: 'true' } : params)
+      : null;
   const changes = incremental === undefined || incremental === false ? null : incremental === true ? {} : incremental;
-  const listOptions = maxRows === undefined ? {} : { maxRows };
+  const listOptions = { ...(maxRows === undefined ? {} : { maxRows }), ...(includeDeleted ? { includeDeleted } : {}) };
   // Where the next changed-since read starts: the newest version the last read brought back.
   const cursor = useRef<string | null>(null);
   const response = useSWR<T[], Error>(
@@ -223,14 +244,19 @@ export function useList<T>(
       put: (row) => {
         latest.current.put(row);
       },
+      // A list that reads deleted rows still shows a deleted one, now with deleted_at: ask again.
       drop: (rowId) => {
-        latest.current.remove(rowId);
+        if (includeDeleted) {
+          void latest.current.mutate();
+        } else {
+          latest.current.remove(rowId);
+        }
       },
       refresh: () => {
         void latest.current.mutate();
       },
     });
-  }, [route, key]);
+  }, [route, key, includeDeleted]);
 
   // Incremental: catch up when the page comes back and on the interval. Back after longer than
   // fullAfter, read the whole list, since a changed-since read never shows a deleted row.

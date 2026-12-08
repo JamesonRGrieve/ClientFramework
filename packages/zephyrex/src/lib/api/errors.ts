@@ -5,16 +5,33 @@ import type { ApiEnvelopeError } from './types';
 
 const DECIMAL_RADIX = 10;
 
-/** The error envelope, as far as the server sent one. */
-const ErrorBodySchema = z.object({
-  detail: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
+/**
+ * The error envelope, as far as the server sent one. A refused write's detail is an object with
+ * its message, code and the columns it names; some refusals (include_deleted's 403) send the
+ * message alone as the whole body, a bare JSON string.
+ */
+const ErrorBodySchema = z.union([
+  z.string(),
+  z.object({
+    detail: z.union([z.string(), z.record(z.string(), z.unknown())]).optional(),
+    code: z.string().optional(),
+  }),
+]);
+
+/** What a refused write's detail object says, read leniently. */
+const RefusalSchema = z.object({
+  message: z.string().optional(),
   code: z.string().optional(),
+  fields: z.array(z.string()).optional(),
 });
 
 export class ApiError extends Error {
   readonly status: number;
+  /** The server's code: the envelope's, else its detail's (a refused write's `conflict`, `missing_field` …). */
   readonly code?: string | undefined;
   readonly detail: ApiEnvelopeError['detail'];
+  /** The columns a refused write names, when the database said. */
+  readonly fields: readonly string[];
   readonly correlationId?: string | undefined;
   readonly retryAfter?: number | undefined;
 
@@ -25,12 +42,15 @@ export class ApiError extends Error {
     correlationId?: string | undefined;
     retryAfter?: number | undefined;
   }) {
-    const message = typeof opts.detail === 'string' ? opts.detail : (opts.code ?? `HTTP ${opts.status}`);
+    const refusal = typeof opts.detail === 'string' ? null : RefusalSchema.safeParse(opts.detail).data;
+    const code = opts.code ?? refusal?.code;
+    const message = typeof opts.detail === 'string' ? opts.detail : (refusal?.message ?? code ?? `HTTP ${opts.status}`);
     super(message);
     this.name = 'ApiError';
     this.status = opts.status;
     this.detail = opts.detail;
-    this.code = opts.code;
+    this.code = code;
+    this.fields = refusal?.fields ?? [];
     this.correlationId = opts.correlationId;
     this.retryAfter = opts.retryAfter;
   }
@@ -60,10 +80,13 @@ export async function parseErrorResponse(response: Response, correlationId?: str
   let detail: ApiEnvelopeError['detail'] = response.statusText;
   let code: string | undefined;
   try {
-    const body = ErrorBodySchema.safeParse(await response.clone().json());
-    if (body.success) {
-      detail = body.data.detail ?? response.statusText;
-      code = body.data.code;
+    const parsed = ErrorBodySchema.safeParse(await response.clone().json());
+    const body = parsed.success ? parsed.data : null;
+    if (typeof body === 'string') {
+      detail = body;
+    } else if (body !== null) {
+      detail = body.detail ?? response.statusText;
+      code = body.code;
     }
   } catch {
     try {
