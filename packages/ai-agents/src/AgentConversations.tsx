@@ -82,7 +82,7 @@ function SeatRow({ seat, conversation }: { seat: ConversationSeat; conversation:
 export function AgentConversations({ agentId }: { agentId: string }): ReactElement {
   const client = useClient();
   const ids = { conversation: useId(), auto: useId() };
-  const { data: seats = [], mutate: refreshSeats } = useConversationSeats(agentId);
+  const { data: seats = [] } = useConversationSeats(agentId);
   const { data: conversations = [] } = useConversations();
   const [chosen, setChosen] = useState(NONE);
   const [autoRespond, setAutoRespond] = useState(false);
@@ -97,7 +97,6 @@ export function AgentConversations({ agentId }: { agentId: string }): ReactEleme
     }
     const seating = (async (): Promise<void> => {
       await seatInConversation(client, agentId, chosen, autoRespond);
-      await refreshSeats();
       setChosen(NONE);
     })();
     void writeProblem(seating, 'It could not join the conversation.').then(setProblem);

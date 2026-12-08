@@ -91,7 +91,7 @@ function EntryRow({ entry }: { entry: Entry }): ReactElement {
 function NewEntryForm({ agentId }: { agentId: string }): ReactElement {
   const client = useClient();
   const ids = { key: useId(), content: useId() };
-  const { data: entries = [], mutate: refreshEntries } = useShortTermMemories(agentId);
+  const { data: entries = [] } = useShortTermMemories(agentId);
   const [key, setKey] = useState('');
   const [content, setContent] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -108,7 +108,6 @@ function NewEntryForm({ agentId }: { agentId: string }): ReactElement {
     }
     const adding = (async (): Promise<void> => {
       await addShortTermMemory(client, agentId, key.trim(), content.trim());
-      await refreshEntries();
       setKey('');
       setContent('');
     })();
