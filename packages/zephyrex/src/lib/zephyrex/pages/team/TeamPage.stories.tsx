@@ -10,10 +10,18 @@ import { SidebarProvider } from '@/components/ui/sidebar';
 
 const ME = 'u-me';
 const TEAM = 't-alpha';
-const ADMIN_ROLE = { id: 'r-admin', name: 'admin', parent_id: 'r-user', team_id: null };
-const USER_ROLE = { id: 'r-user', name: 'user', parent_id: null, team_id: null };
+/** A role as GET /v1/role returns it: a parent role or none, global or a team's own. */
+interface Role {
+  id: string;
+  name: string;
+  parent_id: string | null;
+  team_id: string | null;
+}
 
-const member = (id: string, email: string, role: typeof USER_ROLE) => ({
+const ADMIN_ROLE: Role = { id: 'r-admin', name: 'admin', parent_id: 'r-user', team_id: null };
+const USER_ROLE: Role = { id: 'r-user', name: 'user', parent_id: null, team_id: null };
+
+const member = (id: string, email: string, role: Role) => ({
   id: `m-${id}`,
   user_id: id,
   team_id: TEAM,
@@ -36,7 +44,7 @@ const team = (members: ReturnType<typeof member>[]): HttpHandler[] => [
 function ContextSidebar(): ReactElement {
   const { title, content } = useSidebarContent();
   return (
-    <aside aria-label={title} className='w-72 shrink-0 border-l p-3'>
+    <aside aria-label={title ?? undefined} className='w-72 shrink-0 border-l p-3'>
       {content}
     </aside>
   );
