@@ -3,7 +3,15 @@
 
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse } from 'swr';
-import { ApiError, type GuardedSave, useClient, useGuardedSave, useList, type ZephyrexClient } from 'zephyrex';
+import {
+  ApiError,
+  type GuardedSave,
+  useClient,
+  useGuardedSave,
+  useList,
+  useProtectedKey,
+  type ZephyrexClient,
+} from 'zephyrex';
 import { z } from 'zod';
 
 export const PROMPT_ENDPOINT = '/v1/prompt';
@@ -68,7 +76,7 @@ export function usePrompts(): SWRResponse<Prompt[], Error> {
 /** One prompt, or `null` when it doesn't exist or isn't the user's to see (the server answers 404 for both). */
 export function usePrompt(id: string): SWRResponse<Prompt | null, Error> {
   const client = useClient();
-  return useSWR<Prompt | null, Error>(client.url(promptPath(id)), async () => {
+  return useSWR<Prompt | null, Error>(useProtectedKey(promptPath(id)), async () => {
     try {
       return PromptEnvelopeSchema.parse(await client.get(promptPath(id))).prompt;
     } catch (error) {

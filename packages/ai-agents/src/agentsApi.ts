@@ -9,6 +9,7 @@ import {
   useClient,
   useGuardedSave,
   useList,
+  useProtectedKey,
   type Versioned,
   type ZephyrexClient,
 } from 'zephyrex';
@@ -114,7 +115,7 @@ export function useAgents(): SWRResponse<Agent[], Error> {
 /** One agent, or `null` when it doesn't exist or isn't the user's to see (the server answers 404 for both). */
 export function useAgent(id: string): SWRResponse<Agent | null, Error> {
   const client = useClient();
-  return useSWR<Agent | null, Error>(client.url(path(AGENT_ENDPOINT, id)), async () => {
+  return useSWR<Agent | null, Error>(useProtectedKey(path(AGENT_ENDPOINT, id)), async () => {
     try {
       return AgentEnvelopeSchema.parse(await client.get(path(AGENT_ENDPOINT, id))).agent;
     } catch (error) {

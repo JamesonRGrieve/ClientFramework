@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
-import { withZephyrexApi } from 'zephyrex/testing';
+import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import { GenealogyPage } from './GenealogyPage';
 import { genealogyHandlers } from './genealogy.mocks';
 
@@ -9,7 +9,7 @@ const meta: Meta<typeof GenealogyPage> = {
   component: GenealogyPage,
   tags: ['autodocs'],
   parameters: { layout: 'padded', msw: { handlers: genealogyHandlers() } },
-  decorators: [withZephyrexApi],
+  decorators: [withSignedIn, withZephyrexApi],
 };
 export default meta;
 

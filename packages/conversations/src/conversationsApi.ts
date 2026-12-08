@@ -10,6 +10,7 @@ import {
   useClient,
   useGuardedSave,
   useList,
+  useProtectedKey,
   type ZephyrexClient,
 } from 'zephyrex';
 import { PersonSchema } from 'zephyrex/pages/team';
@@ -100,7 +101,7 @@ export function useConversations(): SWRResponse<Conversation[], Error> {
 /** One conversation, or `null` when it doesn't exist or the user isn't in it (the server answers 404 for both). */
 export function useConversation(id: string): SWRResponse<Conversation | null, Error> {
   const client = useClient();
-  return useSWR<Conversation | null, Error>(client.url(conversationPath(id)), async () => {
+  return useSWR<Conversation | null, Error>(useProtectedKey(conversationPath(id)), async () => {
     try {
       return ConversationEnvelopeSchema.parse(await client.get(conversationPath(id))).conversation;
     } catch (error) {

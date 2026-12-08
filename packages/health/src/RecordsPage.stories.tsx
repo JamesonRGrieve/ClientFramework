@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
-import { withZephyrexApi } from 'zephyrex/testing';
+import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import { healthHandlers } from './health.mocks';
 import { RecordsPage } from './RecordsPage';
 
@@ -8,7 +8,7 @@ const meta: Meta<typeof RecordsPage> = {
   title: 'health/RecordsPage',
   component: RecordsPage,
   parameters: { nextjs: { appDirectory: true }, layout: 'fullscreen', msw: { handlers: healthHandlers() } },
-  decorators: [withZephyrexApi],
+  decorators: [withSignedIn, withZephyrexApi],
 };
 export default meta;
 

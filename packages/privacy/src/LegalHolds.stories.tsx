@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
-import { withZephyrexApi } from 'zephyrex/testing';
+import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import { LegalHolds } from './LegalHolds';
 import { privacyHandlers } from './privacy.mocks';
 
@@ -9,7 +9,7 @@ const meta: Meta<typeof LegalHolds> = {
   title: 'privacy/LegalHolds',
   component: LegalHolds,
   parameters: { nextjs: { appDirectory: true }, msw: { handlers: privacyHandlers() } },
-  decorators: [withZephyrexApi],
+  decorators: [withSignedIn, withZephyrexApi],
 };
 export default meta;
 

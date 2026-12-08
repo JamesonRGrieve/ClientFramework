@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
 import { http, HttpResponse } from 'msw';
-import { withZephyrexApi } from 'zephyrex/testing';
+import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import { PendingInvitations } from './Invitations';
 import type { PendingInvitation } from './invitationsModel';
 import { USER_INVITATIONS_ENDPOINT } from './useUserInvitations';
@@ -15,7 +15,7 @@ const meta: Meta<typeof PendingInvitations> = {
   component: PendingInvitations,
   tags: ['autodocs'],
   parameters: { nextjs: { appDirectory: true }, layout: 'padded' },
-  decorators: [withZephyrexApi],
+  decorators: [withSignedIn, withZephyrexApi],
 };
 export default meta;
 

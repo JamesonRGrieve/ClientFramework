@@ -10,6 +10,7 @@ import {
   useClient,
   useGuardedSave,
   useList,
+  useProtectedKey,
   type ZephyrexClient,
 } from 'zephyrex';
 import { z } from 'zod';
@@ -88,7 +89,7 @@ export function useSubscriptions(): SWRResponse<Subscription[], Error> {
 /** One subscription, or `null` when it doesn't exist or isn't the user's (the server answers 404 for both). */
 export function useSubscription(id: string): SWRResponse<Subscription | null, Error> {
   const client = useClient();
-  return useSWR<Subscription | null, Error>(client.url(subscriptionPath(id)), async () => {
+  return useSWR<Subscription | null, Error>(useProtectedKey(subscriptionPath(id)), async () => {
     try {
       return SubscriptionEnvelopeSchema.parse(await client.get(subscriptionPath(id))).webhook_subscription;
     } catch (error) {

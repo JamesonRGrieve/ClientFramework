@@ -2,7 +2,7 @@
 'use client';
 
 import useSWR, { type SWRResponse } from 'swr';
-import { recordApi, useClient, useList, type ZephyrexClient } from 'zephyrex';
+import { recordApi, useClient, useList, useProtectedKey, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 
 export const PERSON_ENDPOINT = '/v1/person';
@@ -289,7 +289,9 @@ export function useLineage(
   const client = useClient();
   const path = `${PERSON_ENDPOINT}/${encodeURIComponent(personId)}/${direction}`;
   const params = walkParams(options);
-  return useSWR<Lineage, Error>(client.url(path, params), async () => LineageSchema.parse(await client.get(path, params)));
+  return useSWR<Lineage, Error>(useProtectedKey(path, params), async () =>
+    LineageSchema.parse(await client.get(path, params)),
+  );
 }
 
 /** How `personId` and `otherId` are related, or `null` until both are chosen. */
@@ -304,7 +306,7 @@ export function useKinship(
       ? null
       : `${PERSON_ENDPOINT}/${encodeURIComponent(personId)}/kinship/${encodeURIComponent(otherId)}`;
   const params = walkParams({ roles });
-  return useSWR<Kinship, Error>(path === null ? null : client.url(path, params), async () =>
+  return useSWR<Kinship, Error>(useProtectedKey(path, params), async () =>
     KinshipSchema.parse(await client.get(path ?? '', params)),
   );
 }
@@ -318,7 +320,7 @@ function usePersonRoute<T>(
 ): SWRResponse<T, Error> {
   const client = useClient();
   const path = `${PERSON_ENDPOINT}/${encodeURIComponent(personId)}/${route}`;
-  return useSWR<T, Error>(client.url(path, params), async () => schema.parse(await client.get(path, params)));
+  return useSWR<T, Error>(useProtectedKey(path, params), async () => schema.parse(await client.get(path, params)));
 }
 
 /** Everyone `personId` is tied to: partners, friends, siblings and acquaintances. */
@@ -339,14 +341,14 @@ export function useNetwork(personId: string, options: NetworkOptions = {}): SWRR
 /** `personId`'s card, read from `path` (the framework's card route unless the app serves its own). */
 export function usePersonCard(personId: string, path: string = personCardPath(personId)): SWRResponse<CardContents, Error> {
   const client = useClient();
-  return useSWR<CardContents, Error>(client.url(path), async () => PersonCardSchema.parse(await client.get(path)));
+  return useSWR<CardContents, Error>(useProtectedKey(path), async () => PersonCardSchema.parse(await client.get(path)));
 }
 
 /** The signed-in user's network merged across linked trees, grouped into their polycules. */
 export function useLinkedNetwork(options: TieOptions = {}): SWRResponse<LinkedNetwork, Error> {
   const client = useClient();
   const params = tieParams(options);
-  return useSWR<LinkedNetwork, Error>(client.url(LINKED_NETWORK_ENDPOINT, params), async () =>
+  return useSWR<LinkedNetwork, Error>(useProtectedKey(LINKED_NETWORK_ENDPOINT, params), async () =>
     LinkedNetworkSchema.parse(await client.get(LINKED_NETWORK_ENDPOINT, params)),
   );
 }

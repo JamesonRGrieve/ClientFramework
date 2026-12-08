@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
-import { withZephyrexApi } from 'zephyrex/testing';
+import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import { rowOf } from 'zephyrex/testing/msw';
 import { PromptArguments } from './PromptArguments';
 import { GREETING_ID, promptHandlers, promptsFixture, SUMMARY_ID } from './prompts.mocks';
@@ -11,7 +11,7 @@ const meta: Meta<typeof PromptArguments> = {
   title: 'ai-prompts/PromptArguments',
   component: PromptArguments,
   parameters: { nextjs: { appDirectory: true }, layout: 'centered', msw: { handlers: promptHandlers() } },
-  decorators: [withZephyrexApi],
+  decorators: [withSignedIn, withZephyrexApi],
 };
 export default meta;
 

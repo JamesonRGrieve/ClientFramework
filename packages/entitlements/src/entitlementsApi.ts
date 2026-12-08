@@ -2,7 +2,7 @@
 'use client';
 
 import useSWR, { type SWRResponse } from 'swr';
-import { ApiError, ENTITLEMENT_PATH, useClient, type ZephyrexClient } from 'zephyrex';
+import { ApiError, ENTITLEMENT_PATH, useClient, useProtectedKey, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 
 /** The seats the signed-in user's plan shares with other accounts. */
@@ -37,7 +37,7 @@ export type PlanProduct = z.infer<typeof ProductSchema>;
 /** The seats the user gives, oldest first. */
 export function useSeats({ enabled = true }: { enabled?: boolean } = {}): SWRResponse<Seat[], Error> {
   const client = useClient();
-  return useSWR<Seat[], Error>(enabled ? client.url(SEATS_PATH) : null, async () => {
+  return useSWR<Seat[], Error>(useProtectedKey(enabled ? SEATS_PATH : null), async () => {
     try {
       return z.object({ seats: z.array(SeatSchema) }).parse(await client.get(SEATS_PATH)).seats;
     } catch (error) {
@@ -54,7 +54,7 @@ export function useSeats({ enabled = true }: { enabled?: boolean } = {}): SWRRes
 export function useProducts(): SWRResponse<PlanProduct[], Error> {
   const client = useClient();
   return useSWR<PlanProduct[], Error>(
-    client.url(PRODUCTS_PATH),
+    useProtectedKey(PRODUCTS_PATH),
     async () => z.object({ products: z.array(ProductSchema) }).parse(await client.get(PRODUCTS_PATH)).products,
   );
 }

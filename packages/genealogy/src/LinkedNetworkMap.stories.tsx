@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
 import { expect, within } from 'storybook/test';
-import { withZephyrexApi } from 'zephyrex/testing';
+import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import { genealogyHandlers, threePolyculesFixture } from './genealogy.mocks';
 import { LinkedNetworkMap } from './LinkedNetworkMap';
 
@@ -10,7 +10,7 @@ const meta: Meta<typeof LinkedNetworkMap> = {
   component: LinkedNetworkMap,
   tags: ['autodocs'],
   parameters: { layout: 'padded', msw: { handlers: genealogyHandlers(threePolyculesFixture()) } },
-  decorators: [withZephyrexApi],
+  decorators: [withSignedIn, withZephyrexApi],
   args: {
     title: 'Your polycules',
     description: 'Each polycule you are in branches off you in its own direction.',

@@ -10,6 +10,7 @@ import {
   useClient,
   useGuardedSave,
   useList,
+  useProtectedKey,
   type ZephyrexClient,
 } from 'zephyrex';
 import { z } from 'zod';
@@ -141,7 +142,7 @@ export function useChains(): SWRResponse<Chain[], Error> {
 /** One chain, or `null` when it doesn't exist or isn't the user's to see (the server answers 404 for both). */
 export function useChain(id: string): SWRResponse<Chain | null, Error> {
   const client = useClient();
-  return useSWR<Chain | null, Error>(client.url(path(CHAIN_ENDPOINT, id)), async () => {
+  return useSWR<Chain | null, Error>(useProtectedKey(path(CHAIN_ENDPOINT, id)), async () => {
     try {
       return ChainEnvelopeSchema.parse(await client.get(path(CHAIN_ENDPOINT, id))).chain;
     } catch (error) {

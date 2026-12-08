@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
 import { http, HttpResponse } from 'msw';
-import { withZephyrexApi } from 'zephyrex/testing';
+import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import { type Session, Sessions, SESSIONS_ENDPOINT } from './Sessions';
 
 const listing = (sessions: Session[]) => ({
@@ -15,7 +15,7 @@ const meta: Meta<typeof Sessions> = {
   component: Sessions,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },
-  decorators: [withZephyrexApi],
+  decorators: [withSignedIn, withZephyrexApi],
 };
 export default meta;
 

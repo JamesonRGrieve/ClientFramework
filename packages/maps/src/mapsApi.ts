@@ -2,7 +2,7 @@
 'use client';
 
 import useSWR, { type SWRResponse } from 'swr';
-import { useClient, type ZephyrexClient } from 'zephyrex';
+import { useClient, useProtectedKey, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 import {
   CategorySchema,
@@ -23,7 +23,7 @@ const NEARBY = `${MAPS_ENDPOINT}/nearby`;
 export function usePlaceCategories(): SWRResponse<PlaceCategory[], Error> {
   const client = useClient();
   return useSWR<PlaceCategory[], Error>(
-    client.url(CATEGORIES),
+    useProtectedKey(CATEGORIES),
     async () => z.object({ categories: z.array(CategorySchema) }).parse(await client.get(CATEGORIES)).categories,
   );
 }
@@ -49,7 +49,7 @@ export function useNearby(point: { lat: number; lon: number } | null, category: 
   const params =
     point === null || category === null ? null : { near: `${String(point.lat)},${String(point.lon)}`, category };
   return useSWR<Place[], Error>(
-    params === null ? null : client.url(NEARBY, params),
+    useProtectedKey(params === null ? null : NEARBY, params ?? undefined),
     async () => z.object({ places: z.array(PlaceSchema) }).parse(await client.get(NEARBY, params ?? {})).places,
   );
 }

@@ -3,7 +3,7 @@
 
 import useSWR, { type SWRResponse } from 'swr';
 import { z } from 'zod';
-import { useClient } from 'zephyrex';
+import { useClient, useProtectedKey } from 'zephyrex';
 
 export const OBSERVABILITY_STATUS_PATH = '/v1/observability/status';
 
@@ -32,7 +32,7 @@ export type ObservabilityStatusResponse = z.infer<typeof ObservabilityStatusResp
 /** Which metrics backend and error reporter the server has wired. Root only: anyone else gets a 403. */
 export function useObservabilityStatus(): SWRResponse<ObservabilityStatusResponse, Error> {
   const client = useClient();
-  return useSWR<ObservabilityStatusResponse, Error>(client.url(OBSERVABILITY_STATUS_PATH), async () =>
+  return useSWR<ObservabilityStatusResponse, Error>(useProtectedKey(OBSERVABILITY_STATUS_PATH), async () =>
     ObservabilityStatusResponseSchema.parse(await client.get(OBSERVABILITY_STATUS_PATH)),
   );
 }

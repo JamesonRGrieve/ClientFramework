@@ -3,7 +3,15 @@
 
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse } from 'swr';
-import { type GuardedSave, serverInstant, useClient, useGuardedSave, useList, type ZephyrexClient } from 'zephyrex';
+import {
+  type GuardedSave,
+  serverInstant,
+  useClient,
+  useGuardedSave,
+  useList,
+  useProtectedKey,
+  type ZephyrexClient,
+} from 'zephyrex';
 import { z } from 'zod';
 
 export const TRIGGER_ENDPOINT = '/v1/invocation-trigger';
@@ -141,7 +149,7 @@ export function useTurns(agentId: string): SWRResponse<Turn[], Error> {
 export function useActivityTree(turnId: string): SWRResponse<ActivityNode[], Error> {
   const client = useClient();
   const at = `${ACTIVITY_ENDPOINT}/hierarchy/${encodeURIComponent(turnId)}`;
-  return useSWR<ActivityNode[], Error>(client.url(at), async () =>
+  return useSWR<ActivityNode[], Error>(useProtectedKey(at), async () =>
     activityNodes(HierarchySchema.parse(await client.get(at)).activities),
   );
 }
