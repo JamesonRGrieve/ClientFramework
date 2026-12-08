@@ -2,6 +2,7 @@
 import { act, fireEvent, render, within } from '@testing-library/react';
 import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
+import { YOUR_TEAMS_ANCHOR } from '../../../authPath';
 import { Manage } from './Manage';
 import { detectTimezone } from './profileModel';
 import { withSession } from '@/testing/session';
@@ -177,6 +178,8 @@ describe('Manage', () => {
   });
 
   it('gives the Teams card the id other pages link to, and focuses it when the link names it', async () => {
+    // Exported from zephyrex for other packages' links (/user/manage#your-teams): its value is API.
+    expect(YOUR_TEAMS_ANCHOR).toBe('your-teams');
     serve(ACCOUNT);
     window.location.hash = '#your-teams';
     const view = render(
@@ -185,7 +188,7 @@ describe('Manage', () => {
       </TestWrapper>,
     );
     const teams = await view.findByRole('list', { name: YOUR_TEAMS });
-    // Extensions link to /user#your-teams (an invitation to a team you're already in): the id is API.
+    // An invitation to a team you're already in links here.
     const card = view.container.querySelector('#your-teams');
     expect(card).toContainElement(teams);
     expect(card).toHaveAttribute('tabindex', '-1');

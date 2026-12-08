@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../..
 import { LoadProblem } from '../../../../../components/ui/load-problem';
 import { ProblemText } from '../../../../../components/ui/problem-text';
 import { useTeams } from '../../../hooks';
-import { DEFAULT_AUTH_PATH } from '../../../authPath';
+import { DEFAULT_AUTH_PATH, YOUR_TEAMS_ANCHOR } from '../../../authPath';
 import { useZephyrexConfig } from '../../../ZephyrexProvider';
 import { Account } from './Account';
 import { AccountDeleted } from './AccountDeleted';
@@ -27,9 +27,6 @@ export type ManageProps = {
   sections?: ReactNode;
 };
 
-/** The Teams card's id: other pages link to it (`#your-teams`), as an invitation to a team you're already in does. */
-const YOUR_TEAMS_ID = 'your-teams';
-
 /**
  * The teams the user belongs to; nothing for someone in none (most apps have no teams to join), and
  * nothing until they have loaded. A read that failed says so, rather than passing for none.
@@ -41,7 +38,7 @@ function Teams(): ReactNode {
   // A link to #your-teams lands before the teams have loaded, so the browser's own jump finds nothing:
   // once the card is there, focus it, which also scrolls it into view.
   useEffect(() => {
-    if (shown && window.location.hash === `#${YOUR_TEAMS_ID}`) {
+    if (shown && window.location.hash === `#${YOUR_TEAMS_ANCHOR}`) {
       card.current?.focus();
     }
   }, [shown]);
@@ -54,7 +51,7 @@ function Teams(): ReactNode {
   return (
     <Card
       ref={card}
-      id={YOUR_TEAMS_ID}
+      id={YOUR_TEAMS_ANCHOR}
       tabIndex={-1}
       className='scroll-mt-16 outline-none focus-visible:ring-2 focus-visible:ring-ring'
     >

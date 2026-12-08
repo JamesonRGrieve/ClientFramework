@@ -5,7 +5,7 @@ export { ZephyrexApp } from './ZephyrexApp';
 export { ZephyrexProvider, useZephyrexConfig } from './ZephyrexProvider';
 export { ZephyrexRouter } from './ZephyrexRouter';
 export { createMiddleware, NONCE_HEADER } from './createMiddleware';
-export { accountsEnabled, DEFAULT_AUTH_PATH, MANAGE_PAGE } from './authPath';
+export { accountsEnabled, DEFAULT_AUTH_PATH, MANAGE_PAGE, YOUR_TEAMS_ANCHOR } from './authPath';
 export type { CspAdditions, CspDirective } from './contentSecurityPolicy';
 export { securityConfig, type ResolvedSecurity, type SecurityConfig } from './securityConfig';
 export { publicEnv } from './publicEnv';
