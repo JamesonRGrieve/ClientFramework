@@ -4,7 +4,7 @@ import { Button } from '@jgrieve/forms/components/ui/button';
 import { usePasswordPolicy } from '@zephyrex/auth/hooks/usePasswordPolicy';
 import Link from 'next/link.js';
 import { useRouter } from 'next/navigation.js';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { buttonVariants } from '../../../../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../../../components/ui/card';
 import { LoadProblem } from '../../../../../components/ui/load-problem';
@@ -27,20 +27,37 @@ export type ManageProps = {
   sections?: ReactNode;
 };
 
+/** The Teams card's id: other pages link to it (`#your-teams`), as an invitation to a team you're already in does. */
+const YOUR_TEAMS_ID = 'your-teams';
+
 /**
  * The teams the user belongs to; nothing for someone in none (most apps have no teams to join), and
  * nothing until they have loaded. A read that failed says so, rather than passing for none.
  */
 function Teams(): ReactNode {
   const { data: teams = [], error, mutate } = useTeams();
+  const card = useRef<HTMLDivElement>(null);
+  const shown = error === undefined && teams.length > 0;
+  // A link to #your-teams lands before the teams have loaded, so the browser's own jump finds nothing:
+  // once the card is there, focus it, which also scrolls it into view.
+  useEffect(() => {
+    if (shown && window.location.hash === `#${YOUR_TEAMS_ID}`) {
+      card.current?.focus();
+    }
+  }, [shown]);
   if (error !== undefined) {
     return <LoadProblem what='your teams' error={error} onRetry={mutate} />;
   }
-  if (teams.length === 0) {
+  if (!shown) {
     return null;
   }
   return (
-    <Card>
+    <Card
+      ref={card}
+      id={YOUR_TEAMS_ID}
+      tabIndex={-1}
+      className='scroll-mt-16 outline-none focus-visible:ring-2 focus-visible:ring-ring'
+    >
       <CardHeader>
         <CardTitle level={2}>Teams</CardTitle>
         <CardDescription>The teams you belong to.</CardDescription>
