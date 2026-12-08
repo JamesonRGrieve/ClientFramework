@@ -9,11 +9,13 @@ import {
   type ReactElement,
   type ReactNode,
   type SyntheticEvent,
+  useCallback,
   useId,
   useState,
 } from 'react';
-import { useClient, useUser, writeProblem } from 'zephyrex';
+import { type GuardedSave, StaleWriteError, useClient, useGuardedSave, useUser, writeProblem } from 'zephyrex';
 import { deferWithUndo, notify } from 'zephyrex/hooks/useToast';
+import { Alert, AlertDescription, AlertTitle } from 'zephyrex/ui/alert';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { Button } from 'zephyrex/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
@@ -25,6 +27,7 @@ import { agreementsApi, useAgreements } from './agreementsApi';
 import {
   type Agreement,
   type AgreementPerson,
+  AgreementSchema,
   DEFAULT_KINDS,
   dueForRevisit,
   filledKinds,
@@ -149,6 +152,9 @@ function KindSelect({
   );
 }
 
+/** Why an action on an agreement changed since it was read was refused; the page then reads it again. */
+const STALE = 'Someone changed this agreement since you opened it. It now shows as it stands: look again, then try again.';
+
 /** Runs a write, then shows its problem (or nothing) and refreshes the agreements. */
 function useWrite(onChanged: () => Promise<unknown>): {
   busy: boolean;
@@ -159,7 +165,16 @@ function useWrite(onChanged: () => Promise<unknown>): {
   const [problem, setProblem] = useState<string | null>(null);
   const run = async (write: Promise<unknown>, fallback: string): Promise<boolean> => {
     setBusy(true);
-    const failed = await writeProblem(write, fallback);
+    const failed = await writeProblem(
+      (async (): Promise<void> => {
+        try {
+          await write;
+        } catch (error) {
+          throw error instanceof StaleWriteError ? new Error(STALE) : error;
+        }
+      })(),
+      fallback,
+    );
     setProblem(failed);
     await onChanged();
     setBusy(false);
@@ -253,11 +268,14 @@ function StartAgreement({
 }
 
 function TermRow({
+  agreement,
   term,
   kinds,
   nameOf,
   onChanged,
 }: {
+  /** The agreement as read, which every change to its terms is guarded by. */
+  agreement: Agreement;
   term: Term;
   kinds: readonly TermKindInfo[];
   nameOf: NameOf;
@@ -274,7 +292,12 @@ function TermRow({
   const save = (event: SyntheticEvent): void => {
     event.preventDefault();
     void (async (): Promise<void> => {
-      if (await run(agreementsApi.changeTerm(client, term.id, { kind, text: text.trim() }), 'That could not be saved.')) {
+      if (
+        await run(
+          agreementsApi.changeTerm(client, agreement, term.id, { kind, text: text.trim() }),
+          'That could not be saved.',
+        )
+      ) {
         notify('Change saved', 'Everyone confirms the new version.');
         setEditing(false);
       }
@@ -335,7 +358,12 @@ function TermRow({
           <button
             type='button'
             className='underline-offset-2 hover:text-foreground hover:underline'
-            onClick={() => setEditing(true)}
+            onClick={() => {
+              // The form opens on the term as it reads now; a refused save keeps the user's wording.
+              setKind(shownKind(term.kind, kinds));
+              setText(term.text);
+              setEditing(true);
+            }}
             aria-label={`Change “${term.text}”`}
           >
             Change
@@ -350,7 +378,7 @@ function TermRow({
               deferWithUndo(
                 `“${term.text}” taken out`,
                 () => {
-                  void run(agreementsApi.removeTerm(client, term.id), 'That could not be taken out.');
+                  void run(agreementsApi.removeTerm(client, agreement, term.id), 'That could not be taken out.');
                 },
                 () => {
                   setLeaving(false);
@@ -384,7 +412,7 @@ function AddTerm({
   const add = (event: SyntheticEvent): void => {
     event.preventDefault();
     void (async (): Promise<void> => {
-      if (await run(agreementsApi.addTerm(client, agreement.id, kind, text.trim()), 'That could not be added.')) {
+      if (await run(agreementsApi.addTerm(client, agreement, kind, text.trim()), 'That could not be added.')) {
         notify('Added', text.trim());
         setText('');
       }
@@ -451,7 +479,7 @@ function Details({
           disabled={busy || revisit === (agreement.revisit_on ?? '')}
           onClick={() =>
             void run(
-              agreementsApi.change(client, agreement.id, revisit === '' ? { clear_revisit: true } : { revisit_on: revisit }),
+              agreementsApi.change(client, agreement, revisit === '' ? { clear_revisit: true } : { revisit_on: revisit }),
               'The date could not be saved.',
             )
           }
@@ -471,7 +499,7 @@ function Details({
                 aria-label={`Add ${person.name}`}
                 onClick={() =>
                   void (async (): Promise<void> => {
-                    if (await run(agreementsApi.addParty(client, agreement.id, person.userId), 'They could not be added.')) {
+                    if (await run(agreementsApi.addParty(client, agreement, person.userId), 'They could not be added.')) {
                       notify('Added to the agreement', `${person.name} confirms it like everyone else.`);
                     }
                   })()
@@ -501,7 +529,7 @@ function Details({
                 `${agreement.title} deleted for everyone`,
                 () => {
                   void (async (): Promise<void> => {
-                    if (!(await run(agreementsApi.remove(client, agreement.id), 'The agreement could not be deleted.'))) {
+                    if (!(await run(agreementsApi.remove(client, agreement), 'The agreement could not be deleted.'))) {
                       onHide(false);
                       notify('The agreement could not be deleted.');
                     }
@@ -525,9 +553,7 @@ function Details({
                 `You left ${agreement.title}`,
                 () => {
                   void (async (): Promise<void> => {
-                    if (
-                      !(await run(agreementsApi.removeParty(client, agreement.id, me), 'You could not leave it just now.'))
-                    ) {
+                    if (!(await run(agreementsApi.removeParty(client, agreement, me), 'You could not leave it just now.'))) {
                       onHide(false);
                       notify('You could not leave it just now.');
                     }
@@ -551,7 +577,7 @@ function Details({
                 variant='ghost'
                 disabled={busy}
                 onClick={() =>
-                  void run(agreementsApi.removeParty(client, agreement.id, p.user_id), 'They could not be taken out.')
+                  void run(agreementsApi.removeParty(client, agreement, p.user_id), 'They could not be taken out.')
                 }
               >
                 Take {nameOf(p.user_id)} out
@@ -560,6 +586,63 @@ function Details({
       </div>
       <Problem problem={problem} />
     </div>
+  );
+}
+
+/**
+ * A confirmation refused because the terms changed after the user read them. Merging makes no sense
+ * for a confirmation, so this shows the terms as they stand now, to be read again, and confirms
+ * those (guarded by the new version) only when the user asks.
+ */
+function ConfirmConflict({
+  action,
+  onConfirm,
+}: {
+  action: GuardedSave<Agreement>;
+  onConfirm: (writing: Promise<boolean>) => void;
+}): ReactNode {
+  if (action.conflict === null) {
+    return null;
+  }
+  const current = action.conflict.theirs;
+  return (
+    <Alert>
+      <AlertTitle>The terms changed since you read them</AlertTitle>
+      <AlertDescription className='grid gap-3'>
+        {current === null ? (
+          <p>It may have been deleted. Close this to see your agreements as they are now.</p>
+        ) : (
+          <>
+            <p>Your confirmation was not saved. Read the terms as they stand now, then confirm them if you agree.</p>
+            {current.terms.length === 0 ? (
+              <p>Nothing is written down now.</p>
+            ) : (
+              <ul aria-label='The terms as they stand now' className='list-disc pl-5'>
+                {current.terms.map((term) => (
+                  <li key={term.id}>{term.text}</li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+        <div className='flex flex-wrap gap-2'>
+          {current !== null && (
+            <Button
+              type='button'
+              size='sm'
+              onClick={() => {
+                onConfirm(action.resolve({}));
+              }}
+            >
+              Confirm these terms
+            </Button>
+          )}
+          <Button type='button' size='sm' variant='outline' onClick={action.discard}>
+            {current === null ? 'Close' : 'Not now'}
+          </Button>
+        </div>
+      </AlertDescription>
+    </Alert>
   );
 }
 
@@ -581,6 +664,27 @@ function AgreementCard({
   const client = useClient();
   const [open, setOpen] = useState(false);
   const { busy, problem, run } = useWrite(onChanged);
+  // A confirmation names the version the user read. When the terms changed since, it is refused and
+  // held: the terms as they stand now show beside it, confirmed only once the user asks again.
+  const confirmation = useGuardedSave(
+    useCallback(async (seen: Agreement): Promise<Agreement> => agreementsApi.confirm(client, seen), [client]),
+    AgreementSchema,
+  );
+  const confirm = (writing: Promise<boolean>): void => {
+    void (async (): Promise<void> => {
+      // Held as stale, the confirmation is not made: only a confirmed one is announced.
+      const outcome = { confirmed: false };
+      const settled = await run(
+        (async (): Promise<void> => {
+          outcome.confirmed = await writing;
+        })(),
+        'Your confirmation could not be saved.',
+      );
+      if (settled && outcome.confirmed) {
+        notify('Confirmed', `You confirmed ${agreement.title}.`);
+      }
+    })();
+  };
   const mine = agreement.parties.find((p) => p.user_id === me);
   const waiting = agreement.parties.filter((p) => !p.confirmed).map((p) => nameOf(p.user_id));
   const due = dueForRevisit(agreement.revisit_on, today());
@@ -658,7 +762,8 @@ function AgreementCard({
                 <ul className='divide-y'>
                   {terms.map((term) => (
                     <TermRow
-                      key={`${term.id}-${String(agreement.version)}`}
+                      key={term.id}
+                      agreement={agreement}
                       term={term}
                       kinds={kinds}
                       nameOf={nameOf}
@@ -679,13 +784,9 @@ function AgreementCard({
             <Button
               type='button'
               disabled={busy}
-              onClick={() =>
-                void (async (): Promise<void> => {
-                  if (await run(agreementsApi.confirm(client, agreement.id), 'Your confirmation could not be saved.')) {
-                    notify('Confirmed', `You confirmed ${agreement.title}.`);
-                  }
-                })()
-              }
+              onClick={() => {
+                confirm(confirmation.save(agreement, {}));
+              }}
             >
               Confirm this version
             </Button>
@@ -694,6 +795,7 @@ function AgreementCard({
             {open ? 'Hide the details' : 'Date and people'}
           </Button>
         </div>
+        <ConfirmConflict action={confirmation} onConfirm={confirm} />
         <Problem problem={problem} />
         {open && (
           <Details
