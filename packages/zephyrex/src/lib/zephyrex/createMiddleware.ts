@@ -82,10 +82,12 @@ function privateRoutesOf(config: Pick<ZephyrexConfig, 'auth' | 'extensions'>): r
 
 /**
  * The API paths a same-origin app serves, under its relative `baseUrl` ('' or '/api'): a prefix
- * when it ends in '/', else that exact path. The server's liveness and readiness probes are exact,
- * so `/health` and everything under it stay the app's own (the health extension's pages).
+ * when it ends in '/', else that exact path. The server's liveness probe is exact, so `/health` and
+ * everything under it stay the app's own (the health extension's pages). `/readyz` is never proxied:
+ * its failure body names internal problems (a provider down, the database, credentials), so it is
+ * probed on the server itself, from inside the network.
  */
-const API_PATHS = ['/v1/', '/graphql', '/healthz', '/readyz'];
+const API_PATHS = ['/v1/', '/graphql', '/healthz'];
 
 /**
  * The proxy to the API for a same-origin app: `/v1/*` and `/graphql` (under a relative `baseUrl`) go
