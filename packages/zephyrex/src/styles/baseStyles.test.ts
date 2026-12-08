@@ -103,9 +103,10 @@ function blockAt(text: string, selector: string): string {
 }
 
 describe('the theme tokens behind fixed sizes', () => {
-  it('keep the corner radius at 0.5rem, as a step on the spacing scale', () => {
+  it('keep the corner radius at 0.5rem, a literal in its own token, not tied to the spacing scale', () => {
     const light = baseLayers(css).find((block) => block.includes('--radius:')) ?? '';
     expect(remOf(light, '--radius')).toBe(0.5);
+    expect(light).toMatch(/--radius:\s*0\.5rem;/u);
   });
 
   it("cap the container at --container-max-width from 1400px, the token's own value, once Tailwind compiles it", async () => {
