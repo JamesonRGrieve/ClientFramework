@@ -7,7 +7,7 @@ import type { JsonValue } from 'zephyrex';
  * on the app's own origin (server.baseUrl ''), and an app whose baseUrl names another origin serves
  * the same paths there.
  */
-export function isApiPath(pathname: string): boolean {
+function isApiPath(pathname: string): boolean {
   return pathname === '/v1' || pathname.startsWith('/v1/') || pathname === '/graphql' || pathname.startsWith('/graphql/');
 }
 
