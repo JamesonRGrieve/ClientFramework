@@ -4,10 +4,12 @@
 import { csrfHeaders, etagOf, SESSION_CREDENTIALS, type Versioned } from '@zephyrex/auth';
 import { z } from 'zod';
 import { readRetryAfter, sendWithShortRateLimitRetry } from '../api/rateLimit';
-import { stepUpRefusal } from '../api/stepUp';
 import { sessionIdentity } from './sessionCache';
-import { notifySessionChanged } from './sessionSignal';
+import { answerUnauthorized } from './sessionEnd';
 import { devWarning } from '@/lib/log';
+
+// The worker's signed-out message moved to sessionEnd with the 401 handling; still exported here.
+export { SIGNED_OUT_MESSAGE } from './sessionEnd';
 
 /** The wait a 429 without a readable Retry-After still carries. */
 const BASE_BACKOFF_MS = 1000;
@@ -173,34 +175,6 @@ export class StaleWriteError extends ApiError {
 
 const PAYMENT_REQUIRED = 402;
 const UNAUTHORIZED = 401;
-
-/**
- * The message a page posts its service worker when the session has ended without a /logout
- * navigation (it expired, or an API sign-out): the worker purges its cached API answers. The
- * literal is the contract with the worker.
- */
-export const SIGNED_OUT_MESSAGE = { type: 'zephyrex:signed-out' } as const;
-
-/** The session (`sessionIdentity`) the worker was last told had ended; null before the first. */
-let signedOutPostedFor: string | null = null;
-
-/**
- * Tells the page's service worker, once per session, that the session a request was sent with has
- * ended: a later session in the same page life (another sign-in) is told of again when it ends.
- */
-function postSignedOut(sentAs: string): void {
-  // No page (SSR), or a browser without service workers: nothing to tell.
-  if (sentAs === signedOutPostedFor || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
-    return;
-  }
-  const { controller } = navigator.serviceWorker;
-  if (controller === null) {
-    return;
-  }
-  signedOutPostedFor = sentAs;
-  controller.postMessage(SIGNED_OUT_MESSAGE);
-}
-
 const BAD_REQUEST = 400;
 /** Query keys that fix the order or position of a list, which keyset paging refuses (a 400). */
 const OFFSET_ONLY_PARAMS = ['offset', 'page', 'sort_by', 'sort_order'];
@@ -340,15 +314,8 @@ export class ZephyrexClient {
     }
     if (res.status === UNAUTHORIZED) {
       const body = await res.text();
-      // A step-up refusal leaves the session as it was: nothing ended, so no one is told.
-      const stepUp = stepUpRefusal(body);
-      if (stepUp !== null) {
-        throw stepUp;
-      }
-      postSignedOut(sentAs);
-      // The server cleared the session's cookies with this answer: every session reader looks again.
-      notifySessionChanged();
-      throw new ApiError(res.status, body);
+      // A step-up keeps the session; any other 401 ended it, and the page is told (sessionEnd).
+      throw answerUnauthorized(body, sentAs) ?? new ApiError(res.status, body);
     }
     if (res.status === PAYMENT_REQUIRED) {
       throw new PaymentRequiredError(await res.text());
