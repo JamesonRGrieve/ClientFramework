@@ -8,6 +8,7 @@ import { TestWrapper, testConfig, withSession } from 'zephyrex/testing';
 import Providers, { fallbackText, instanceChanges, shownValue } from './providers';
 
 const HTTP_OK = 200;
+const SETTINGS_TABLE = 'Instance settings';
 const instance = {
   id: 'i1',
   name: 'GPT',
@@ -84,7 +85,7 @@ describe('Providers', () => {
   it('shows the instance with its settings and usage, never its API key', async () => {
     const view = renderInstance('i1');
     expect(await view.findByRole('heading', { name: 'GPT' })).toBeInTheDocument();
-    expect(await view.findByRole('table', { name: 'Instance settings' })).toHaveTextContent('temperature0.2');
+    expect(await view.findByRole('table', { name: SETTINGS_TABLE })).toHaveTextContent('temperature0.2');
     expect(await view.findByRole('table', { name: 'Instance usage' })).toHaveTextContent('input_tokens42');
     expect(view.getByLabelText('New API key (leave blank to keep the current one)')).toHaveValue('');
   });
@@ -193,7 +194,7 @@ describe('Providers with a settings catalogue', () => {
 
   it("lists the provider's settings, a secret only as set, and names its API key", async () => {
     const { view } = renderSns();
-    const table = await view.findByRole('table', { name: 'Instance settings' });
+    const table = await view.findByRole('table', { name: SETTINGS_TABLE });
     await vi.waitFor(() => {
       expect(table).toHaveTextContent('aws_secret_keyAWS secret access keySet');
     });
@@ -220,7 +221,7 @@ describe('Providers with a settings catalogue', () => {
 
   it('marks an optional setting as optional, so unset it reads as neither missing nor required', async () => {
     const { view } = renderSns([{ ...sender, key: 'topic_arn', description: 'SNS topic', optional: true }]);
-    const table = await view.findByRole('table', { name: 'Instance settings' });
+    const table = await view.findByRole('table', { name: SETTINGS_TABLE });
     await vi.waitFor(() => {
       expect(table).toHaveTextContent('topic_arnoptionalSNS topicNot set (optional)');
     });

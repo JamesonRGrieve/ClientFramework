@@ -11,11 +11,7 @@ const LINE = 'the guard sees the gate';
 
 describe('trigrams', () => {
   it('are each run of three words, once each, in lower case', () => {
-    expect([...trigrams('The guard sees the guard sees')]).toEqual([
-      'the guard sees',
-      'guard sees the',
-      'sees the guard',
-    ]);
+    expect([...trigrams('The guard sees the guard sees')]).toEqual(['the guard sees', 'guard sees the', 'sees the guard']);
   });
 
   it('are none under three words', () => {
@@ -79,5 +75,9 @@ describe('words', () => {
       'case',
       '42',
     ]);
+  });
+
+  it('join letters only across a single apostrophe: two or more part words, and a trailing one is dropped', () => {
+    expect(words("rock''n'roll it' a'''b ''")).toEqual(['rock', "n'roll", 'it', 'a', 'b']);
   });
 });

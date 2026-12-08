@@ -10,12 +10,21 @@
  * underscore, a dash or any other punctuation separates words.
  */
 
-const WORD = /[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu;
-const PLACEHOLDER = /\{\{[^}]*\}\}/gu;
+// A run of letters, digits and apostrophes from its first letter or digit. Split at two or more apostrophes, with a
+// trailing one dropped, its pieces are the words: letters and digits joined by single inner apostrophes. Matched in
+// two steps so no quantified group repeats inside another (one pattern for it nests them).
+const WORD_RUN = /[\p{L}\p{N}]['\p{L}\p{N}]*/gu;
+const APOSTROPHES = /'{2,}/u;
+// No u flag: with it, a brace that opens no quantifier is a syntax error, and a placeholder is plain ASCII.
+const PLACEHOLDER = /{{[^}]*}}/g;
 
 /** The text's words, as both editions of the echo guard find them (the server exports its words() for parity). */
 export function words(text: string): string[] {
-  return text.normalize('NFC').toLowerCase().replaceAll('\u2019', "'").replace(PLACEHOLDER, ' ').match(WORD) ?? [];
+  const runs = text.normalize('NFC').toLowerCase().replaceAll('\u2019', "'").replace(PLACEHOLDER, ' ').match(WORD_RUN);
+  return (runs ?? [])
+    .flatMap((run) => run.split(APOSTROPHES))
+    .map((piece) => (piece.endsWith("'") ? piece.slice(0, -1) : piece))
+    .filter((piece) => piece !== '');
 }
 
 /** The text's word trigrams, each once ("a b c"); none under 3 words. */
