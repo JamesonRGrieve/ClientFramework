@@ -79,6 +79,13 @@ export type { RetryCountdown } from './useRetryCountdown';
 export { ENTITLEMENT_PATH, EntitlementSchema, hasFeature, limitOf, useEntitlement, withinLimit } from './useEntitlement';
 export type { Entitlement } from './useEntitlement';
 export type { SubscriptionOptions, SubscriptionState } from './useSubscription';
+// Server-sent event streams: one shared follower, and the conversation feed and live sync on it.
+export { STREAM_RETRY_MAX_MS, STREAM_RETRY_MS, useEventStream } from './useEventStream';
+export type { EventFrame, EventStreamOptions, EventStreamStatus, FrameHandler, RefusalVerdict } from './useEventStream';
+export { ConversationFrameSchema, useConversationFeed } from './useConversationFeed';
+export type { ConversationFeed, ConversationFeedOptions, ConversationFrame } from './useConversationFeed';
+export { LiveDeviceSchema, useLiveSync } from './useLiveSync';
+export type { LiveDevice, LiveMessage, LiveSync, LiveSyncOptions } from './useLiveSync';
 export { useOnline } from './useOnline';
 export { useDraft, useEditBase, useGuardedSave, writeProblem } from './useGuardedSave';
 export { serverInstant, shownTime } from './serverTime';
