@@ -4,7 +4,7 @@
 import { chipGroup } from 'zephyrex/hooks/chipKeys';
 import { rowList } from 'zephyrex/hooks/rowKeys';
 import { type ReactNode, type SyntheticEvent, useId, useState } from 'react';
-import { useClient, writeProblem } from 'zephyrex';
+import { type ConflictField, GuardedConflict, StaleWriteError, useClient, writeProblem } from 'zephyrex';
 import { deferWithUndo, notify } from 'zephyrex/hooks/useToast';
 import { useHidden } from 'zephyrex/hooks/useWrites';
 import { PageHeader } from 'zephyrex/ui/page-header';
@@ -18,7 +18,7 @@ import { Input } from 'zephyrex/ui/input';
 import { personTone, personToneClass } from 'zephyrex/ui/person-tone';
 import { Textarea } from 'zephyrex/ui/textarea';
 import { SkeletonRows } from 'zephyrex/ui/skeleton';
-import { giftsApi, useGifts, useShopLink } from './giftsApi';
+import { giftsApi, useGiftActions, useGifts, useShopLink } from './giftsApi';
 import { type Gift, type GiftIdea, type GiftPerson, STATUSES, statusLabel } from './giftsModel';
 
 /** Stable inputs for useHidden: the same empty list and id reader on every render. */
@@ -220,29 +220,44 @@ function AddGift({ people }: { people: readonly GiftPerson[] }): ReactNode {
   );
 }
 
+const GIFT_FIELDS: readonly ConflictField<Gift>[] = [
+  { key: 'title', label: 'Gift' },
+  { key: 'note', label: 'Note' },
+  { key: 'status', label: 'Where it is', format: ({ status }) => (status === undefined ? '' : statusLabel(status)) },
+];
+
 function GiftRow({ gift, selection }: { gift: Gift; selection: RowSelection }): ReactNode {
-  const client = useClient();
   const statusId = useId();
+  const { edit, remove } = useGiftActions();
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Deleted, but still within its undo window: hidden here until the notice goes or Undo brings it back.
   const [leaving, setLeaving] = useState(false);
-  const run = (write: Promise<unknown>, fallback: string, done?: string): void => {
+  // True once written; false when it failed (the reason shows) or was refused as stale (the conflict shows).
+  const settle = async (writing: Promise<boolean>, fallback: string, done?: string): Promise<boolean> => {
     setBusy(true);
-    void (async (): Promise<void> => {
-      const failed = await writeProblem(write, fallback);
-      setProblem(failed);
-      if (failed === null && done !== undefined) {
+    try {
+      const written = await writing;
+      setProblem(null);
+      if (written && done !== undefined) {
         notify(done);
       }
+      return written;
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : fallback);
+      return false;
+    } finally {
       setBusy(false);
-    })();
+    }
+  };
+  const run = (writing: Promise<boolean>, fallback: string, done?: string): void => {
+    void settle(writing, fallback, done);
   };
   const link = gift.url ?? null;
-  // Edits the title or note in place; the reason it failed, or null.
+  // Edits the title or note in place; the reason it failed, or null (a stale edit shows as a conflict).
   const change = async (changes: { title?: string; note?: string }, fallback: string): Promise<string | null> =>
-    writeProblem(giftsApi.edit(client, gift, changes), fallback);
-  if (leaving && problem === null) {
+    writeProblem(edit.save(gift, changes), fallback);
+  if (leaving && problem === null && remove.conflict === null) {
     return null;
   }
   return (
@@ -298,7 +313,12 @@ function GiftRow({ gift, selection }: { gift: Gift; selection: RowSelection }): 
             deferWithUndo(
               `${gift.title} deleted`,
               () => {
-                run(giftsApi.remove(client, gift), 'The gift could not be deleted.');
+                // Not deleted (it failed, or it changed meanwhile): back in the list with the reason.
+                void (async (): Promise<void> => {
+                  if (!(await settle(remove.save(gift, {}), 'The gift could not be deleted.'))) {
+                    setLeaving(false);
+                  }
+                })();
               },
               () => {
                 setLeaving(false);
@@ -326,7 +346,7 @@ function GiftRow({ gift, selection }: { gift: Gift; selection: RowSelection }): 
                 disabled={busy}
                 onChange={() =>
                   run(
-                    giftsApi.setStatus(client, gift, status),
+                    edit.save(gift, { status }),
                     'That could not be saved.',
                     `${gift.title}: ${statusLabel(status).toLowerCase()}`,
                   )
@@ -337,7 +357,21 @@ function GiftRow({ gift, selection }: { gift: Gift; selection: RowSelection }): 
           ))}
         </div>
       </div>
-      <div className='sm:col-span-2'>
+      <div className='grid gap-2 sm:col-span-2'>
+        <GuardedConflict
+          action={edit}
+          fields={GIFT_FIELDS}
+          onResolve={(writing) => {
+            run(writing, 'That could not be saved.');
+          }}
+        />
+        <GuardedConflict
+          action={remove}
+          applyLabel='Delete anyway'
+          onResolve={(writing) => {
+            run(writing, 'The gift could not be deleted.');
+          }}
+        />
         <Problem problem={problem} />
       </div>
     </li>
@@ -406,6 +440,25 @@ function Ideas({ ideas }: { ideas: readonly GiftIdea[] }): ReactNode {
 
 const giftCount = (count: number): string => (count === 1 ? '1 gift' : `${String(count)} gifts`);
 
+const STALE_BULK =
+  'One of those changed since the list was loaded, so it and the ones after it were left as they were. The list now shows them as they are.';
+
+/**
+ * What to tell the user about a run of writes to several gifts: null once all are done, else why
+ * the run stopped. A gift changed elsewhere stops it as stale; the list then reads every gift again.
+ */
+async function bulkProblem(writes: Promise<unknown>, fallback: string): Promise<string | null> {
+  try {
+    await writes;
+    return null;
+  } catch (error) {
+    if (error instanceof StaleWriteError) {
+      return STALE_BULK;
+    }
+    return error instanceof Error ? error.message : fallback;
+  }
+}
+
 /**
  * What to do with every ticked gift at once: mark them bought or given, give them to someone else,
  * or delete them (with undo). Each write goes in turn, so one failure stops the rest and says why.
@@ -433,7 +486,7 @@ function BulkGifts({
         await before;
         return write(gift);
       }, Promise.resolve());
-      const failed = await writeProblem(writes, fallback);
+      const failed = await bulkProblem(writes, fallback);
       setProblem(failed);
       if (failed === null) {
         notify(done);
@@ -450,7 +503,7 @@ function BulkGifts({
       `${giftCount(chosen.length)} deleted`,
       () => {
         void (async (): Promise<void> => {
-          const failed = await writeProblem(
+          const failed = await bulkProblem(
             chosen.reduce<Promise<unknown>>(async (before, gift) => {
               await before;
               return giftsApi.remove(client, gift);
