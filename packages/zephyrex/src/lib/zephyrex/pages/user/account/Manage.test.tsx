@@ -64,8 +64,11 @@ describe('Manage', () => {
     expect(within(teams).getByRole('link', { name: 'Analytical Engines' })).toHaveAttribute('href', '/team/t1');
     expect(view.getByRole('form', { name: 'Change password' })).toBeInTheDocument();
     expect(view.getByText('Two-factor authentication')).toBeInTheDocument();
-    // No export route on the server yet, so no dead download button.
-    expect(view.queryByRole('link', { name: 'Download my data' })).toBeNull();
+    // The server's self-service export, downloaded straight from the link.
+    expect(view.getByRole('link', { name: 'Download my data' })).toHaveAttribute(
+      'href',
+      `${testConfig.server.baseUrl}/v1/privacy/export`,
+    );
   });
 
   it('deletes the account over the version it loaded, says what the server kept, then signs out', async () => {

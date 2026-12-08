@@ -59,7 +59,9 @@ function DownloadData({ url }: { url: string }): ReactNode {
     <Card>
       <CardHeader>
         <CardTitle level={2}>Your data</CardTitle>
-        <CardDescription>A copy of everything this app keeps about you.</CardDescription>
+        <CardDescription>
+          A copy of everything this app keeps about you. You can download it up to five times an hour.
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <a href={url} download className={buttonVariants({ variant: 'outline' })}>
@@ -72,7 +74,7 @@ function DownloadData({ url }: { url: string }): ReactNode {
 
 /**
  * The signed-in user's account page: profile, password, the extensions' sections, teams, a copy of
- * their data (once the server offers one) and deleting the account, then what the server kept.
+ * their data and deleting the account, then what the server kept.
  */
 export function Manage({ heading, returnPath = '/', sections }: ManageProps): ReactNode {
   const router = useRouter();
@@ -121,7 +123,7 @@ export function Manage({ heading, returnPath = '/', sections }: ManageProps): Re
           {passwords && <Account onChangePassword={changePassword} passwordPolicy={passwordPolicy} />}
           {sections}
           <Teams />
-          {exportUrl !== null && <DownloadData url={exportUrl} />}
+          <DownloadData url={exportUrl} />
           <DeleteAccount
             note={config.auth?.deletionNote}
             onDelete={async () => {
