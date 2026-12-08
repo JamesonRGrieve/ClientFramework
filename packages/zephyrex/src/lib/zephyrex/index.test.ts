@@ -80,6 +80,7 @@ const EXPORTS = [
   'useDraft',
   'useEditBase',
   'useEntitlement',
+  'useExtensionsProblem',
   'useFileUpload',
   'useGuardedSave',
   'useHasSession',
