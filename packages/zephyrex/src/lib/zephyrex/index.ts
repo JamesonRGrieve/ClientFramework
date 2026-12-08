@@ -10,6 +10,9 @@ export type { CspAdditions, CspDirective } from './contentSecurityPolicy';
 export { securityConfig, type ResolvedSecurity, type SecurityConfig } from './securityConfig';
 export { publicEnv } from './publicEnv';
 
+// Text
+export { echoes, echoRatio, trigrams, words } from '../text/echo';
+
 // API Client
 export {
   ZephyrexClient,
