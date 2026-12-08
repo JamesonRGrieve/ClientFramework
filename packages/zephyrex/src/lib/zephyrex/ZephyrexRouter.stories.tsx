@@ -8,7 +8,7 @@ import { ZephyrexProvider } from './ZephyrexProvider';
 import { ZephyrexRouter } from './ZephyrexRouter';
 
 function Reports({ params }: { params: Record<string, string> }): ReactElement {
-  return <h1 className='text-xl font-semibold'>{`Reports (${params.slug})`}</h1>;
+  return <h1 className='text-xl font-semibold'>{`Reports (${params['slug']})`}</h1>;
 }
 
 function ReportPage({
@@ -20,8 +20,8 @@ function ReportPage({
 }): ReactElement {
   return (
     <article className='grid gap-1'>
-      <h1 className='text-xl font-semibold [overflow-wrap:anywhere]'>{`Report: ${params.report}`}</h1>
-      <p>{`Range: ${'range' in searchParams ? searchParams.range : 'this week'}`}</p>
+      <h1 className='text-xl font-semibold [overflow-wrap:anywhere]'>{`Report: ${params['report']}`}</h1>
+      <p>{`Range: ${'range' in searchParams ? searchParams['range'] : 'this week'}`}</p>
     </article>
   );
 }
