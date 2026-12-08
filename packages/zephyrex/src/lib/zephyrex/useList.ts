@@ -105,12 +105,13 @@ export function useList<T>(
   endpoint: string,
   plural: string,
   schema: z.ZodType<T>,
-  { params, sort, id = idField, enabled = true, swr, maxRows, incremental }: UseListOptions<T> = {},
+  { params, sort, id = idField, enabled = true, swr, maxRows, includeDeleted = false, incremental }: UseListOptions<T> = {},
 ): ListResponse<T> {
   const client = useClient();
-  const key = enabled ? client.url(endpoint, params) : null;
+  // Deleted rows read under a key of their own (the URL as sent), never sharing the live list's cache.
+  const key = enabled ? client.url(endpoint, includeDeleted ? { ...params, include_deleted: 'true' } : params) : null;
   const changes = incremental === undefined || incremental === false ? null : incremental === true ? {} : incremental;
-  const listOptions = maxRows === undefined ? {} : { maxRows };
+  const listOptions = { ...(maxRows === undefined ? {} : { maxRows }), ...(includeDeleted ? { includeDeleted } : {}) };
   // Where the next changed-since read starts: the newest version the last read brought back.
   const cursor = useRef<string | null>(null);
   const response = useSWR<T[], Error>(
@@ -223,14 +224,19 @@ export function useList<T>(
       put: (row) => {
         latest.current.put(row);
       },
+      // A list that reads deleted rows still shows a deleted one, now with deleted_at: ask again.
       drop: (rowId) => {
-        latest.current.remove(rowId);
+        if (includeDeleted) {
+          void latest.current.mutate();
+        } else {
+          latest.current.remove(rowId);
+        }
       },
       refresh: () => {
         void latest.current.mutate();
       },
     });
-  }, [route, key]);
+  }, [route, key, includeDeleted]);
 
   // Incremental: catch up when the page comes back and on the interval. Back after longer than
   // fullAfter, read the whole list, since a changed-since read never shows a deleted row.

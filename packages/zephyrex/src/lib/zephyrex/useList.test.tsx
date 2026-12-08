@@ -82,6 +82,26 @@ describe('useList', () => {
     await waitFor(() => expect(result.current.shared).toEqual([{ id: '1', name: 'Alpha' }]));
     expect(result.current.listed).toEqual(result.current.shared);
   });
+
+  it('reads deleted rows under a key of their own, never the live list’s', async () => {
+    const fetchMock = serve([{ id: '1', name: 'Alpha' }]);
+    const { result } = renderHook(
+      () => {
+        const client = useClient();
+        const live = useList(ENDPOINT, 'chains', ChainSchema, { params: { agent_id: 'a1' } });
+        const all = useList(ENDPOINT, 'chains', ChainSchema, { params: { agent_id: 'a1' }, includeDeleted: true });
+        const liveEntry = useSWR<Chain[], Error>(client.url(ENDPOINT, { agent_id: 'a1' }), null);
+        return { live: live.data, all: all.data, liveEntry: liveEntry.data };
+      },
+      { wrapper: TestWrapper },
+    );
+    await waitFor(() => expect(result.current.all).toBeDefined());
+    await waitFor(() => expect(result.current.live).toBeDefined());
+    const flags = fetchMock.mock.calls.map(([url]) => new URL(String(url)).searchParams.get('include_deleted'));
+    expect(flags).toHaveLength(2);
+    expect(flags).toEqual(expect.arrayContaining(['true', null]));
+    expect(result.current.liveEntry).toEqual(result.current.live);
+  });
 });
 
 describe('useList writes through', () => {
@@ -194,6 +214,26 @@ describe('useList writes through', () => {
     });
     expect(names(result.current.list.data)).toEqual(['Alpha']);
     expect(reads(fetchMock)).toBe(1);
+  });
+
+  it('keeps a deleted row in a list that reads deleted rows, and asks again for it', async () => {
+    const deleted = { ...gamma, deleted_at: LATER };
+    const DeletedSchema = TaskSchema.extend({ deleted_at: z.string().nullable().optional() });
+    const fetchMock = serveWrites([alpha, gamma], null, HTTP_NO_CONTENT);
+    const { result } = renderHook(
+      () => ({
+        list: useList(ENDPOINT, 'chains', DeletedSchema, { params: { agent_id: 'a1' }, includeDeleted: true }),
+        client: useClient(),
+      }),
+      { wrapper: TestWrapper },
+    );
+    await waitFor(() => expect(names(result.current.list.data)).toEqual(['Alpha', 'Gamma']));
+    const second = serveWrites([alpha, deleted], null, HTTP_NO_CONTENT);
+    await act(async () => {
+      await tasks.remove(result.current.client, gamma);
+    });
+    await waitFor(() => expect(result.current.list.data?.find((task) => task.id === gamma.id)?.deleted_at).toBe(LATER));
+    expect(reads(fetchMock) + reads(second)).toBe(2);
   });
 
   it('reads the list again when a write is refused as stale (412)', async () => {

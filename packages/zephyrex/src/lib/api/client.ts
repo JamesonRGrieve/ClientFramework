@@ -28,6 +28,11 @@ export interface RequestOptions {
   signal?: AbortSignal;
   headers?: Record<string, string>;
   query?: Record<string, string | number | boolean | undefined>;
+  /**
+   * Also answer soft-deleted rows, each with `deleted_at` (ROOT only: anyone else gets a 403). Sent
+   * as `?include_deleted=true` only when true, on a search too, where it is a query parameter.
+   */
+  includeDeleted?: boolean;
 }
 
 const buildQuery = (query?: RequestOptions['query']): string => {
@@ -80,7 +85,8 @@ export class ApiClient {
     body?: RequestBody,
     options: RequestOptions = {},
   ): Promise<ApiResponse<T>> {
-    const response = await this.fetchImpl(`${this.baseUrl}${path}${buildQuery(options.query)}`, {
+    const query = options.includeDeleted === true ? { ...options.query, include_deleted: true } : options.query;
+    const response = await this.fetchImpl(`${this.baseUrl}${path}${buildQuery(query)}`, {
       method,
       headers: await this.headersFor(method, body !== undefined, options.headers),
       body: body === undefined ? null : JSON.stringify(body),

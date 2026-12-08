@@ -91,6 +91,22 @@ describe('ApiClient', () => {
     expect(onRateLimit).not.toHaveBeenCalled();
     expect(onDeprecation).not.toHaveBeenCalled();
   });
+
+  it('asks for deleted rows as a query parameter, on a search too, and only when includeDeleted is true', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => Promise.resolve(json({ items: [] })));
+    const client = new ApiClient({ fetchImpl });
+    await client.search('watch_item', { filters: {} }, { includeDeleted: true });
+    await client.read('watch_item', 'w1', { includeDeleted: true });
+    await client.list('watch_item', { includeDeleted: true, query: { limit: 5 } });
+    await client.list('watch_item', { includeDeleted: false });
+    expect(fetchImpl.mock.calls.map(([url]) => (url instanceof Request ? url.url : url.toString()))).toEqual([
+      '/v1/watch_item/search?include_deleted=true',
+      '/v1/watch_item/w1?include_deleted=true',
+      '/v1/watch_item?limit=5&include_deleted=true',
+      '/v1/watch_item',
+    ]);
+    expect(fetchImpl.mock.calls[0]?.[1]?.body).toBe(JSON.stringify({ filters: {} }));
+  });
 });
 
 describe('configureApiClient', () => {
