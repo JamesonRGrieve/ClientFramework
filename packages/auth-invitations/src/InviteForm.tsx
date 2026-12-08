@@ -8,7 +8,7 @@ import { useWriteNotice } from 'zephyrex';
 import { type Role, roleLabel } from 'zephyrex/pages/team';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { MAX_INVITE_EMAILS, parseInviteEmails } from './teamInvitationsModel';
-import { useInvitationActions } from './useTeamInvitations';
+import { type InviteOutcome, useInvitationActions } from './useTeamInvitations';
 
 export type InviteFormProps = {
   teamId: string;
@@ -16,6 +16,15 @@ export type InviteFormProps = {
   roles: Role[];
   onInvited: () => Promise<void>;
 };
+
+/** Who an invite reached, and who the server skipped because they were already invited. */
+function inviteSummary({ sent, skipped }: InviteOutcome): string {
+  if (skipped === null) {
+    return 'Invitations sent. Anyone already invited with this role was skipped.';
+  }
+  const already = skipped.length === 0 ? '' : ` Already invited, so not sent again: ${skipped.join(', ')}.`;
+  return `Invited ${sent.join(', ')}.${already}`;
+}
 
 /** Invite people into a team by email; the server emails each address its link. */
 export function InviteForm({ teamId, roles, onInvited }: InviteFormProps): ReactElement {
@@ -38,9 +47,9 @@ export function InviteForm({ teamId, roles, onInvited }: InviteFormProps): React
     setPending(true);
     void (async (): Promise<void> => {
       try {
-        await invite(teamId, role, parsed.emails);
+        const outcome = await invite(teamId, role, parsed.emails);
         setEmails('');
-        say(`Invited ${parsed.emails.join(', ')}.`, 'status');
+        say(inviteSummary(outcome), 'status');
         await onInvited();
       } catch (error) {
         say(error instanceof Error ? error.message : 'The invitation could not be sent.');
