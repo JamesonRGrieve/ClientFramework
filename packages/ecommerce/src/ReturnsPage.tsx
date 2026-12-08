@@ -25,7 +25,7 @@ function ReturnRow({ storeReturn }: { storeReturn: StoreReturn }): ReactElement 
       </div>
       <div className='flex flex-wrap justify-between gap-2 text-muted-foreground'>
         <span>{statusLabel(storeReturn.status)}</span>
-        {(storeReturn.reason ?? '') !== '' && <span>{storeReturn.reason}</span>}
+        <span>{(storeReturn.reason ?? '').trim() === '' ? 'No reason given' : storeReturn.reason}</span>
       </div>
     </li>
   );

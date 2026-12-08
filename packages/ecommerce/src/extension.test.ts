@@ -19,4 +19,8 @@ describe('ecommerceExtension', () => {
     ]);
     expect(ecommerceExtension.navItems).toEqual([{ title: 'Stores', url: '/store' }]);
   });
+
+  it('keeps its pages behind sign-in', () => {
+    expect(ecommerceExtension.privateRoutes).toEqual(['/store']);
+  });
 });

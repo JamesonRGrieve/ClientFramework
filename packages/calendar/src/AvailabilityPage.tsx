@@ -175,8 +175,18 @@ function YourCalendars({ accountPage }: { accountPage: string }): ReactNode {
           ))}
         </ul>
       )}
+      {/* A disconnect's problem; with the form open, the form shows it. */}
+      {!formShown && <Problem problem={problem} />}
       {connected && !formShown && (
-        <Button type='button' variant='outline' className='justify-self-start' onClick={() => setAdding(true)}>
+        <Button
+          type='button'
+          variant='outline'
+          className='justify-self-start'
+          onClick={() => {
+            setProblem(null);
+            setAdding(true);
+          }}
+        >
           Connect another calendar
         </Button>
       )}

@@ -13,6 +13,7 @@ export function AvailabilityRoute(): ReactElement {
 /** The calendar client extension with its page and menu entry, for an app's `extensions`. */
 export const calendarExtension: ZephyrexClientExtension = {
   ...registered,
+  privateRoutes: [AVAILABILITY_PATH],
   pages: [{ path: AVAILABILITY_PATH, component: AvailabilityRoute }],
   navItems: [{ title: 'Shared availability', url: AVAILABILITY_PATH }],
 };

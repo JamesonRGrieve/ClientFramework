@@ -3,7 +3,7 @@
 
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse, useSWRConfig } from 'swr';
-import { useClient, useProtectedKey } from 'zephyrex';
+import { ApiError, useClient, useProtectedKey } from 'zephyrex';
 import { z } from 'zod';
 import {
   type Rota,
@@ -24,6 +24,12 @@ const SwapListSchema = z.object({ swaps: z.array(SwapSchema) });
 const CreatedRotaSchema = z.object({ rota: z.object({ id: z.string() }) });
 
 const rotaPath = (rotaId: string): string => `${ROTAS}/${encodeURIComponent(rotaId)}`;
+const HTTP_CONFLICT = 409;
+
+/** An answer refused because the night is no longer the asker's (server e7f57867). */
+export const SWAP_CHANGED_HANDS = 'This night has changed hands since the swap was asked.';
+/** An answer refused because the swap was answered already. */
+export const SWAP_ANSWERED = 'That swap has already been answered.';
 
 /** The rotas the signed-in user keeps, and those they have a night in. */
 export function useMyRotas(): SWRResponse<Rota[], Error> {
@@ -132,7 +138,19 @@ export function useRotaActions(): RotaActions {
   );
   const answerSwap = useCallback(
     async (rota: Rota, swap: Swap, accept: boolean): Promise<void> => {
-      await client.post(`${ROTAS}/swaps/${encodeURIComponent(swap.id)}/answer`, { accept });
+      try {
+        await client.post(`${ROTAS}/swaps/${encodeURIComponent(swap.id)}/answer`, { accept });
+      } catch (error) {
+        if (!(error instanceof ApiError && error.status === HTTP_CONFLICT)) {
+          throw error;
+        }
+        // 409: answered already, or (server e7f57867) the night is no longer the asker's. A swap
+        // still pending says which; either way the rota shows as it stands now.
+        const swaps = SwapListSchema.parse(await client.get(`${rotaPath(rota.id)}/swaps`)).swaps;
+        await refreshRota(rota.id);
+        const pending = swaps.find((candidate) => candidate.id === swap.id)?.status === 'pending';
+        throw new Error(pending ? SWAP_CHANGED_HANDS : SWAP_ANSWERED, { cause: error });
+      }
       await refreshRota(rota.id);
     },
     [client, refreshRota],

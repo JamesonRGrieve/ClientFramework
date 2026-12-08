@@ -13,6 +13,7 @@ export function GiftsRoute(): ReactElement {
 /** The gifts client extension with its page and menu entry, for an app's `extensions`. */
 export const giftsExtension: ZephyrexClientExtension = {
   ...registered,
+  privateRoutes: [GIFTS_PATH],
   pages: [{ path: GIFTS_PATH, component: GiftsRoute }],
   navItems: [{ title: 'Gifts', url: GIFTS_PATH }],
 };

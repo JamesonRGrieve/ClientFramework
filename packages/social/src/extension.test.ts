@@ -15,4 +15,8 @@ describe('socialExtension', () => {
     ]);
     expect(socialExtension.navItems).toEqual([{ title: 'Social Posts', url: '/social' }]);
   });
+
+  it('keeps its pages behind sign-in', () => {
+    expect(socialExtension.privateRoutes).toEqual(['/social']);
+  });
 });

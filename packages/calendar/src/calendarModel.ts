@@ -18,6 +18,8 @@ export const AccountSchema = z.object({
   calendar_url: z.string().nullish(),
   username: z.string().nullish(),
   calendar_id: z.string().nullish(),
+  /** The account's version (server e7f57867): disconnecting names it (If-Match). */
+  updated_at: z.string().nullish(),
 });
 export type CalendarAccount = z.infer<typeof AccountSchema>;
 

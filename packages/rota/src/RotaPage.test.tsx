@@ -4,10 +4,12 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nth } from 'zephyrex/testing';
 import { ALEX, emptyRotaStore, ME, rotaFixture, type RotaStore, SAM } from './rota.mocks';
+import { SWAP_ANSWERED, SWAP_CHANGED_HANDS } from './rotaApi';
 import { RotaPage } from './RotaPage';
 import { renderRota } from './testing.mocks';
 
 const WEEKS = 'Nights: the next two weeks';
+const SWAPS = 'Nights: swaps';
 
 /** Someone else's save of a cycle night after the page read it: a version the page hasn't seen. */
 function changedElsewhere(store: RotaStore, id: string, userId: string): void {
@@ -55,7 +57,7 @@ describe('RotaPage', () => {
   it('accepts a night handed to you, and the schedule moves it', async () => {
     const store = rotaFixture();
     const view = renderRota(<RotaPage people={PEOPLE} />, store);
-    const swaps = await view.findByRole('region', { name: 'Nights: swaps' });
+    const swaps = await view.findByRole('region', { name: SWAPS });
     expect(swaps).toHaveTextContent('Tue 6 Oct: from Alex to you');
     await userEvent.click(within(swaps).getByRole('button', { name: 'Accept' }));
     expect(await within(swaps).findByText('Accepted')).toBeInTheDocument();
@@ -63,6 +65,28 @@ describe('RotaPage', () => {
     await vi.waitFor(() => expect(within(weeks).getAllByRole('listitem')[1]).toHaveAccessibleName('Tue 6 Oct: You'));
     expect(within(weeks).getAllByRole('listitem')[1]).toHaveTextContent('Swapped');
     expect(store.swaps[0]?.status).toBe('accepted');
+  });
+
+  it('says plainly when the night changed hands after the swap was asked, and shows the rota as it stands', async () => {
+    const store = rotaFixture();
+    const view = renderRota(<RotaPage people={PEOPLE} />, store);
+    const swaps = await view.findByRole('region', { name: SWAPS });
+    // The owner gave Alex's Tuesday to Sam after Alex asked to hand it to you.
+    store.nights = store.nights.map((night) => (night.day_index === 0 ? { ...night, user_id: SAM } : night));
+    await userEvent.click(within(swaps).getByRole('button', { name: 'Accept' }));
+    expect(await within(swaps).findByRole('alert')).toHaveTextContent(SWAP_CHANGED_HANDS);
+    expect(store.swaps[0]?.status).toBe('pending');
+    const weeks = view.getByRole('region', { name: WEEKS });
+    await vi.waitFor(() => expect(within(weeks).getAllByRole('listitem')[1]).toHaveAccessibleName('Tue 6 Oct: Sam'));
+  });
+
+  it('says so when the swap was answered already', async () => {
+    const store = rotaFixture();
+    const view = renderRota(<RotaPage people={PEOPLE} />, store);
+    const swaps = await view.findByRole('region', { name: SWAPS });
+    store.swaps = store.swaps.map((swap) => ({ ...swap, status: 'declined' }));
+    await userEvent.click(within(swaps).getByRole('button', { name: 'Accept' }));
+    expect(await within(swaps).findByRole('alert')).toHaveTextContent(SWAP_ANSWERED);
   });
 
   it('asks for someone else’s night, and waits for them', async () => {

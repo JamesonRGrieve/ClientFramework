@@ -37,6 +37,7 @@ import type { AppTie } from './options';
 import {
   appTieFor,
   hasEnded,
+  NOT_A_PERSON,
   type RelationshipLine,
   relationshipFor,
   relationshipLines,
@@ -283,7 +284,9 @@ function RelativeRow({
     useCallback(async (seen: Relationship) => genealogyApi.deleteRelationship(client, seen), [client]),
     RelationshipSchema,
   );
-  const name = personName(relative);
+  const name = line.relativeId === null ? NOT_A_PERSON : personName(relative);
+  // A tie to something that is not a person still needs a steady avatar: its rows stand in for the id.
+  const avatarId = relative?.id ?? line.relativeId ?? line.relationships.map((row) => row.id).join();
 
   // Deletes each row in turn; a row changed since it was loaded stops there, on its conflict.
   const removeRows = async (rows: readonly Relationship[]): Promise<void> => {
@@ -306,12 +309,7 @@ function RelativeRow({
     <li className='group grid gap-1 px-4 py-2.5 text-sm'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <span className='flex min-w-0 items-center gap-3'>
-          <PersonAvatar
-            size='md'
-            id={relative?.id ?? line.relativeId}
-            name={personName(relative)}
-            tone={toneOf(relative?.id ?? line.relativeId)}
-          />
+          <PersonAvatar size='md' id={avatarId} name={name} tone={toneOf(avatarId)} />
           <span className='grid min-w-0'>
             {relative === undefined ? (
               <span className='font-medium'>{name}</span>

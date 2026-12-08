@@ -6,6 +6,7 @@ export type { AvailabilityPageProps } from './AvailabilityPage';
 export {
   CALENDARS_ENDPOINT,
   calendarApi,
+  STALE_ACCOUNT,
   STALE_SHARE,
   useAvailabilityShares,
   useCalendarAccounts,
