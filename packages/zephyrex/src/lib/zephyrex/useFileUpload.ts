@@ -16,11 +16,14 @@ export type UploadResult = z.infer<typeof UploadResultSchema>;
 
 export type FileUpload = Upload<UploadResult>;
 
-/** Uploads a file as a form field (`file`) to the fileio endpoint, or `endpoint`. */
-export function useFileUpload(endpoint?: string): FileUpload {
+/**
+ * Uploads a file as a form field (`file`) to `endpoint`, the app's upload route (such as its
+ * attachments route). There is no default: the server has no general file route.
+ */
+export function useFileUpload(endpoint: string): FileUpload {
   const request = useMemo<UploadRequest<UploadResult>>(
     () => ({
-      path: (): string => endpoint ?? '/v1/file',
+      path: (): string => endpoint,
       body: (file): FormData => {
         const formData = new FormData();
         formData.append('file', file);
