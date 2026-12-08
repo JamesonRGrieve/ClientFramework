@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { RequireRole } from './RequireRole';
+import { withSession } from '@/testing/session';
 import { TestWrapper } from '@/testing/TestWrapper';
 
 describe('RequireRole', () => {
@@ -27,6 +28,32 @@ describe('RequireRole', () => {
     );
     expect(screen.getByText('No Access')).toBeInTheDocument();
     expect(screen.queryByText('Super Content')).toBeNull();
+  });
+
+  it('renders the children of a root gate only once the user says it is ROOT', async () => {
+    const signOut = withSession();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Promise.resolve(new Response(JSON.stringify({ user: { id: 'u1', email: 'root@example.com', is_root: true } }))),
+      ),
+    );
+    try {
+      render(
+        <TestWrapper>
+          <RequireRole role='root' fallback={<span>Not root</span>}>
+            <span>Root Content</span>
+          </RequireRole>
+        </TestWrapper>,
+      );
+      // The fallback stands in while the user loads.
+      expect(screen.getByText('Not root')).toBeInTheDocument();
+      expect(await screen.findByText('Root Content')).toBeInTheDocument();
+      expect(screen.queryByText('Not root')).toBeNull();
+    } finally {
+      signOut();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('renders nothing when no fallback provided and unauthorized', () => {

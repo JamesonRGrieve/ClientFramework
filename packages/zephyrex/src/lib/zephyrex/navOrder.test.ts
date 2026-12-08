@@ -38,9 +38,10 @@ describe('orderNav', () => {
 });
 
 describe('navForRole', () => {
-  const NONE = { isAdmin: false, isSuperAdmin: false };
-  const ADMIN = { isAdmin: true, isSuperAdmin: false };
-  const SUPERADMIN = { isAdmin: true, isSuperAdmin: true };
+  const NONE = { isAdmin: false, isSuperAdmin: false, isRoot: false };
+  const ADMIN = { isAdmin: true, isSuperAdmin: false, isRoot: false };
+  const SUPERADMIN = { isAdmin: true, isSuperAdmin: true, isRoot: false };
+  const ROOT = { isAdmin: false, isSuperAdmin: false, isRoot: true };
   const SETTINGS = '/settings';
   const PROFILE = '/settings/profile';
   const NAV: NavItemDefinition[] = [
@@ -48,12 +49,18 @@ describe('navForRole', () => {
     { ...item('/members'), role: 'admin' },
     { ...item('/root'), role: 'superadmin' },
     { ...item(SETTINGS), children: [item(PROFILE), { ...item('/settings/billing'), role: 'admin' }] },
+    { ...item('/ops'), role: 'root' },
   ];
 
   it('shows an entry gated on a role only to someone holding it, as RequireRole decides', () => {
     expect(urls(navForRole(NAV, NONE))).toEqual(['/home', SETTINGS]);
     expect(urls(navForRole(NAV, ADMIN))).toEqual(['/home', '/members', SETTINGS]);
     expect(urls(navForRole(NAV, SUPERADMIN))).toEqual(['/home', '/members', '/root', SETTINGS]);
+  });
+
+  it('shows an entry gated on root only to the ROOT account, whatever its team role', () => {
+    expect(urls(navForRole(NAV, ROOT))).toEqual(['/home', SETTINGS, '/ops']);
+    expect(urls(navForRole(NAV, { ...SUPERADMIN, isRoot: true }))).toEqual(['/home', '/members', '/root', SETTINGS, '/ops']);
   });
 
   it('gates children on their own role, and hides them with a gated parent', () => {

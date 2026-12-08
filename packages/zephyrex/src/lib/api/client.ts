@@ -2,7 +2,7 @@
 import { csrfHeaders, SESSION_CREDENTIALS } from '@zephyrex/auth';
 import { parseErrorResponse } from './errors';
 import { extractCorrelationId, mintTraceparent, parseDeprecation, parseRateLimit } from './headers';
-import type { ApiResponse, DeprecationInfo, HttpMethod, Page, RateLimitInfo, SearchRequest } from './types';
+import type { ApiResponse, DeprecationInfo, HttpMethod, Page, RateLimitInfo, SearchCriteria, SearchQuery } from './types';
 
 const NO_CONTENT = 204;
 const STATUS_OK = 200;
@@ -166,8 +166,24 @@ export class ApiClient {
     return this.get<Page<T>>(`/v1/${resource}`, options);
   }
 
-  async search<T>(resource: string, query: SearchRequest, options?: RequestOptions): Promise<ApiResponse<Page<T>>> {
-    return this.post<Page<T>>(`/v1/${resource}/search`, query, options);
+  /**
+   * POSTs `criteria` wrapped in the resource's key, `{ [resource]: criteria }`, to its search route,
+   * with paging and order (`query`) in the query string, as the generated SDKs do.
+   */
+  async search<T>(
+    resource: string,
+    criteria: SearchCriteria,
+    query?: SearchQuery,
+    options: RequestOptions = {},
+  ): Promise<ApiResponse<Page<T>>> {
+    return this.post<Page<T>>(
+      `/v1/${resource}/search`,
+      { [resource]: criteria },
+      {
+        ...options,
+        query: { ...options.query, ...query },
+      },
+    );
   }
 
   async read<T>(resource: string, id: string, options?: RequestOptions): Promise<ApiResponse<T>> {

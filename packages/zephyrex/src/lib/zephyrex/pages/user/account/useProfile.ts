@@ -12,10 +12,10 @@ import { type ProfileChanges, type UserProfile, UserProfileResponseSchema, UserP
 export const PROFILE_ENDPOINT = '/v1/user';
 
 /**
- * Where the user downloads everything the server holds about them. The server has the export but
- * no route yet: until it has one this stays null, and the account page offers no download.
+ * Where the user downloads everything the server holds about them: the server's self-service
+ * export, at most five times an hour (past that it answers 429).
  */
-const DATA_EXPORT: { readonly endpoint: string | null } = { endpoint: null };
+const DATA_EXPORT = '/v1/privacy/export';
 
 const PasswordChangeResponseSchema = z.object({ message: z.string() });
 
@@ -50,8 +50,8 @@ export interface ProfileState {
    * Resolves with what it keeps, and until when; the profile is not asked for again after it.
    */
   deleteAccount: () => Promise<Retained>;
-  /** Where to download the user's data; null while the server offers no export. */
-  exportUrl: string | null;
+  /** Where to download the user's data (at most five times an hour). */
+  exportUrl: string;
 }
 
 /** The signed-in user's own profile, with the self-service writes the server allows. */
@@ -109,7 +109,7 @@ export function useProfile(): ProfileState {
     return retained;
   }, [client, data]);
 
-  const exportUrl = DATA_EXPORT.endpoint === null ? null : client.url(DATA_EXPORT.endpoint);
+  const exportUrl = client.url(DATA_EXPORT);
 
   return {
     profile: data,

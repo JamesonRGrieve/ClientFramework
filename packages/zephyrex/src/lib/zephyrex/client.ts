@@ -3,6 +3,7 @@
 
 import { csrfHeaders, etagOf, SESSION_CREDENTIALS, type Versioned } from '@zephyrex/auth';
 import { z } from 'zod';
+import { sessionIdentity } from './sessionCache';
 import { devWarning } from '@/lib/log';
 
 const MAX_RETRIES = 3;
@@ -45,8 +46,9 @@ const IntegrityCodeSchema = z.enum(['conflict', 'invalid_reference', 'missing_fi
 
 /**
  * The server's error body: a message, or a message with the rules a refused value broke, or a
- * refused write's code and the columns it names. Some refusals (include_deleted's 403) send the
- * message alone as the whole body, a bare JSON string.
+ * refused write's code and the columns it names, or a refused filter's `error` (a field that can't
+ * be filtered, an operator its type doesn't take, a value outside its choices). Some refusals
+ * (include_deleted's 403) send the message alone as the whole body, a bare JSON string.
  */
 const ErrorBodySchema = z.union([
   z.string(),
@@ -60,6 +62,7 @@ const ErrorBodySchema = z.union([
         code: IntegrityCodeSchema.optional().catch(undefined),
         fields: z.array(z.string()).optional(),
       }),
+      z.object({ error: z.string() }).transform(({ error }) => error),
     ]),
   }),
 ]);
@@ -178,19 +181,23 @@ const UNAUTHORIZED = 401;
  */
 export const SIGNED_OUT_MESSAGE = { type: 'zephyrex:signed-out' } as const;
 
-let signedOutPosted = false;
+/** The session (`sessionIdentity`) the worker was last told had ended; null before the first. */
+let signedOutPostedFor: string | null = null;
 
-/** Tells the page's service worker, once per page life, that the session has ended. */
-function postSignedOut(): void {
+/**
+ * Tells the page's service worker, once per session, that the session a request was sent with has
+ * ended: a later session in the same page life (another sign-in) is told of again when it ends.
+ */
+function postSignedOut(sentAs: string): void {
   // No page (SSR), or a browser without service workers: nothing to tell.
-  if (signedOutPosted || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+  if (sentAs === signedOutPostedFor || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
     return;
   }
   const { controller } = navigator.serviceWorker;
   if (controller === null) {
     return;
   }
-  signedOutPosted = true;
+  signedOutPostedFor = sentAs;
   controller.postMessage(SIGNED_OUT_MESSAGE);
 }
 
@@ -347,6 +354,8 @@ export class ZephyrexClient {
 
   /** Send a request, guarded by `seen`'s version when given; a bodiless answer (204) is `null`. */
   private async request(url: string, init: RequestInit & { method: string }, seen?: Versioned): Promise<JsonValue> {
+    // The session this request carries: a 401 ends that one, and the server clears its cookies.
+    const sentAs = sessionIdentity();
     const res = await fetchWithRetry(url, {
       ...init,
       credentials: SESSION_CREDENTIALS,
@@ -360,7 +369,7 @@ export class ZephyrexClient {
       throw new StaleWriteError(await res.text());
     }
     if (res.status === UNAUTHORIZED) {
-      postSignedOut();
+      postSignedOut(sentAs);
     }
     if (res.status === PAYMENT_REQUIRED) {
       throw new PaymentRequiredError(await res.text());
