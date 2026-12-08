@@ -21,13 +21,13 @@ vi.mock('next/navigation.js', () => ({
 
 const HTTP_TOO_MANY = 429;
 const THIRTY_SECONDS_MS = 30_000;
-/** What the page saw of the user read's error, for the assertions. */
-const seen: { error?: Error } = {};
+/** Told each user-read error the page renders with, for the assertions. */
+const sawError = vi.fn<(error: Error) => void>();
 
 function AccountPage(): ReactElement {
   const { error } = useUser();
   if (error !== undefined) {
-    seen.error = error;
+    sawError(error);
   }
   return <p>{error === undefined ? 'Loading…' : 'Failed'}</p>;
 }
@@ -38,7 +38,7 @@ function limitingUserRead(retryAfter: string): { asked: number } {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: URL | string) => {
-      if (String(input).split('?')[0]?.endsWith('/v1/user') === true) {
+      if (new URL(String(input), 'http://test').pathname.endsWith('/v1/user')) {
         count.asked += 1;
         return Promise.resolve(
           new Response(JSON.stringify({ detail: 'Slow down' }), {
@@ -56,7 +56,7 @@ function limitingUserRead(retryAfter: string): { asked: number } {
 describe('a rate-limited read under ZephyrexApp', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
-    delete seen.error;
+    sawError.mockClear();
   });
 
   it('carries Retry-After 30 as 30000 ms, and puts up the rate-limit banner for it', async () => {
@@ -68,9 +68,9 @@ describe('a rate-limited read under ZephyrexApp', () => {
     );
     expect(await screen.findByText(/Too many requests\. Retrying in 30s/)).toBeInTheDocument();
     await waitFor(() => {
-      expect(seen.error).toBeInstanceOf(RateLimitError);
+      expect(sawError.mock.lastCall?.[0]).toBeInstanceOf(RateLimitError);
     });
-    const error = seen.error;
+    const error = sawError.mock.lastCall?.[0];
     expect(error instanceof RateLimitError ? error.retryAfterMs : null).toBe(THIRTY_SECONDS_MS);
     expect(error === undefined ? null : rateLimitDelay(error)).toBe(THIRTY_SECONDS_MS);
     // A person reads seconds, never milliseconds.
@@ -87,9 +87,10 @@ describe('a rate-limited read under ZephyrexApp', () => {
       </ZephyrexApp>,
     );
     await waitFor(() => {
-      expect(seen.error).toBeInstanceOf(RateLimitError);
+      expect(sawError.mock.lastCall?.[0]).toBeInstanceOf(RateLimitError);
     });
-    expect(seen.error instanceof RateLimitError ? seen.error.retryAfterMs : null).toBe(0);
+    const error = sawError.mock.lastCall?.[0];
+    expect(error instanceof RateLimitError ? error.retryAfterMs : null).toBe(0);
     // A wait of 0 has passed as soon as it is counted: any banner it raised is gone at the next tick.
     await waitFor(() => {
       expect(screen.queryByText(/Too many requests/)).toBeNull();

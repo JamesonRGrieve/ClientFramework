@@ -130,9 +130,7 @@ export const RateLimited: Story = {
   parameters: {
     msw: {
       handlers: [
-        http.get(USER, () =>
-          HttpResponse.json({ detail: 'Slow down' }, { status: 429, headers: { 'Retry-After': '30' } }),
-        ),
+        http.get(USER, () => HttpResponse.json({ detail: 'Slow down' }, { status: 429, headers: { 'Retry-After': '30' } })),
       ],
     },
   },
