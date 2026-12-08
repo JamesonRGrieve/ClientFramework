@@ -70,6 +70,21 @@ describe('the mock genealogy server', () => {
     ]);
   });
 
+  it('stores a birth_date as YYYY-MM-DD or --MM-DD, and refuses a datetime or an impossible date', async () => {
+    const send = fetchFrom(genealogyHandlers());
+    const create = async (birthDate: string): Promise<Response> =>
+      send(`${BASE}/v1/person`, {
+        method: 'POST',
+        body: JSON.stringify({ person: { name: 'Allegra', birth_date: birthDate } }),
+      });
+    const yearless = await create('--04-15');
+    expect(yearless.status).toBe(HTTP_CREATED);
+    expect(z.object({ person: PersonSchema }).parse(await yearless.json()).person.birth_date).toBe('--04-15');
+    expect((await create('1814-04-15')).status).toBe(HTTP_CREATED);
+    expect((await create('1814-04-15T00:00:00')).status).toBe(HTTP_UNPROCESSABLE);
+    expect((await create('--02-30')).status).toBe(HTTP_UNPROCESSABLE);
+  });
+
   it('exports GEDCOM, and refuses a file without people', async () => {
     expect(await (await call('/v1/person/gedcom')).text()).toContain('0 @ada@ INDI');
     const refused = await call('/v1/person/gedcom', { method: 'POST', body: JSON.stringify({ gedcom: '0 HEAD' }) });

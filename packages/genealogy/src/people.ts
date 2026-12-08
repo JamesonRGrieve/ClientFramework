@@ -10,26 +10,18 @@ export const personName = (person: Pick<Person, 'name'> | undefined): string =>
   person?.name === null || person?.name === undefined || person.name.trim() === '' ? 'Unnamed person' : person.name;
 
 /**
- * Whether a birthday needs its year. On while the server stores birth_date as a datetime; once it
- * takes the year-less --MM-DD, turning this off is the whole change.
- */
-export const REQUIRE_BIRTH_YEAR = true;
-
-/**
- * A stored date as a date field holds it: YYYY-MM-DD, or --MM-DD without a year (a server
- * datetime's time dropped, "1900-03-12T00:00:00" → "1900-03-12"); '' when there is none or it is unreadable.
+ * A stored date as a date field holds it: YYYY-MM-DD, or --MM-DD without a year. birth_date is stored
+ * in those forms; death_date is a server datetime whose time is dropped ("1900-03-12T00:00:00" →
+ * "1900-03-12"). '' when there is none or it is unreadable.
  */
 export function dateInput(value: string | null): string {
   const date = value === null ? '' : value.slice(0, DATE_CHARS);
   return parseBirthday(date) === null ? '' : date;
 }
 
-/** Whether a date field holds a birthday without its year, which the server cannot yet store. */
-export const missingYear = (value: string): boolean => parseBirthday(value)?.year === null && REQUIRE_BIRTH_YEAR;
-
-/** A date field's value as the server takes it: the date, or null when it is empty, unreadable or (while one is required) yearless. */
+/** A date field's value as the server takes it: the date (a birthday may lack its year), or null when it is empty or unreadable. */
 export function dateField(value: string): string | null {
-  return parseBirthday(value) === null || missingYear(value) ? null : value;
+  return parseBirthday(value) === null ? null : value;
 }
 
 /** A stored date's year as text, or '' without one. */

@@ -3,6 +3,7 @@
 // the routes and shapes of the server's genealogy extension, over a small family.
 import { http, HttpResponse, type RequestHandler } from 'msw';
 import { refuseStale, versionStamp } from 'zephyrex/testing/msw';
+import { parseBirthday } from 'zephyrex/ui/birthday-input';
 import { z } from 'zod';
 import {
   ANCESTRY,
@@ -37,6 +38,13 @@ const HTTP_NO_CONTENT = 204;
 const HTTP_NOT_FOUND = 404;
 const HTTP_UNPROCESSABLE = 422;
 
+/** The server stores birth_date as YYYY-MM-DD, or --MM-DD without a year; anything else is a 422. */
+const BIRTH_DATE_FORM = /^(?:\d{4}-|--)\d{2}-\d{2}$/u;
+const badBirthDate = (value: string | null | undefined): boolean =>
+  value !== null && value !== undefined && (!BIRTH_DATE_FORM.test(value) || parseBirthday(value) === null);
+const birthDateRefused = (): Response =>
+  HttpResponse.json({ detail: 'birth_date must be YYYY-MM-DD or --MM-DD.' }, { status: HTTP_UNPROCESSABLE });
+
 /** When the fixture's rows were recorded: their version until a test or story changes one. */
 export const FIXTURE_VERSION = '2026-10-01T09:00:00.000001';
 
@@ -44,7 +52,7 @@ const person = (id: string, name: string, born: string | null, died: string | nu
   id,
   name,
   description: null,
-  birth_date: born === null ? null : `${born}T00:00:00`,
+  birth_date: born,
   death_date: died === null ? null : `${died}T00:00:00`,
   gender,
   created_at: FIXTURE_VERSION,
@@ -507,6 +515,9 @@ export function genealogyHandlers(store: Store = familyFixture()): RequestHandle
     http.get(`*${PERSON_ENDPOINT}`, () => page('persons', store.persons)),
     http.post(`*${PERSON_ENDPOINT}`, async ({ request }) => {
       const { person: fields } = PersonBodySchema.parse(await request.json());
+      if (badBirthDate(fields.birth_date)) {
+        return birthDateRefused();
+      }
       const row = PersonSchema.parse({
         ...person(nextId('person'), '', null, null, null),
         ...defined(fields),
@@ -526,6 +537,9 @@ export function genealogyHandlers(store: Store = familyFixture()): RequestHandle
         return refused;
       }
       const { person: fields } = PersonBodySchema.parse(await request.json());
+      if (badBirthDate(fields.birth_date)) {
+        return birthDateRefused();
+      }
       const updated = PersonSchema.parse({ ...current, ...defined(fields), updated_at: versionStamp() });
       store.persons.splice(index, 1, updated);
       return HttpResponse.json({ person: updated });

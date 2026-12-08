@@ -53,8 +53,9 @@ export const PersonSchema = z.object({
   id: z.string(),
   name: nullableText,
   description: nullableText,
-  /** A datetime without a timezone, e.g. "1900-03-12T00:00:00". */
+  /** YYYY-MM-DD, or --MM-DD when the year is not known (ISO 8601); never a datetime. */
   birth_date: nullableText,
+  /** A datetime without a timezone, e.g. "1900-03-12T00:00:00". */
   death_date: nullableText,
   gender: nullableText,
   /** The account this person is; on the account's own record, its self person. */
