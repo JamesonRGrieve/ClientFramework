@@ -31,13 +31,26 @@ export interface ZephyrexClientConfig {
   baseUrl: string;
 }
 
+const MS_PER_SECOND = 1000;
+
+/**
+ * What a person reads for a 429: the wait in whole seconds when the server named one over a second,
+ * else "a moment". Never milliseconds; code reads `retryAfterMs`.
+ */
+function rateLimitMessage(retryAfterMs: number): string {
+  if (retryAfterMs > MS_PER_SECOND) {
+    return `The server is busy. Try again in ${String(Math.ceil(retryAfterMs / MS_PER_SECOND))} seconds.`;
+  }
+  return 'The server is busy. Try again in a moment.';
+}
+
 /** The server answered 429 and it stands; `retryAfterMs` is the wait it asked for. */
 export class RateLimitError extends Error {
   constructor(
     readonly retryAfterMs: number,
     readonly body: string,
   ) {
-    super(`Rate limited — retry after ${retryAfterMs}ms`);
+    super(rateLimitMessage(retryAfterMs));
     this.name = 'RateLimitError';
   }
 }

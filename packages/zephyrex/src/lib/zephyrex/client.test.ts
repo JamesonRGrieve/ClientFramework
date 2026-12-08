@@ -596,3 +596,20 @@ describe('parseRetryAfter', () => {
     vi.useRealTimers();
   });
 });
+
+describe('RateLimitError', () => {
+  const THIRTY_SECONDS = 30;
+
+  it('tells a person the wait in seconds when the server named one over a second', () => {
+    const error = new RateLimitError(THIRTY_SECONDS * MS, 'slow down');
+    expect(error.message).toBe('The server is busy. Try again in 30 seconds.');
+    // Code still reads the wait exactly.
+    expect(error.retryAfterMs).toBe(THIRTY_SECONDS * MS);
+  });
+
+  it('says "a moment" for a wait of a second or less, never milliseconds', () => {
+    expect(new RateLimitError(0, '').message).toBe('The server is busy. Try again in a moment.');
+    expect(new RateLimitError(MS, '').message).toBe('The server is busy. Try again in a moment.');
+    expect(new RateLimitError(MS, '').message).not.toMatch(/ms\b/);
+  });
+});

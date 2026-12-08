@@ -73,6 +73,8 @@ describe('a rate-limited read under ZephyrexApp', () => {
     const error = seen.error;
     expect(error instanceof RateLimitError ? error.retryAfterMs : null).toBe(THIRTY_SECONDS_MS);
     expect(error === undefined ? null : rateLimitDelay(error)).toBe(THIRTY_SECONDS_MS);
+    // A person reads seconds, never milliseconds.
+    expect(error?.message).toBe('The server is busy. Try again in 30 seconds.');
     // The first 429 stands: the client asked once, and waits for the page to ask again.
     expect(count.asked).toBe(1);
   });

@@ -139,6 +139,6 @@ export const RateLimited: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(/Too many requests\. Retrying in 30s/)).toBeInTheDocument();
-    await expect(await canvas.findByText(/retry after 30000ms/)).toBeInTheDocument();
+    await expect(await canvas.findByText(/The server is busy\. Try again in 30 seconds\./)).toBeInTheDocument();
   },
 };
