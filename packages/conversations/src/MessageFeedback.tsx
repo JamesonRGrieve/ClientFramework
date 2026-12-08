@@ -23,7 +23,7 @@ const CONFLICT_FIELDS: readonly ConflictField<Feedback>[] = [
  */
 export function MessageFeedback({ messageId }: { messageId: string }): ReactElement {
   const client = useClient();
-  const { data: given = [], mutate: refreshFeedback } = useMyFeedback();
+  const { data: given = [] } = useMyFeedback();
   const { update, remove } = useFeedbackActions();
   const [problem, setProblem] = useState<string | null>(null);
   const mine = given.find(({ message_id: id }) => id === messageId);
@@ -37,7 +37,6 @@ export function MessageFeedback({ messageId }: { messageId: string }): ReactElem
       void settle(
         (async (): Promise<undefined> => {
           await rateMessage(client, messageId, positive);
-          await refreshFeedback();
           return undefined;
         })(),
       );
