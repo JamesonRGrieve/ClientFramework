@@ -25,6 +25,9 @@ export {
 // A 401 that asks for a recent sign-in, from either client (see StepUpRequiredError).
 export { isStepUpRequired, StepUpRequiredError } from '../api/stepUp';
 export type { SignInMethods } from '../api/stepUp';
+// Signing in again for a guarded action, mounted by ZephyrexApp: guard an action that may ask for it.
+export { AccountSwitchedError, StepUpCancelledError, StepUpProvider, useStepUp } from '@zephyrex/auth';
+export type { StepUp, StepUpMethods } from '@zephyrex/auth';
 export type {
   ZephyrexClientConfig,
   IntegrityCode,
