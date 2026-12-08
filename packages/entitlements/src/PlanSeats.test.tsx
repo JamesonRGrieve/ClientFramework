@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { within } from '@testing-library/react';
+import { render, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { withSession } from 'zephyrex/testing';
-import { entitlementsFixture } from './entitlements.mocks';
+import { TestWrapper, withSession } from 'zephyrex/testing';
+import { fetchFrom } from 'zephyrex/testing/msw';
+import { entitlementsFixture, entitlementsHandlers } from './entitlements.mocks';
 import { limitText, PlanSeats } from './PlanSeats';
 import { renderEntitlements } from './testing.mocks';
 
@@ -26,6 +28,25 @@ describe('PlanSeats', () => {
   afterEach(() => {
     signOut();
     vi.unstubAllGlobals();
+  });
+
+  it('shows a plain member whose seats the server refuses (403) no seats, not a problem', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        fetchFrom([
+          http.get('*/v1/entitlement/seats', () => HttpResponse.json({ detail: 'Forbidden' }, { status: 403 })),
+          ...entitlementsHandlers(entitlementsFixture()),
+        ]),
+      ),
+    );
+    const view = render(
+      <TestWrapper>
+        <PlanSeats />
+      </TestWrapper>,
+    );
+    expect(await view.findByText('No seats given yet.')).toBeInTheDocument();
+    expect(view.queryByRole('button', { name: /retry|try again/iu })).toBeNull();
   });
 
   it('shows the plan, what it unlocks and its limits', async () => {

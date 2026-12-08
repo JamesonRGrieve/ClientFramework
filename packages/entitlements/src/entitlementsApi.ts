@@ -2,11 +2,13 @@
 'use client';
 
 import useSWR, { type SWRResponse } from 'swr';
-import { ENTITLEMENT_PATH, useClient, type ZephyrexClient } from 'zephyrex';
+import { ApiError, ENTITLEMENT_PATH, useClient, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 
 /** The seats the signed-in user's plan shares with other accounts. */
 export const SEATS_PATH = `${ENTITLEMENT_PATH}/seats`;
+/** What the server answers a caller with no seats to read (a plain member, on servers that gate them). */
+const HTTP_FORBIDDEN = 403;
 /** What is sold once: plans, and units of things. Public. */
 export const PRODUCTS_PATH = `${ENTITLEMENT_PATH}/products`;
 
@@ -35,10 +37,17 @@ export type PlanProduct = z.infer<typeof ProductSchema>;
 /** The seats the user gives, oldest first. */
 export function useSeats({ enabled = true }: { enabled?: boolean } = {}): SWRResponse<Seat[], Error> {
   const client = useClient();
-  return useSWR<Seat[], Error>(
-    enabled ? client.url(SEATS_PATH) : null,
-    async () => z.object({ seats: z.array(SeatSchema) }).parse(await client.get(SEATS_PATH)).seats,
-  );
+  return useSWR<Seat[], Error>(enabled ? client.url(SEATS_PATH) : null, async () => {
+    try {
+      return z.object({ seats: z.array(SeatSchema) }).parse(await client.get(SEATS_PATH)).seats;
+    } catch (error) {
+      // Nothing of theirs to read: the empty state, not a problem to retry.
+      if (error instanceof ApiError && error.status === HTTP_FORBIDDEN) {
+        return [];
+      }
+      throw error;
+    }
+  });
 }
 
 /** The products for sale. */

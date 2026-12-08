@@ -4,11 +4,12 @@ import { entitlementsExtension as registered } from 'zephyrex/extensions/entitle
 import { entitlementsExtension } from './extension';
 
 describe('entitlementsExtension', () => {
-  it('is the registered extension, with Plan and seats as an admin-only section', () => {
+  it('is the registered extension, with Plan and seats for everyone signed in', () => {
     const extension = entitlementsExtension();
     expect(extension).toMatchObject({ name: registered.name, displayName: registered.displayName });
     expect(extension.managementTabs).toEqual([
-      expect.objectContaining({ id: 'plan', label: 'Plan and seats', requireRole: 'admin', priority: 80 }),
+      expect.objectContaining({ id: 'plan', label: 'Plan and seats', priority: 80 }),
     ]);
+    expect(extension.managementTabs?.[0]).not.toHaveProperty('requireRole');
   });
 });
