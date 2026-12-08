@@ -46,7 +46,7 @@ export function NavUser() {
   const { config } = useZephyrexConfig();
   const authPath = config.auth?.authPath ?? DEFAULT_AUTH_PATH;
   // The shared hook: it asks only with a session, and is the one source of the user app-wide.
-  const { data: user, isValidating } = useUser();
+  const { data: user, isLoading } = useUser();
   const email = user?.email ?? '';
   const hasUser = email !== '';
   const fullName = [user?.first_name, user?.last_name].filter((part) => part !== null && part !== undefined).join(' ');
@@ -58,7 +58,7 @@ export function NavUser() {
   return (
     <SidebarMenu>
       <SidebarMenuItem>
-        {hasUser || isValidating ? (
+        {hasUser || isLoading ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <SidebarMenuButton
