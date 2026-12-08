@@ -87,6 +87,32 @@ describe('useServerExtensions', () => {
     });
   });
 
+  it.each([HTTP_NOT_FOUND, HTTP_UNAUTHORIZED])('keeps the list it loaded when a later read answers %i', async (status) => {
+    signIn();
+    answer(HTTP_OK, { extensions: [WEBHOOKS_ROW] });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    // Read in render, as a page reads them: SWR re-renders only for the fields a render read.
+    const { result } = renderHook(
+      () => {
+        const { data, error, mutate } = useServerExtensions();
+        return { data, error, mutate };
+      },
+      { wrapper: TestWrapper },
+    );
+    await waitFor(() => {
+      expect(result.current.data).toEqual([WEBHOOKS_ROW]);
+    });
+    answer(status);
+    await act(async () => {
+      await result.current.mutate();
+    });
+    expect(result.current.data).toEqual([WEBHOOKS_ROW]);
+    expect(result.current.error).toMatchObject({ status });
+    const warned = warn.mock.calls.some(([line]) => String(line).includes('/v1/extension'));
+    expect(warned).toBe(status === HTTP_NOT_FOUND);
+    warn.mockRestore();
+  });
+
   it('lists what a signed-in user’s server runs', async () => {
     signIn();
     answer(HTTP_OK, { extensions: [WEBHOOKS_ROW] });
