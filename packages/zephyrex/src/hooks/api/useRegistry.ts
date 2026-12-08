@@ -8,16 +8,30 @@ import type { Page } from '@/lib/api/types';
 // configured now: one kept from the first render would miss a later configureApiClient (the
 // deprecation listener useDeprecations adds after mount).
 
+/** A registry list's options. */
+export interface RegistryListOptions {
+  /** Also read soft-deleted rows, each with `deleted_at`. ROOT only: anyone else gets a 403. */
+  readonly includeDeleted?: boolean;
+}
+
+const deletedQuery = (includeDeleted: boolean | undefined): { includeDeleted?: true } =>
+  includeDeleted === true ? { includeDeleted } : {};
+
 export const useExtensions = (): SWRResponse<Page<Extension>> =>
   useApi<Page<Extension>>('v1/extension', async (client) => new RegistryApi(client).listExtensions());
 
 export const useAbilities = (): SWRResponse<Page<Ability>> =>
   useApi<Page<Ability>>('v1/ability', async (client) => new RegistryApi(client).listAbilities());
 
-export const useRotations = (): SWRResponse<Page<Rotation>> =>
-  useApi<Page<Rotation>>('v1/rotation', async (client) => new RegistryApi(client).listRotations());
+export const useRotations = ({ includeDeleted }: RegistryListOptions = {}): SWRResponse<Page<Rotation>> =>
+  useApi<Page<Rotation>>(includeDeleted === true ? ['v1/rotation', 'deleted'] : 'v1/rotation', async (client) =>
+    new RegistryApi(client).listRotations(deletedQuery(includeDeleted)),
+  );
 
-export const useRotationProviderInstances = (): SWRResponse<Page<RotationProviderInstance>> =>
-  useApi<Page<RotationProviderInstance>>('v1/rotation_provider_instance', async (client) =>
-    new RegistryApi(client).listRotationProviderInstances(),
+export const useRotationProviderInstances = ({ includeDeleted }: RegistryListOptions = {}): SWRResponse<
+  Page<RotationProviderInstance>
+> =>
+  useApi<Page<RotationProviderInstance>>(
+    includeDeleted === true ? ['v1/rotation_provider_instance', 'deleted'] : 'v1/rotation_provider_instance',
+    async (client) => new RegistryApi(client).listRotationProviderInstances(deletedQuery(includeDeleted)),
   );
