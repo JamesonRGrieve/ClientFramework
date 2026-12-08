@@ -8,7 +8,7 @@
  * numbers; a missing baseline is initialised. Exit status: 0 held or improved, 1 regressed (or a
  * strict metric broke), 2 the measurement or the baseline could not be read.
  */
-import { execSync } from 'node:child_process';
+import { exec as execCallback, execSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative, resolve } from 'node:path';
@@ -31,26 +31,84 @@ export function runTool(command, options) {
   return exec(command, options).printed;
 }
 
-/** runTool, with how the tool ended: its exit status, the signal that killed it, whether it was silent. */
-function exec(command, { stderr = true, maxBuffer = 256 * 1024 * 1024 } = {}) {
+/** runTool without blocking, so a pool (runPool) can run several at once. */
+export async function runToolAsync(command, options) {
+  return (await execAsync(command, options)).printed;
+}
+
+const MAX_BUFFER = 256 * 1024 * 1024;
+
+/** How a tool ended: what it printed, its exit status, the signal that killed it, whether it was silent. */
+function ended(error, out, err, stderr) {
+  return {
+    printed: `${out}${stderr ? err : ''}`,
+    status:
+      error === null
+        ? 0
+        : typeof error.status === 'number'
+          ? error.status
+          : typeof error.code === 'number'
+            ? error.code
+            : null,
+    signal: error?.signal ?? null,
+    silent: `${out}${err}`.trim() === '',
+  };
+}
+
+/** runTool, with how the tool ended (see ended). */
+function exec(command, { stderr = true, maxBuffer = MAX_BUFFER } = {}) {
   try {
-    const printed = execSync(command, {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      maxBuffer,
-      shell: '/bin/bash',
-    });
-    return { printed, status: 0, signal: null, silent: printed === '' };
+    const out = execSync(command, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer, shell: '/bin/bash' });
+    return ended(null, out, '', stderr);
   } catch (error) {
-    const out = error.stdout?.toString() ?? '';
-    const err = error.stderr?.toString() ?? '';
-    return {
-      printed: `${out}${stderr ? err : ''}`,
-      status: error.status ?? null,
-      signal: error.signal ?? null,
-      silent: `${out}${err}`.trim() === '',
-    };
+    return ended(error, error.stdout?.toString() ?? '', error.stderr?.toString() ?? '', stderr);
   }
+}
+
+/** exec without blocking. */
+function execAsync(command, { stderr = true, maxBuffer = MAX_BUFFER } = {}) {
+  return new Promise((done) => {
+    const child = execCallback(command, { encoding: 'utf8', maxBuffer, shell: '/bin/bash' }, (error, out, err) =>
+      done(ended(error, out ?? '', err ?? '', stderr)),
+    );
+    child.stdin?.end();
+  });
+}
+
+/**
+ * How many units a pooled ratchet runs at once, from the environment variable `variable` (a whole
+ * number, 1 or more). Unset or empty gives `fallback`; anything else fails the ratchet with status 2.
+ */
+export function jobsFromEnv(name, variable, fallback) {
+  const value = (process.env[variable] ?? '').trim();
+  if (value === '') {
+    return fallback;
+  }
+  if (!/^[1-9]\d*$/.test(value)) {
+    return fail(name, [`${variable} must be a whole number, 1 or more; got "${value}".`], 2);
+  }
+  return Number(value);
+}
+
+/**
+ * Runs `task` over `units`, at most `jobs` at a time, starting them in order; the results come back
+ * in the order of `units`. A ratchet whose units ran one after another left most of a lane idle:
+ * 2026-12-07, zc-prof2 (4 cores), lint's 7 ESLint runs took 316 s at about 2 cores and
+ * type-coverage's 37 programs 277 s at one, so the whole check's tasks took 735 s. Two at a time
+ * (zc-pool1, 2026-12-08): type-coverage 165 s at 1763 MB; lint 224 s but 6956 MB, and the whole
+ * check's 15 tasks 8043 MB of an 8 GB lane, so lint's default stays at one.
+ */
+export async function runPool(units, jobs, task) {
+  const results = new Array(units.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < units.length) {
+      const index = next++;
+      results[index] = await task(units[index], index);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(jobs, units.length) }, worker));
+  return results;
 }
 
 /**
@@ -78,8 +136,22 @@ export function concurrencyFromEnv(name, variable, fallback) {
  * missing or unparsable report means the tool crashed, which fails the ratchet with status 2.
  */
 export function runJsonReport(name, command) {
-  const out = resolve(tmpdir(), `zephyrex-gates-${name}-${process.pid}.json`);
-  const { printed, status, signal, silent } = exec(command.replaceAll('{out}', `"${out}"`));
+  const out = reportPath(name);
+  return readReport(name, out, exec(command.replaceAll('{out}', `"${out}"`)));
+}
+
+/** runJsonReport without blocking, so a pool (runPool) can run several at once. */
+export async function runJsonReportAsync(name, command) {
+  const out = reportPath(name);
+  return readReport(name, out, await execAsync(command.replaceAll('{out}', `"${out}"`)));
+}
+
+let reports = 0;
+/** A temp path for one report; a counter keeps runs in one process apart. */
+const reportPath = (name) => resolve(tmpdir(), `zephyrex-gates-${name}-${process.pid}-${reports++}.json`);
+
+/** The report a tool wrote to `out`, parsed; a missing or unparsable one fails the ratchet with status 2. */
+function readReport(name, out, { printed, status, signal, silent }) {
   if (!existsSync(out)) {
     // Killed outright (SIGKILL, or a shell's 137), or gone without a word: the kernel's OOM killer
     // is the usual cause, and it leaves the tool no chance to say so.

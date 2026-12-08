@@ -18,7 +18,10 @@ const shouldAddThemeClass = (value: string): boolean => value !== 'light';
 const systemTheme = (): string | undefined =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : undefined;
 
-export const useTheme = (customThemes?: string[], initialTheme?: string) => {
+export const useTheme = (
+  customThemes?: string[],
+  initialTheme?: string,
+): { themes: string[]; currentTheme: string; setTheme: (value: string) => void } => {
   const fallback = initialTheme ?? systemTheme();
   const { options, current, setCurrent } = useCookiePreference({
     cookieName: 'theme',
