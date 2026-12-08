@@ -36,10 +36,11 @@ export default config;
 ```
 
 Sessions are the server's HttpOnly cookies (`zx_session`, plus `zx_csrf` for writes), so the API must be
-same-origin. The middleware proxies `/v1/*`, `/graphql` and the server's `/healthz` and `/readyz` to the
-upstream at runtime, so the app's middleware matcher must include those paths (`'/v1/:path*'`,
-`'/graphql'`, `'/healthz'`, `'/readyz'`). `/health` stays the app's own: probe the server's `/healthz`
-and `/readyz`, never the app's `/health`. Leave `upstreamUrl` unset
+same-origin. The middleware proxies `/v1/*`, `/graphql` and the server's `/healthz` to the upstream at
+runtime, so the app's middleware matcher must include those paths (`'/v1/:path*'`, `'/graphql'`,
+`'/healthz'`). `/health` stays the app's own: probe the server's `/healthz`; `/readyz` on the server
+directly, from inside the network, never through the app (its failure body names internal problems,
+so it is not proxied), and never the app's `/health`. Leave `upstreamUrl` unset
 to take `API_URI` from the environment at runtime; set it only to pin one upstream in code.
 
 An app that serves the API in-process can use `baseUrl: '/api'` instead. For OAuth sign-in, allow
