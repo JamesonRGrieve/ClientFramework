@@ -8,6 +8,9 @@ import { ApiError } from './errors';
 const HTTP_OK = 200;
 const HTTP_NO_CONTENT = 204;
 const HTTP_TOO_MANY = 429;
+/** Past the 2 s a write waits out by itself. */
+const LONG_RETRY_AFTER_SECONDS = 5;
+const TOO_MANY_DETAIL = 'Too many requests';
 
 const answering = (response: Response): ReturnType<typeof vi.fn<typeof fetch>> =>
   vi.fn<typeof fetch>(async () => Promise.resolve(response));
@@ -63,12 +66,55 @@ describe('ApiClient', () => {
   it('reports rate limits and raises the server’s error', async () => {
     const onRateLimit = vi.fn();
     const fetchImpl = answering(
-      json({ detail: 'Too many requests' }, { status: HTTP_TOO_MANY, headers: { 'Retry-After': '3' } }),
+      json({ detail: TOO_MANY_DETAIL }, { status: HTTP_TOO_MANY, headers: { 'Retry-After': '3' } }),
     );
     const failure = new ApiClient({ fetchImpl, onRateLimit }).get('/v1/team');
     await expect(failure).rejects.toBeInstanceOf(ApiError);
-    await expect(failure).rejects.toMatchObject({ status: HTTP_TOO_MANY, detail: 'Too many requests' });
+    await expect(failure).rejects.toMatchObject({ status: HTTP_TOO_MANY, detail: TOO_MANY_DETAIL });
     expect(onRateLimit).toHaveBeenCalled();
+  });
+
+  describe('on 429, by the same rule as ZephyrexClient', () => {
+    const limited = (seconds: number): Response =>
+      json({ detail: TOO_MANY_DETAIL }, { status: HTTP_TOO_MANY, headers: { 'Retry-After': String(seconds) } });
+    const repliesInTurn = (...responses: Response[]): ReturnType<typeof vi.fn<typeof fetch>> => {
+      const fetchImpl = vi.fn<typeof fetch>();
+      for (const response of responses) {
+        fetchImpl.mockResolvedValueOnce(response);
+      }
+      return fetchImpl;
+    };
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('fails a read at once, carrying the wait: asked once, the page tries again', async () => {
+      vi.useFakeTimers();
+      const fetchImpl = repliesInTurn(limited(LONG_RETRY_AFTER_SECONDS), json({ teams: [] }));
+      const failure = new ApiClient({ fetchImpl }).get('/v1/team').catch((error: Error) => error);
+      await vi.runAllTimersAsync();
+      await expect(failure).resolves.toMatchObject({ status: HTTP_TOO_MANY, retryAfter: LONG_RETRY_AFTER_SECONDS });
+      expect(fetchImpl).toHaveBeenCalledOnce();
+    });
+
+    it('sends a write once more after a Retry-After of 2 s or less', async () => {
+      vi.useFakeTimers();
+      const fetchImpl = repliesInTurn(limited(1), json({ team: { id: 't1' } }));
+      const created = new ApiClient({ fetchImpl }).post('/v1/team', { name: 'Alpha' });
+      await vi.runAllTimersAsync();
+      await expect(created).resolves.toMatchObject({ status: HTTP_OK, data: { team: { id: 't1' } } });
+      expect(fetchImpl).toHaveBeenCalledTimes(2);
+    });
+
+    it('fails a write at once when the server asks for longer than 2 s', async () => {
+      vi.useFakeTimers();
+      const fetchImpl = repliesInTurn(limited(LONG_RETRY_AFTER_SECONDS), json({ team: { id: 't1' } }));
+      const failure = new ApiClient({ fetchImpl }).post('/v1/team', { name: 'Alpha' }).catch((error: Error) => error);
+      await vi.runAllTimersAsync();
+      await expect(failure).resolves.toMatchObject({ status: HTTP_TOO_MANY, retryAfter: LONG_RETRY_AFTER_SECONDS });
+      expect(fetchImpl).toHaveBeenCalledOnce();
+    });
   });
 
   it('cancels a search or read through its signal: the AbortError rejects, and nothing is reported', async () => {

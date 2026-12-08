@@ -34,8 +34,15 @@ function RateLimitBoundary({ children }: { children: ReactNode }): ReactNode {
 
 const subscribeToNothing = (): (() => void) => () => undefined;
 const unknownOnServer = (): null => null;
-/** One object, so SWRConfig hands its readers no new config: only a remount makes a new cache. */
-const PER_SESSION = { provider: sessionCache };
+/**
+ * One object, so SWRConfig hands its readers no new config: only a remount makes a new cache.
+ * SWR never retries a failed read by itself: the retry is the one the user sees, LoadProblem's
+ * countdown (10 s, or the server's Retry-After when longer), which leaves a lasting 4xx alone. SWR's
+ * own retry ran beside it, and each countdown try started another chain of its: 41 requests in two
+ * minutes for one failing read, where the countdown alone makes 13 (retryRequests.test.tsx). A read
+ * no LoadProblem shows is read again on focus and on reconnect, which stay on.
+ */
+const PER_SESSION = { provider: sessionCache, shouldRetryOnError: false };
 
 /**
  * One request cache per session. Signing out is a client-side navigation, not a page load, so a
