@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { existsSync, readFileSync } from 'node:fs';
+import { compile } from 'tailwindcss';
 import { describe, expect, it } from 'vitest';
 
 // The stylesheet as text, from wherever Vitest runs (as themeContrast.test reads it).
@@ -80,5 +81,42 @@ describe('the base styles', () => {
     }
     // Comfortable is the size the controls always had: h-10.
     expect(remOf(comfortable, '--control-h')).toBe(CONTROL_H_REM);
+  });
+});
+
+/** The rule `selector { … }` and everything nested in it, by brace matching. */
+function blockAt(text: string, selector: string): string {
+  const from = text.indexOf(`${selector} {`);
+  if (from === -1) {
+    return '';
+  }
+  let depth = 0;
+  let at = text.indexOf('{', from);
+  for (; at < text.length; at += 1) {
+    depth += text[at] === '{' ? 1 : 0;
+    depth -= text[at] === '}' ? 1 : 0;
+    if (depth === 0) {
+      break;
+    }
+  }
+  return text.slice(from, at + 1);
+}
+
+describe('the theme tokens behind fixed sizes', () => {
+  it('keep the corner radius at 0.5rem, as a step on the spacing scale', () => {
+    const light = baseLayers(css).find((block) => block.includes('--radius:')) ?? '';
+    expect(remOf(light, '--radius')).toBe(0.5);
+  });
+
+  it("cap the container at --container-max-width from 1400px, the token's own value, once Tailwind compiles it", async () => {
+    const theme = blockAt(css, '@theme');
+    const container = blockAt(css, '@utility container');
+    expect(/--container-max-width:\s*1400px;/u.test(theme)).toBe(true);
+    expect(container).toContain('--theme(--container-max-width)');
+
+    const sheet = `@theme { --container-max-width: 1400px; --breakpoint-sm: 40rem; }\n${container}\n@tailwind utilities;`;
+    const built = (await compile(sheet)).build(['container']);
+    expect(built).toContain('@media (width >= 1400px)');
+    expect(built).not.toContain('--theme(');
   });
 });
