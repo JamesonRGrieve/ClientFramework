@@ -49,6 +49,12 @@ describe('parseErrorResponse', () => {
     expect(unnamed).toMatchObject({ message: 'Bad reference', code: 'invalid_reference', fields: [] });
   });
 
+  it("reads a refused filter's error as its message, keeping the operators it takes in the detail", async () => {
+    const detail = { error: 'tags cannot be filtered by eq', invalid_fields: ['tags'], valid_operators: [] };
+    const refused = await parseErrorResponse(new Response(JSON.stringify({ detail }), { status: HTTP_UNPROCESSABLE }));
+    expect(refused).toMatchObject({ message: 'tags cannot be filtered by eq', status: HTTP_UNPROCESSABLE, detail });
+  });
+
   it('reads a bare JSON string body as the detail', async () => {
     const refused = await parseErrorResponse(
       new Response(JSON.stringify('include_deleted is for ROOT only'), { status: HTTP_FORBIDDEN, statusText: 'Forbidden' }),

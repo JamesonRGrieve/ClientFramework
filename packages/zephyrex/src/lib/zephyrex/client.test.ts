@@ -425,6 +425,16 @@ describe('ApiError', () => {
     expect(JSON.stringify({ ...refused, message: refused.message })).not.toContain('hunter2');
   });
 
+  it('reads a refused filter’s error as the message, so a list shows why it was refused', () => {
+    const refused = new ApiError(
+      HTTP_UNPROCESSABLE,
+      JSON.stringify({
+        detail: { error: 'tags cannot be filtered by eq', invalid_fields: ['tags'], valid_operators: [] },
+      }),
+    );
+    expect(refused).toMatchObject({ message: 'tags cannot be filtered by eq', failed: [], code: null, fields: [] });
+  });
+
   it('falls back to the body when it is not the error shape, or the status when there is none', () => {
     expect(new ApiError(HTTP_BAD_GATEWAY, 'Bad Gateway')).toMatchObject({ message: 'Bad Gateway', failed: [] });
     // JSON with no detail, or nothing at all, says nothing a person can read: name the status.
