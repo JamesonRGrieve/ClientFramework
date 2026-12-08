@@ -39,20 +39,20 @@
     "./package.json": "./package.json"
   },
   "peerDependencies": {
-    "next": "^16.2.6",
-    "react": "^19.2.8",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
     "zephyrex": "workspace:^",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@storybook/nextjs": "^10.6.1",
+    "@storybook/nextjs": "^11.0.3",
     "@testing-library/react": "^16.3.3",
-    "@testing-library/user-event": "^14.6.7",
-    "next": "^16.4.6",
-    "react": "^19.3.0",
-    "storybook": "^10.6.1",
-    "vitest": "^5.0.2",
+    "@testing-library/user-event": "^14.6.14",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "storybook": "^11.0.3",
+    "vitest": "^5.1.2",
     "zephyrex": "workspace:^",
-    "zod": "^4.6.5"
+    "zod": "^4.6.7"
   }
 }
