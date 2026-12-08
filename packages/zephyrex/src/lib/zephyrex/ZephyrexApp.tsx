@@ -15,6 +15,7 @@ import { useDensity } from '../../components/theme/useDensity';
 import { RateLimitBanner } from './components/RateLimitBanner';
 import { useExtensionsProblem } from './ExtensionRegistry';
 import { sessionCache, sessionIdentity } from './sessionCache';
+import { subscribeToSession } from './sessionSignal';
 import { ManagementTabProvider } from './ManagementTabRegistry';
 import type { ZephyrexClientExtension, ZephyrexConfig } from './types';
 import { useRateLimit } from './useRateLimit';
@@ -62,22 +63,29 @@ function RateLimitBoundary({ children }: { children: ReactNode }): ReactNode {
   );
 }
 
-const subscribeToNothing = (): (() => void) => () => undefined;
 const unknownOnServer = (): null => null;
-/** One object, so SWRConfig hands its readers no new config: only a remount makes a new cache. */
-const PER_SESSION = { provider: sessionCache };
+/**
+ * One object, so SWRConfig hands its readers no new config: only a remount makes a new cache.
+ * SWR never retries a failed read by itself: the retry is the one the user sees, LoadProblem's
+ * countdown (10 s, or the server's Retry-After when longer), which leaves a lasting 4xx alone. SWR's
+ * own retry ran beside it, and each countdown try started another chain of its: 41 requests in two
+ * minutes for one failing read, where the countdown alone makes 13 (retryRequests.test.tsx). A read
+ * no LoadProblem shows is read again on focus and on reconnect, which stay on.
+ */
+const PER_SESSION = { provider: sessionCache, shouldRetryOnError: false };
 
 /**
  * One request cache per session. Signing out is a client-side navigation, not a page load, so a
  * cache would outlive it: when a session ends or another replaces it, the page below starts again
  * on a new cache, and the old one, with anything still in flight for it, is dropped. Signing in from
  * signed out keeps the page; the signed-out cache belongs to the new session from then on. The
- * identity is read on each render (navigation renders this), and `sessionCache` refuses another
- * session's reads before then.
+ * identity is read again on each session notice (`subscribeToSession`: a sign-in or sign-out, a
+ * 401, the cookie changing, the tab coming back), and `sessionCache` refuses another session's
+ * reads until then.
  */
 function SessionScope({ children }: { children: ReactNode }): ReactNode {
   // Null while hydrating: the server can't read the cookie, so that render knows nobody.
-  const identity = useSyncExternalStore(subscribeToNothing, sessionIdentity, unknownOnServer);
+  const identity = useSyncExternalStore(subscribeToSession, sessionIdentity, unknownOnServer);
   const [seen, setSeen] = useState<string | null>(null);
   const [generation, setGeneration] = useState(0);
   if (identity !== null && identity !== seen) {

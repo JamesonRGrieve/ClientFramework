@@ -3,6 +3,7 @@
 
 import { createContext, useContext, type ComponentType, type ReactNode } from 'react';
 import { SidebarContent } from '../../components/appwrapper/src/SidebarContentManager';
+import { byPriority, priorityOf } from './priority';
 
 export interface PageSlotDefinition {
   position: 'before' | 'after' | 'replace' | 'sidebar';
@@ -14,8 +15,6 @@ export interface PageSlots {
   [pageName: string]: PageSlotDefinition[];
 }
 
-const DEFAULT_PRIORITY = 50;
-
 const PageSlotsContext = createContext<PageSlots>({});
 
 export function PageSlotsProvider({ slots, children }: { slots: PageSlots; children: ReactNode }) {
@@ -25,11 +24,11 @@ export function PageSlotsProvider({ slots, children }: { slots: PageSlots; child
 /** The slots registered for `pageName`, lowest priority first. The shared context is never reordered. */
 export function usePageSlots(pageName: string): PageSlotDefinition[] {
   const slots = useContext(PageSlotsContext);
-  return [...(slots[pageName] ?? [])].sort((a, b) => (a.priority ?? DEFAULT_PRIORITY) - (b.priority ?? DEFAULT_PRIORITY));
+  return byPriority(slots[pageName] ?? []);
 }
 
 const slotKey = (slot: PageSlotDefinition): string =>
-  `${slot.position}:${slot.priority ?? DEFAULT_PRIORITY}:${slot.component.displayName ?? slot.component.name}`;
+  `${slot.position}:${String(priorityOf(slot))}:${slot.component.displayName ?? slot.component.name}`;
 
 const renderSlots = (slots: PageSlotDefinition[], pageProps: Record<string, unknown> | undefined): ReactNode =>
   slots.map((slot) => {

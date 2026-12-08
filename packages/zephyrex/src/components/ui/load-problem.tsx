@@ -8,7 +8,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { RetryRing } from '@/components/ui/retry-ring';
 import { cn } from '@/lib/utils';
-import { useRetryCountdown } from '@/lib/zephyrex/useRetryCountdown';
+import { retryIntervalFor, useRetryCountdown } from '@/lib/zephyrex/useRetryCountdown';
 
 const NO_RETRY = async (): Promise<void> => Promise.resolve();
 
@@ -33,7 +33,8 @@ function isLasting(error: Error | undefined): boolean {
 
 /**
  * Something a page needed did not load: what it was in plain words, the server's reason under it,
- * and a way to try again in place. With `onRetry` it also tries again by itself every 10 s, the
+ * and a way to try again in place. With `onRetry` it also tries again by itself every 10 s, or the
+ * server's Retry-After when longer, the
  * button's ring emptying as the count runs (a server that is booting comes back on its own). It does
  * not when the error is a 4xx answer other than 408 or 429: a refusal or a missing thing stays so, and
  * the button is left for whoever has changed something.
@@ -58,6 +59,7 @@ export function LoadProblem({
   const clock = autoRetry && !isLasting(error);
   const { secondsLeft, totalSeconds, retrying, retryNow } = useRetryCountdown(onRetry ?? NO_RETRY, {
     enabled: onRetry !== undefined && clock,
+    intervalMs: retryIntervalFor(error),
   });
   return (
     <Alert variant='destructive' className={cn('flex items-start gap-3', className)}>
@@ -74,7 +76,7 @@ export function LoadProblem({
             {/* The count is shown, not announced each second; the live line says when a try starts. */}
             <span aria-hidden='true'>{retrying ? 'Trying again…' : `Trying again in ${String(secondsLeft)} s…`}</span>
             <span className='sr-only' aria-live='polite'>
-              {retrying ? 'Trying again.' : 'It will try again every 10 seconds.'}
+              {retrying ? 'Trying again.' : `It will try again every ${String(totalSeconds)} seconds.`}
             </span>
           </p>
         )}

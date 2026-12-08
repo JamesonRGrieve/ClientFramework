@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { render, within } from '@testing-library/react';
+import { render, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -93,9 +93,6 @@ function read(server: Server, url: string): Response {
   if (url === `${SERVER}/v1/user`) {
     return json({ user: { id: ME, email: MY_EMAIL } });
   }
-  if (url === `${SERVER}/v1/extension`) {
-    return json({ extensions: [] });
-  }
   if (url === `${SERVER}/v1/team`) {
     return json({ teams: [{ id: TEAM, name: 'Alpha', description: null }] });
   }
@@ -112,6 +109,10 @@ function read(server: Server, url: string): Response {
   }
   if (url.startsWith(`${SERVER}/v1/role`)) {
     return json({ roles: ROLES, pagination: { has_more: false } });
+  }
+  if (url === `${SERVER}/v1/extension`) {
+    // A server running no extensions: a server extension's team sections go once this is read.
+    return json({ extensions: [] });
   }
   return json({});
 }
@@ -262,6 +263,9 @@ describe('TeamMembers', () => {
       </TestWrapper>,
     );
     expect(await view.findByText(THEIR_EMAIL)).toBeInTheDocument();
-    expect(view.queryByText('From the server extension')).toBeNull();
+    // Shown until the server's list is read, as every registered extension is; gone once it says so.
+    await waitFor(() => {
+      expect(view.queryByText('From the server extension')).toBeNull();
+    });
   });
 });

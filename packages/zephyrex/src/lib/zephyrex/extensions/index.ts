@@ -23,7 +23,6 @@ import { databaseMemoryExtension } from './database_memory';
 import { emailExtension } from './email';
 import { entitlementsExtension } from './entitlements';
 import { federationExtension } from './federation';
-import { fileioExtension } from './fileio';
 import { abilityExtensions } from './abilities';
 import { genealogyExtension } from './genealogy';
 import { metadataExtension } from './metadata';
@@ -61,7 +60,6 @@ export {
   emailExtension,
   entitlementsExtension,
   federationExtension,
-  fileioExtension,
   genealogyExtension,
   metadataExtension,
   metaLabelsExtension,
@@ -122,7 +120,6 @@ export const allExtensions: ZephyrexClientExtension[] = [
   emailExtension,
   entitlementsExtension,
   federationExtension,
-  fileioExtension,
   genealogyExtension,
   metadataExtension,
   metaLabelsExtension,

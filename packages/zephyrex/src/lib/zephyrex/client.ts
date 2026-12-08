@@ -3,14 +3,14 @@
 
 import { csrfHeaders, etagOf, SESSION_CREDENTIALS, type Versioned } from '@zephyrex/auth';
 import { z } from 'zod';
+import { readRetryAfter, sendWithShortRateLimitRetry } from '../api/rateLimit';
+import { stepUpRefusal } from '../api/stepUp';
 import { sessionIdentity } from './sessionCache';
+import { notifySessionChanged } from './sessionSignal';
 import { devWarning } from '@/lib/log';
 
-const MAX_RETRIES = 3;
+/** The wait a 429 without a readable Retry-After still carries. */
 const BASE_BACKOFF_MS = 1000;
-const MAX_BACKOFF_MS = 30_000;
-const MAX_JITTER_MS = 200;
-const MS_PER_SECOND = 1000;
 const TOO_MANY_REQUESTS = 429;
 const NO_CONTENT = 204;
 const ERROR_PREVIEW_CHARS = 200;
@@ -29,7 +29,7 @@ export interface ZephyrexClientConfig {
   baseUrl: string;
 }
 
-/** The server kept answering 429; `retryAfterMs` is its last Retry-After. */
+/** The server answered 429 and it stands; `retryAfterMs` is the wait it asked for. */
 export class RateLimitError extends Error {
   constructor(
     readonly retryAfterMs: number,
@@ -289,55 +289,25 @@ const ListPageSchema = z.looseObject({
 
 /** Retry-After as milliseconds: delta-seconds or an HTTP date, else the base backoff. */
 export function parseRetryAfter(res: Response): number {
-  const header = res.headers.get('Retry-After');
-  if (header === null || header === '') {
-    return BASE_BACKOFF_MS;
-  }
-  const seconds = Number(header);
-  if (!Number.isNaN(seconds)) {
-    return seconds * MS_PER_SECOND;
-  }
-  const date = Date.parse(header);
-  return Number.isNaN(date) ? BASE_BACKOFF_MS : Math.max(0, date - Date.now());
+  return readRetryAfter(res) ?? BASE_BACKOFF_MS;
 }
-
-/** Wait `ms`, or until `signal` aborts, which rejects with its reason (the AbortError). */
-const sleep = async (ms: number, signal?: AbortSignal | null): Promise<void> =>
-  new Promise((resolve, reject) => {
-    const done = new AbortController();
-    const timer = setTimeout(() => {
-      done.abort();
-      resolve();
-    }, ms);
-    // Taken off the caller's signal when the wait ends, so a long-lived signal gathers no listeners.
-    signal?.addEventListener(
-      'abort',
-      () => {
-        clearTimeout(timer);
-        reject(signal.reason);
-      },
-      { once: true, signal: done.signal },
-    );
-  });
 
 /** A request cancelled through its AbortSignal: not a failure to report, only a call that stopped. */
 export function isAbortError<E>(error: E): boolean {
   return typeof error === 'object' && error !== null && 'name' in error && error.name === 'AbortError';
 }
 
-/** Fetch, retrying a 429 after Retry-After with exponential backoff; gives up with RateLimitError. */
-async function fetchWithRetry(input: string, init: RequestInit, attempt = 0): Promise<Response> {
-  init.signal?.throwIfAborted();
-  const res = await fetch(input, init);
-  if (res.status !== TOO_MANY_REQUESTS) {
-    return res;
+/**
+ * Fetch under the shared 429 rule (lib/api/rateLimit): a read is never retried here, a write once
+ * when the server asks for 2 s or less. A 429 that stands fails with RateLimitError and its wait,
+ * for the page's LoadProblem (a read) or the rate-limit banner (a write) to honour.
+ */
+async function fetchUnderRateLimit(input: string, init: RequestInit & { method: string }): Promise<Response> {
+  const res = await sendWithShortRateLimitRetry(init.method, async () => fetch(input, init), init.signal);
+  if (res.status === TOO_MANY_REQUESTS) {
+    throw new RateLimitError(parseRetryAfter(res), await res.text());
   }
-  const retryAfter = parseRetryAfter(res);
-  if (attempt >= MAX_RETRIES) {
-    throw new RateLimitError(retryAfter, await res.text());
-  }
-  await sleep(Math.min(retryAfter * 2 ** attempt + Math.random() * MAX_JITTER_MS, MAX_BACKOFF_MS), init.signal);
-  return fetchWithRetry(input, init, attempt + 1);
+  return res;
 }
 
 /**
@@ -356,7 +326,7 @@ export class ZephyrexClient {
   private async request(url: string, init: RequestInit & { method: string }, seen?: Versioned): Promise<JsonValue> {
     // The session this request carries: a 401 ends that one, and the server clears its cookies.
     const sentAs = sessionIdentity();
-    const res = await fetchWithRetry(url, {
+    const res = await fetchUnderRateLimit(url, {
       ...init,
       credentials: SESSION_CREDENTIALS,
       headers: {
@@ -369,7 +339,16 @@ export class ZephyrexClient {
       throw new StaleWriteError(await res.text());
     }
     if (res.status === UNAUTHORIZED) {
+      const body = await res.text();
+      // A step-up refusal leaves the session as it was: nothing ended, so no one is told.
+      const stepUp = stepUpRefusal(body);
+      if (stepUp !== null) {
+        throw stepUp;
+      }
       postSignedOut(sentAs);
+      // The server cleared the session's cookies with this answer: every session reader looks again.
+      notifySessionChanged();
+      throw new ApiError(res.status, body);
     }
     if (res.status === PAYMENT_REQUIRED) {
       throw new PaymentRequiredError(await res.text());
