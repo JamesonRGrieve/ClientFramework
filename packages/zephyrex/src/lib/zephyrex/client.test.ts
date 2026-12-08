@@ -369,8 +369,28 @@ describe('on 401', () => {
     vi.resetModules();
   });
 
-  it('tells the service worker the session has ended, once per page life', async () => {
-    // A fresh module: "once per page life" is the module's own state.
+  it('tells the service worker a later session has ended too, when B signs in after A in one page life', async () => {
+    vi.resetModules();
+    const fresh = await import('./client');
+    const posted = vi.fn();
+    vi.stubGlobal('navigator', { ...navigator, serviceWorker: { controller: { postMessage: posted } } });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.resolve(new Response('{"detail":"Not signed in"}', { status: HTTP_UNAUTHORIZED }))),
+    );
+    const api = new fresh.ZephyrexClient({ baseUrl: BASE });
+    // A's session ends with no /logout navigation: the worker is told.
+    setCookie('zx_csrf', 'csrf-ada');
+    await expect(api.get('/v1/user')).rejects.toMatchObject({ status: HTTP_UNAUTHORIZED });
+    // B signs in in the same page life, and B's session ends the same way: the worker is told again.
+    setCookie('zx_csrf', 'csrf-bea');
+    await expect(api.get('/v1/user')).rejects.toMatchObject({ status: HTTP_UNAUTHORIZED });
+    await expect(api.get('/v1/team')).rejects.toMatchObject({ status: HTTP_UNAUTHORIZED });
+    expect(posted.mock.calls).toEqual([[fresh.SIGNED_OUT_MESSAGE], [fresh.SIGNED_OUT_MESSAGE]]);
+  });
+
+  it('tells the service worker the session has ended, once per session', async () => {
+    // A fresh module: "once per session" is the module's own state.
     vi.resetModules();
     const fresh = await import('./client');
     const posted = vi.fn();
