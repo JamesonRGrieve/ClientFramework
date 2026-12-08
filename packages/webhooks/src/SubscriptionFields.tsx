@@ -61,8 +61,9 @@ export function SubscriptionFields({
           </Button>
         </div>
         <p className='text-xs text-muted-foreground'>
-          At least {MIN_SECRET_LENGTH} characters. Each delivery is signed with it (X-Webhook-Signature: sha256=…); copy it
-          to the receiver now, as it is never shown again{secretRequired ? '' : '. Leave blank to keep the current one'}.
+          At least {MIN_SECRET_LENGTH} characters. Each delivery is signed with it: verify X-Webhook-Timestamp-Signature,
+          sha256= an HMAC of the X-Webhook-Timestamp value, a dot, then the body. Copy it to the receiver now, as it is never
+          shown again{secretRequired ? '' : '. Leave blank to keep the current one'}.
         </p>
       </div>
       <div className='flex items-center gap-2'>

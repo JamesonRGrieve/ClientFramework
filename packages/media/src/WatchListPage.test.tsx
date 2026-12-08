@@ -2,7 +2,7 @@
 import { within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ALEX, emptyMediaStore, mediaFixture, ME, SAM } from './media.mocks';
+import { ALEX, emptyMediaStore, GONE, mediaFixture, ME, SAM } from './media.mocks';
 import { present, renderMedia } from './testing.mocks';
 import { WatchListPage } from './WatchListPage';
 
@@ -72,6 +72,15 @@ describe('WatchListPage', () => {
     await vi.waitFor(() => {
       expect(store.lists[0]?.member_ids).toEqual([SAM]);
     });
+  });
+
+  it('says so when the person shared with can no longer be seen, and adds nobody', async () => {
+    const store = mediaFixture();
+    const user = userEvent.setup();
+    const view = renderMedia(<WatchListPage people={[...PEOPLE, { userId: GONE, name: 'Robin' }]} />, store);
+    await user.click(await view.findByRole('button', { name: 'Share with Robin' }));
+    expect(await view.findByText('No such user: they may have left your teams.')).toBeInTheDocument();
+    expect(store.lists[0]?.member_ids).toEqual([ALEX]);
   });
 
   it('lets a member leave a list someone else keeps, but not share it', async () => {

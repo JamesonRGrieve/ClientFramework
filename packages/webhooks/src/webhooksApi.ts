@@ -123,9 +123,31 @@ export function useDeliveries(subscriptionId: string): SWRResponse<Delivery[], E
   });
 }
 
+const HTTP_UNPROCESSABLE = 422;
+/** The start of the server's refusal of a loopback or internal target (its SSRF guard). */
+const UNREACHABLE_TARGET = 'target_url points where';
+
+/**
+ * Runs a write of a subscription, saying a refused target in plain words: the server answers 422
+ * for a loopback name or an internal address, which deliveries may never reach. Any other failure
+ * passes as it came.
+ */
+export async function withTargetReason<T>(writing: Promise<T>): Promise<T> {
+  try {
+    return await writing;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === HTTP_UNPROCESSABLE && error.detail.startsWith(UNREACHABLE_TARGET)) {
+      throw new Error("Deliveries can't go to a loopback or internal address: use a public http(s) URL.", {
+        cause: error,
+      });
+    }
+    throw error;
+  }
+}
+
 /** Subscribes the user; resolves to what the server stored (without the secret). */
 export async function createSubscription(client: ZephyrexClient, subscription: NewSubscription): Promise<Subscription> {
-  return subscriptionRecords.create(client, subscription);
+  return withTargetReason(subscriptionRecords.create(client, subscription));
 }
 
 export interface SubscriptionActions {
@@ -144,7 +166,7 @@ export function useSubscriptionActions(id: string): SubscriptionActions {
   const { mutate: refreshSubscription } = useSubscription(id);
   const update = useCallback(
     async (seen: EditableSubscription, changes: Partial<EditableSubscription>): Promise<void> => {
-      await subscriptionRecords.update(client, seen, changes);
+      await withTargetReason(subscriptionRecords.update(client, seen, changes));
       await refreshSubscription();
     },
     [client, refreshSubscription],

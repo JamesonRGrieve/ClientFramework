@@ -3,10 +3,10 @@
 
 import { Upload as UploadIcon } from 'lucide-react';
 import { type ChangeEvent, type ReactElement, useId, useRef, useState } from 'react';
-import { type UploadProgress, writeProblem } from 'zephyrex';
+import type { UploadProgress } from 'zephyrex';
 import { Button } from 'zephyrex/ui/button';
 import { Progress } from 'zephyrex/ui/progress';
-import { ASSET_TYPES, uploadProblem } from './attachmentsModel';
+import { ASSET_TYPES, uploadFailure, uploadProblem } from './attachmentsModel';
 
 export interface FilePickerProps {
   /** The button's words: "Add a picture", "Replace picture", "Add a file". */
@@ -36,7 +36,7 @@ export function FilePicker({
   const input = useRef<HTMLInputElement>(null);
   const problemId = useId();
   const [refused, setRefused] = useState<string | null>(null);
-  const problem = refused ?? error?.message ?? null;
+  const problem = refused ?? (error === null ? null : uploadFailure(error));
 
   const chosen = async (event: ChangeEvent<HTMLInputElement>): Promise<void> => {
     const file = event.target.files?.[0];
@@ -49,7 +49,12 @@ export function FilePicker({
     if (why !== null) {
       return;
     }
-    setRefused(await writeProblem(onFile(file), 'The file could not be saved'));
+    try {
+      await onFile(file);
+      setRefused(null);
+    } catch (failure) {
+      setRefused(uploadFailure(failure instanceof Error ? failure : undefined));
+    }
   };
 
   return (
