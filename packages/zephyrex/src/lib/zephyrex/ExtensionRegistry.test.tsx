@@ -129,18 +129,35 @@ describe('useActiveExtensions', () => {
     signOut();
   });
 
-  it('keeps only client-side extensions when there is no server list to check against', () => {
+  it('keeps every registered extension while there is no server list to check against', () => {
+    // Nothing pops in on the first load: each stays until the server says it doesn't run it.
     const { result } = renderHook(() => useActiveExtensions(EXTENSIONS), { wrapper: TestWrapper });
-    expect(result.current.active.map((ext) => ext.name)).toEqual([CLIENT_ONLY]);
+    expect(result.current.active).toBe(EXTENSIONS);
   });
 
-  it('adds the extensions whose server half the server runs', async () => {
+  it('drops the extensions whose server half the server does not run, once its list is read', async () => {
     signIn();
     answer(HTTP_OK, { extensions: [WEBHOOKS_ROW] });
     const { result } = renderHook(() => useActiveExtensions(EXTENSIONS), { wrapper: TestWrapper });
     await waitFor(() => {
       expect(result.current.active.map((ext) => ext.name)).toEqual([CLIENT_ONLY, WEBHOOKS]);
     });
+  });
+
+  it('hands back the registered array itself when the server runs all of them', async () => {
+    signIn();
+    answer(HTTP_OK, { extensions: [WEBHOOKS_ROW, { id: 'e2', name: 'quota' }] });
+    const { result } = renderHook(
+      () => {
+        const { data } = useServerExtensions();
+        return { data, active: useActiveExtensions(EXTENSIONS).active };
+      },
+      { wrapper: TestWrapper },
+    );
+    await waitFor(() => {
+      expect(result.current.data).toHaveLength(2);
+    });
+    expect(result.current.active).toBe(EXTENSIONS);
   });
 });
 
@@ -165,7 +182,7 @@ describe('useExtensionsProblem', () => {
     expect(result.current.problem).toBeNull();
   });
 
-  it('names a failed read, and its retry reads the extensions again, after which the server ones are active', async () => {
+  it('names a failed read, keeping every extension meanwhile, and its retry settles which ones run', async () => {
     signIn();
     answer(HTTP_SERVER_ERROR, { detail: 'The server is starting' });
     const { result } = renderHook(
@@ -175,8 +192,8 @@ describe('useExtensionsProblem', () => {
     await waitFor(() => {
       expect(result.current.problem?.error.message).toBe('The server is starting');
     });
-    expect(result.current.active.map((ext) => ext.name)).toEqual([CLIENT_ONLY]);
-    // The server is up: the retry reads the list.
+    expect(result.current.active).toBe(EXTENSIONS);
+    // The server is up: the retry reads the list, and quota, which it doesn't run, goes.
     answer(HTTP_OK, { extensions: [WEBHOOKS_ROW] });
     await act(async () => {
       await result.current.problem?.retry();

@@ -8,7 +8,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../..
 import { LoadProblem } from '../../../../components/ui/load-problem';
 import { ProblemText } from '../../../../components/ui/problem-text';
 import { type ConflictField, ConflictPanel } from '../../components/ConflictPanel';
-import { useActiveExtensions } from '../../ExtensionRegistry';
 import { useSelectedTeam, useUser } from '../../hooks';
 import type { TeamSectionProps, ZephyrexClientExtension } from '../../types';
 import { writeProblem } from '../../useGuardedSave';
@@ -210,7 +209,7 @@ export function TeamMembers({ teamId }: TeamMembersProps): ReactElement {
   const resolvedTeamId = teamId ?? activeTeam?.id;
   const { data: user } = useUser();
   const { members, roles, admin, assignable } = useTeamAccess(resolvedTeamId);
-  const { active } = useActiveExtensions(useZephyrexConfig().activeExtensions);
+  const { activeExtensions: active } = useZephyrexConfig();
   const sections = teamSections(active);
 
   if (resolvedTeamId === undefined || resolvedTeamId === '') {

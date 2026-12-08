@@ -9,7 +9,7 @@ import { HTTP_STATUS } from '../api/httpStatus';
 import { ApiError, StaleWriteError, type Versioned, type ZephyrexClient } from './client';
 import { activeTeamId, setActiveTeam, teamToActivate } from './cookies';
 import { subscribeToSession } from './sessionSignal';
-import { useConfiguredClient, useHasAccounts } from './ZephyrexProvider';
+import { useConfiguredClient, useHasAccounts } from './configuredClient';
 import { devWarning } from '@/lib/log';
 
 // --- Client ---

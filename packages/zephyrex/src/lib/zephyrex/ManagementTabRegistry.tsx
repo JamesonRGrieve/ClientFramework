@@ -5,8 +5,8 @@ import { createContext, type JSX, type ReactNode, Suspense, useContext, useMemo 
 import { useActiveExtensions } from './ExtensionRegistry';
 import { type Role, useRole } from './hooks';
 import type { ManagementTab, ZephyrexClientExtension } from './types';
-
-const DEFAULT_PRIORITY = 50;
+import { byPriority } from './priority';
+import { devWarning } from '@/lib/log';
 
 interface ManagementTabContextValue {
   tabs: ManagementTab[];
@@ -21,14 +21,17 @@ const ManagementTabContext = createContext<ManagementTabContextValue>({ tabs: []
 export function collectTabs(extensions: readonly ZephyrexClientExtension[]): ManagementTab[] {
   const byId = new Map<string, ManagementTab>();
   for (const tab of extensions.flatMap((extension) => extension.managementTabs ?? [])) {
-    if (!byId.has(tab.id)) {
+    const first = byId.get(tab.id);
+    if (first === undefined) {
       byId.set(tab.id, tab);
+    } else if (first.component !== tab.component) {
+      devWarning(`Two account-page sections share the id "${tab.id}" with different components: only the first is shown.`);
     }
   }
-  return [...byId.values()].sort((a, b) => (a.priority ?? DEFAULT_PRIORITY) - (b.priority ?? DEFAULT_PRIORITY));
+  return byPriority([...byId.values()]);
 }
 
-/** Account-page sections from the extensions the server has loaded, lowest priority first. */
+/** Account-page sections from the active extensions (`useActiveExtensions`), lowest priority first. */
 export function useManagementTabs(): ManagementTab[] {
   return useContext(ManagementTabContext).tabs;
 }
