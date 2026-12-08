@@ -61,12 +61,12 @@ type Kind = 'navigate' | 'rsc' | 'prefetch' | 'fetch';
  * destination, so a navigation's mode and destination are set on the request itself.
  */
 function requestFor(href: string, kind: Kind = 'fetch'): Request {
-  const headers: Record<string, string> = {};
+  const headers = new Headers();
   if (kind === 'rsc' || kind === 'prefetch') {
-    headers.RSC = '1';
+    headers.set('RSC', '1');
   }
   if (kind === 'prefetch') {
-    headers['Next-Router-Prefetch'] = '1';
+    headers.set('Next-Router-Prefetch', '1');
   }
   const request = new Request(href, { headers });
   if (kind === 'navigate') {
