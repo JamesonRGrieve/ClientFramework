@@ -3,13 +3,15 @@
 
 import { hasSession } from '@zephyrex/auth';
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from 'react';
-import useSWR, { type SWRResponse } from 'swr';
+import useSWR, { type SWRResponse, useSWRConfig } from 'swr';
 import { z } from 'zod';
 import { HTTP_STATUS } from '../api/httpStatus';
 import { ApiError, StaleWriteError, type Versioned, type ZephyrexClient } from './client';
 import { activeTeamId, setActiveTeam, teamToActivate } from './cookies';
 import type { RoleFlags } from './roleGate';
-import { useConfiguredClient, useHasAccounts } from './ZephyrexProvider';
+import { subscribeToSession } from './sessionSignal';
+import { useConfiguredClient, useHasAccounts } from './configuredClient';
+import { devWarning } from '@/lib/log';
 
 // --- Client ---
 
@@ -26,18 +28,17 @@ export function useClient(): ZephyrexClient {
 
 // --- Session ---
 
-// The session cookie can't be observed for changes; each render reads it afresh.
-const subscribeToNothing = (): (() => void) => () => undefined;
 const signedOutOnServer = (): boolean => false;
 
 /**
  * Whether this browser holds a session, safe to render with: the server can't read the cookie, so
  * it renders signed out, and hydration does too before the client re-renders with the cookie.
  * Reading `hasSession()` during render instead makes the server and the first client render
- * disagree for a signed-in user, a hydration mismatch.
+ * disagree for a signed-in user, a hydration mismatch. Every reader re-renders when the session
+ * changes (`subscribeToSession`), memoised or not.
  */
 export function useHasSession(): boolean {
-  return useSyncExternalStore(subscribeToNothing, hasSession, signedOutOnServer);
+  return useSyncExternalStore(subscribeToSession, hasSession, signedOutOnServer);
 }
 
 /**
@@ -212,16 +213,27 @@ const NO_EXTENSIONS_STATUSES: ReadonlySet<number> = new Set([HTTP_STATUS.UNAUTHO
  * The extensions the server runs (GET /v1/extension). In an app with accounts it needs a session,
  * so a signed-out visitor sends nothing (and no 401 lands on a public page). An app without
  * accounts (`auth.enabled: false`, a lite edition) asks regardless, since nobody ever signs in;
- * its `{ "extensions": [] }` reads as none. A 401 or 404 reads as none.
+ * its `{ "extensions": [] }` reads as none. On the first read a 401 or 404 reads as none (a server
+ * without the route). Once the list has loaded, it stays: a later 404 is no reason to drop every
+ * server extension's pages (it is logged in development), and a later 401 is a lost session, which
+ * the signed-out path handles. Either fails that read, and the list it had is kept.
  */
 export function useServerExtensions(): SWRResponse<ServerExtension[], Error> {
   const client = useClient();
-  return useSWR<ServerExtension[], Error>(useProtectedKey('/v1/extension'), async () => {
+  const key = useProtectedKey('/v1/extension');
+  const { cache } = useSWRConfig();
+  return useSWR<ServerExtension[], Error>(key, async () => {
     try {
       return z.object({ extensions: z.array(ServerExtensionSchema) }).parse(await client.get('/v1/extension')).extensions;
     } catch (error) {
       if (error instanceof ApiError && NO_EXTENSIONS_STATUSES.has(error.status)) {
-        return [];
+        const loaded = key !== null && cache.get(key)?.data !== undefined;
+        if (!loaded) {
+          return [];
+        }
+        if (error.status === HTTP_STATUS.NOT_FOUND) {
+          devWarning('GET /v1/extension answered 404 after it had loaded: the extensions it listed are kept.');
+        }
       }
       throw error;
     }

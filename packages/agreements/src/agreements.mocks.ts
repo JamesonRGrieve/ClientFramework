@@ -3,6 +3,7 @@
 // keeping the server's rules: a change to the terms asks everyone to confirm again; only the owner
 // adds people or deletes it, and only someone the user can see joins one.
 import { http, HttpResponse, type RequestHandler } from 'msw';
+import { refuseStale, versionStamp } from 'zephyrex/testing/msw';
 import { z } from 'zod';
 import { type Agreement, DEFAULT_KINDS, type Term, type TermKindInfo } from './agreementsModel';
 
@@ -106,6 +107,9 @@ const problem = (status: number, detail: string): Response => HttpResponse.json(
 /** A path parameter, as the one string it always is on these routes. */
 const param = (value: string | readonly string[] | undefined): string => (typeof value === 'string' ? value : '');
 
+/** As the server: a confirmation without If-Match is refused (428) from set 23, and accepted until then. */
+const CONFIRM_REQUIRES_IF_MATCH = false;
+
 export function agreementsHandlers(store: AgreementsStore = agreementsFixture(), me: string = ME_ID): RequestHandler[] {
   let made = 0;
   const mine = (): Agreement[] =>
@@ -119,8 +123,17 @@ export function agreementsHandlers(store: AgreementsStore = agreementsFixture(),
     store.agreements = store.agreements.map((a) => (a.id === next.id ? next : a));
     return HttpResponse.json(settled(next));
   };
+  // A write to the agreement's own row (its terms' version, its title or date) moves its updated_at,
+  // the version every action is guarded by; adding, removing or confirming a party does not.
   const changed = (agreement: Agreement, terms: Term[]): Response =>
-    put({ ...agreement, terms, version: agreement.version + 1 });
+    put({ ...agreement, terms, version: agreement.version + 1, updated_at: versionStamp() });
+  /**
+   * As the server (5b8ffdbd): an action checks an If-Match against the agreement's version when one
+   * is sent, answering 412 with the agreement as it stands now; null to go ahead. A confirmation is
+   * required to send one only from set 23 (CONFIRM_REQUIRES_IF_MATCH): this set accepts one without.
+   */
+  const guard = (request: Request, agreement: Agreement, required = false): Response | null =>
+    !required && request.headers.get('If-Match') === null ? null : refuseStale(request, settled(agreement));
   const withTerm = (termId: string): { agreement: Agreement; found: Term } | undefined => {
     for (const agreement of store.agreements) {
       const found = agreement.terms.find((t) => t.id === termId);
@@ -132,19 +145,27 @@ export function agreementsHandlers(store: AgreementsStore = agreementsFixture(),
   };
   return [
     http.get('*/v1/agreements/mine', () => HttpResponse.json({ agreements: mine() })),
-    http.post('*/v1/agreements/terms/:termId/remove', ({ params }) => {
+    http.post('*/v1/agreements/terms/:termId/remove', ({ params, request }) => {
       const hit = withTerm(param(params['termId']));
-      return hit === undefined
-        ? problem(NOT_FOUND, NO_TERM)
-        : changed(
-            hit.agreement,
-            hit.agreement.terms.filter((t) => t.id !== hit.found.id),
-          );
+      if (hit === undefined) {
+        return problem(NOT_FOUND, NO_TERM);
+      }
+      return (
+        guard(request, hit.agreement) ??
+        changed(
+          hit.agreement,
+          hit.agreement.terms.filter((t) => t.id !== hit.found.id),
+        )
+      );
     }),
     http.post('*/v1/agreements/terms/:termId', async ({ params, request }) => {
       const hit = withTerm(param(params['termId']));
       if (hit === undefined) {
         return problem(NOT_FOUND, NO_TERM);
+      }
+      const refused = guard(request, hit.agreement);
+      if (refused !== null) {
+        return refused;
       }
       const body = await read(request);
       const next = {
@@ -166,6 +187,10 @@ export function agreementsHandlers(store: AgreementsStore = agreementsFixture(),
       if (agreement === undefined) {
         return problem(NOT_FOUND, NO_AGREEMENT);
       }
+      const refused = guard(request, agreement);
+      if (refused !== null) {
+        return refused;
+      }
       if (userId !== me && me !== agreement.owner_id) {
         return problem(FORBIDDEN, 'Only the person who started it can take someone out');
       }
@@ -180,6 +205,10 @@ export function agreementsHandlers(store: AgreementsStore = agreementsFixture(),
       const { user_id: userId } = await read(request);
       if (agreement === undefined) {
         return problem(NOT_FOUND, NO_AGREEMENT);
+      }
+      const refused = guard(request, agreement);
+      if (refused !== null) {
+        return refused;
       }
       if (me !== agreement.owner_id) {
         return problem(FORBIDDEN, OWNER_ONLY);
@@ -197,6 +226,10 @@ export function agreementsHandlers(store: AgreementsStore = agreementsFixture(),
       if (agreement === undefined) {
         return problem(NOT_FOUND, NO_AGREEMENT);
       }
+      const refused = guard(request, agreement);
+      if (refused !== null) {
+        return refused;
+      }
       const body = await read(request);
       made += 1;
       const added = term(`t-new-${String(made)}`, body.kind ?? 'term', (body.text ?? '').trim(), agreement.terms.length, me);
@@ -207,9 +240,14 @@ export function agreementsHandlers(store: AgreementsStore = agreementsFixture(),
       if (agreement === undefined) {
         return problem(NOT_FOUND, NO_AGREEMENT);
       }
+      const refused = guard(request, agreement);
+      if (refused !== null) {
+        return refused;
+      }
       const body = await read(request);
       return put({
         ...agreement,
+        updated_at: versionStamp(),
         ...(body.title === undefined ? {} : { title: body.title.trim() }),
         ...(body.clear_revisit === true
           ? { revisit_on: null }
@@ -218,19 +256,28 @@ export function agreementsHandlers(store: AgreementsStore = agreementsFixture(),
             : { revisit_on: body.revisit_on }),
       });
     }),
-    http.post('*/v1/agreements/:id/confirm', ({ params }) => {
-      const agreement = partyTo(param(params['id']));
-      return agreement === undefined
-        ? problem(NOT_FOUND, NO_AGREEMENT)
-        : put({
-            ...agreement,
-            parties: agreement.parties.map((p) => (p.user_id === me ? { ...p, confirmed_version: agreement.version } : p)),
-          });
-    }),
-    http.post('*/v1/agreements/:id/remove', ({ params }) => {
+    http.post('*/v1/agreements/:id/confirm', ({ params, request }) => {
       const agreement = partyTo(param(params['id']));
       if (agreement === undefined) {
         return problem(NOT_FOUND, NO_AGREEMENT);
+      }
+      // Confirming names the version read, so terms changed meanwhile are never confirmed unseen.
+      return (
+        guard(request, agreement, CONFIRM_REQUIRES_IF_MATCH) ??
+        put({
+          ...agreement,
+          parties: agreement.parties.map((p) => (p.user_id === me ? { ...p, confirmed_version: agreement.version } : p)),
+        })
+      );
+    }),
+    http.post('*/v1/agreements/:id/remove', ({ params, request }) => {
+      const agreement = partyTo(param(params['id']));
+      if (agreement === undefined) {
+        return problem(NOT_FOUND, NO_AGREEMENT);
+      }
+      const refused = guard(request, agreement);
+      if (refused !== null) {
+        return refused;
       }
       if (me !== agreement.owner_id) {
         return problem(FORBIDDEN, OWNER_ONLY);

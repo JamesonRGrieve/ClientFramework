@@ -10,6 +10,8 @@ describe('@zephyrex/rota', () => {
         'ROTA_ENDPOINT',
         'ROTA_NIGHT_ENDPOINT',
         'ROTA_PATH',
+        'SWAP_ANSWERED',
+        'SWAP_CHANGED_HANDS',
         'RotaNightSchema',
         'RotaPage',
         'RotaSchema',

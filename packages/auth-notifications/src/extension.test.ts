@@ -10,4 +10,8 @@ describe('authNotificationsExtension', () => {
     expect(authNotificationsExtension.navItems).toEqual(registered.navItems);
     expect(authNotificationsExtension.pages).toEqual([{ path: '/notifications', component: NotificationsPage }]);
   });
+
+  it('keeps its pages behind sign-in', () => {
+    expect(authNotificationsExtension.privateRoutes).toEqual(['/notifications']);
+  });
 });

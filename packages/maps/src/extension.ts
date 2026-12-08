@@ -13,6 +13,7 @@ export function MeetRoute(): ReactElement {
 /** The maps client extension with its page and menu entry, for an app's `extensions`: meeting in the middle. */
 export const mapsExtension: ZephyrexClientExtension = {
   ...registered,
+  privateRoutes: [MEET_PATH],
   pages: [{ path: MEET_PATH, component: MeetRoute }],
   navItems: [{ title: 'Meet in the middle', url: MEET_PATH }],
 };

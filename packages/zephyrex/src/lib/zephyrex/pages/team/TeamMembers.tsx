@@ -5,9 +5,9 @@ import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ComponentType, type ReactElement, useId, useState } from 'react';
 import { Badge } from '../../../../components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../../components/ui/card';
+import { LoadProblem } from '../../../../components/ui/load-problem';
 import { ProblemText } from '../../../../components/ui/problem-text';
 import { type ConflictField, ConflictPanel } from '../../components/ConflictPanel';
-import { useActiveExtensions } from '../../ExtensionRegistry';
 import { useSelectedTeam, useUser } from '../../hooks';
 import type { TeamSectionProps, ZephyrexClientExtension } from '../../types';
 import { writeProblem } from '../../useGuardedSave';
@@ -209,7 +209,7 @@ export function TeamMembers({ teamId }: TeamMembersProps): ReactElement {
   const resolvedTeamId = teamId ?? activeTeam?.id;
   const { data: user } = useUser();
   const { members, roles, admin, assignable } = useTeamAccess(resolvedTeamId);
-  const { active } = useActiveExtensions(useZephyrexConfig().activeExtensions);
+  const { activeExtensions: active } = useZephyrexConfig();
   const sections = teamSections(active);
 
   if (resolvedTeamId === undefined || resolvedTeamId === '') {
@@ -228,9 +228,9 @@ export function TeamMembers({ teamId }: TeamMembersProps): ReactElement {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <ProblemText>
-            {members.error === undefined ? null : `The members could not be loaded: ${members.error.message}`}
-          </ProblemText>
+          {members.error !== undefined && (
+            <LoadProblem what={"the team's members"} error={members.error} onRetry={members.mutate} />
+          )}
           {members.error === undefined && (members.data ?? []).length === 0 && (
             <p className='text-sm text-muted-foreground'>{members.isLoading ? 'Loading…' : 'This team has no members.'}</p>
           )}

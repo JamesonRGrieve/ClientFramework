@@ -3,6 +3,7 @@
 
 import { ViewVerticalIcon } from '@radix-ui/react-icons';
 import { usePathname } from 'next/navigation.js';
+import { memo } from 'react';
 import { DEFAULT_SIDEBAR_TITLE, useSidebarContent } from './SidebarContentManager';
 import {
   Sidebar,
@@ -21,8 +22,10 @@ export const DEFAULT_CONTEXT_SIDEBAR_PATHS: readonly string[] = ['/chat', '/resi
  * The right-hand menu: context for the current page and its state (App Layout standard). It shows
  * exactly when the page has declared context with `<SidebarContent>`, so a page with none shows no
  * right menu. `visibleOn` overrides that with path prefixes, for an app that still wants them.
+ * Memoised, like SidebarMain: an app creates it in its Providers render, so a stable `visibleOn`
+ * (a module constant) keeps a Providers render from committing it again.
  */
-export function SidebarContext({
+export const SidebarContext = memo(function ContextSidebar({
   visibleOn,
   ...props
 }: React.ComponentProps<typeof Sidebar> & {
@@ -53,4 +56,4 @@ export function SidebarContext({
       <SidebarRail side='right' />
     </Sidebar>
   );
-}
+});

@@ -31,6 +31,9 @@ const serve = (user: { is_root: boolean }, refuseDeleted = false): FetchMock => 
       '/v1/user': { user: { id: 'u1', email: 'a@b.c', ...user } },
       '/v1/rotation': page(deleted ? [LIVE, GONE] : [LIVE]),
       '/v1/rotation_provider_instance': page([MEMBER]),
+      // The shell asks which extensions the server runs; an empty list, as testing/msw's default
+      // answers, keeps its "extensions unavailable" banner out of the page's alerts.
+      '/v1/extension': { extensions: [] },
     };
     return Promise.resolve(
       new Response(JSON.stringify(bodies[url.pathname] ?? {}), { status: HTTP_OK, headers: JSON_HEADERS }),

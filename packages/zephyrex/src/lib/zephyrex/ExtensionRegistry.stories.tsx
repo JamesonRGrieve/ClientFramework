@@ -90,17 +90,21 @@ export const ServerRunsSome: Story = {
   },
 };
 
-/** Signed out, nothing is asked: only the extensions that need no server one. */
+/**
+ * Signed out, nothing is asked, so the server's list stays unknown: every registered extension stays
+ * in force, unconfirmed, as before the list loads (useActiveExtensions).
+ */
 export const SignedOut: Story = {
   render: () => <ActiveExtensions />,
   decorators: [withZephyrexApi, withSignedOut],
-  parameters: runs('ext_rota', 'ext_payroll'),
+  parameters: runs('ext_rota'),
+  // Even with a server that would drop payroll: signed out, it is never asked.
   play: async ({ canvasElement }) => {
-    await headings(canvasElement, ['Theme Settings']);
+    await headings(canvasElement, ['Theme Settings', ROTA_SETTINGS, 'Payroll Settings']);
   },
 };
 
-/** While the server's list loads: the client-only extensions, marked busy. */
+/** While the server's list loads: every registered extension, so nothing pops in, marked busy. */
 export const Loading: Story = {
   render: () => <ActiveExtensions />,
   decorators: [withZephyrexApi, withSignedIn],
@@ -117,6 +121,6 @@ export const Loading: Story = {
   play: async ({ canvasElement }) => {
     const section = within(canvasElement).getByRole('region', { name: 'Active extensions' });
     await expect(section).toHaveAttribute('aria-busy', 'true');
-    await expect(within(section).getAllByRole('heading')).toHaveLength(1);
+    await expect(within(section).getAllByRole('heading')).toHaveLength(REGISTERED.length);
   },
 };

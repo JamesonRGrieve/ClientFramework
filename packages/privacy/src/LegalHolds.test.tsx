@@ -2,9 +2,11 @@
 import { within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LegalHolds } from './LegalHolds';
+import { LegalHolds, STALE_HOLD } from './LegalHolds';
 import { privacyFixture } from './privacy.mocks';
 import { renderPrivacy } from './testing.mocks';
+
+const RELEASE_THE_HOLD = 'Release the hold';
 
 const RELEASE_REASON = 'Case closed';
 
@@ -26,10 +28,10 @@ describe('LegalHolds', () => {
     const region = await lookUp(user, view, 'held-user');
     expect(await within(region).findByRole('status')).toHaveTextContent('Under a legal hold');
     expect(within(region).getByRole('status')).toHaveTextContent('Subpoena 2026-114');
-    await user.click(within(region).getByRole('button', { name: 'Release the hold' }));
+    await user.click(within(region).getByRole('button', { name: RELEASE_THE_HOLD }));
     expect(within(region).getByRole('alert')).toHaveTextContent('Say why the hold is released.');
     await user.type(within(region).getByLabelText('Why it is released'), RELEASE_REASON);
-    await user.click(within(region).getByRole('button', { name: 'Release the hold' }));
+    await user.click(within(region).getByRole('button', { name: RELEASE_THE_HOLD }));
     await vi.waitFor(() => {
       expect(within(region).getByRole('status')).toHaveTextContent('Not under a legal hold.');
     });
@@ -38,6 +40,24 @@ describe('LegalHolds', () => {
       held: false,
       release_reason: RELEASE_REASON,
     });
+  });
+
+  it('releases nothing from a stale view, and shows the hold as it now stands', async () => {
+    const store = privacyFixture();
+    const user = userEvent.setup();
+    const view = renderPrivacy(<LegalHolds />, store);
+    const region = await lookUp(user, view, 'held-user');
+    expect(await within(region).findByRole('status')).toHaveTextContent('Subpoena 2026-114');
+    // Another administrator replaced the hold after this page read it.
+    store.holds = store.holds.map((hold) =>
+      hold.user_id === 'held-user' ? { ...hold, reason: 'Subpoena 2026-201', updated_at: '2026-11-05T10:00:00' } : hold,
+    );
+    await user.type(within(region).getByLabelText('Why it is released'), RELEASE_REASON);
+    await user.click(within(region).getByRole('button', { name: RELEASE_THE_HOLD }));
+
+    expect(await within(region).findByRole('alert')).toHaveTextContent(STALE_HOLD);
+    expect(within(region).getByRole('status')).toHaveTextContent('Subpoena 2026-201');
+    expect(store.holds.find((hold) => hold.user_id === 'held-user')?.held).toBe(true);
   });
 
   it('places a hold on a user who has none, with the last release beside it', async () => {

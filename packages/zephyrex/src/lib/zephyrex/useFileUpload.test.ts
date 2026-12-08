@@ -8,6 +8,8 @@ import { TestWrapper } from '@/testing/TestWrapper';
 
 const HTTP_CREATED = 201;
 const HTTP_SERVER_ERROR = 500;
+/** The route these uploads go to: the caller names its own. */
+const UPLOADS = '/v1/upload';
 
 /** Puts a fake XMLHttpRequest in place that answers every upload with `status` and `body`. */
 const answering = (status: number, body: string): SentRequest[] => {
@@ -25,7 +27,7 @@ describe('useFileUpload', () => {
   });
 
   it('starts in idle state', () => {
-    const { result } = renderHook(() => useFileUpload(), { wrapper: TestWrapper });
+    const { result } = renderHook(() => useFileUpload(UPLOADS), { wrapper: TestWrapper });
     expect(result.current.uploading).toBe(false);
     expect(result.current.progress).toBeNull();
     expect(result.current.error).toBeNull();
@@ -51,7 +53,7 @@ describe('useFileUpload', () => {
 
   it('reports a failed upload', async () => {
     answering(HTTP_SERVER_ERROR, 'boom');
-    const { result } = renderHook(() => useFileUpload(), { wrapper: TestWrapper });
+    const { result } = renderHook(() => useFileUpload(UPLOADS), { wrapper: TestWrapper });
     await act(async () => {
       expect(await result.current.upload(file)).toBeNull();
     });
@@ -61,7 +63,7 @@ describe('useFileUpload', () => {
 
   it('refuses an answer that is not an upload result', async () => {
     answering(HTTP_CREATED, JSON.stringify({ ok: true }));
-    const { result } = renderHook(() => useFileUpload(), { wrapper: TestWrapper });
+    const { result } = renderHook(() => useFileUpload(UPLOADS), { wrapper: TestWrapper });
     await act(async () => {
       expect(await result.current.upload(file)).toBeNull();
     });

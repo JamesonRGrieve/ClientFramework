@@ -3,7 +3,15 @@
 // sharing when they are busy, and finding and booking a time together.
 export { AvailabilityPage } from './AvailabilityPage';
 export type { AvailabilityPageProps } from './AvailabilityPage';
-export { CALENDARS_ENDPOINT, calendarApi, useAvailabilityShares, useCalendarAccounts, useSharedWithMe } from './calendarApi';
+export {
+  CALENDARS_ENDPOINT,
+  calendarApi,
+  STALE_ACCOUNT,
+  STALE_SHARE,
+  useAvailabilityShares,
+  useCalendarAccounts,
+  useSharedWithMe,
+} from './calendarApi';
 export type { BookRequest, FreeRequest, NewAccount } from './calendarApi';
 export { AccountSchema, BookedSchema, CALENDAR_SERVICES, FreeTimeSchema, slotLabel } from './calendarModel';
 export type {

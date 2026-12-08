@@ -52,11 +52,26 @@ describe('robotsTxt', () => {
       'Disallow: /api/',
       'Disallow: /v1/',
       'Disallow: /user/',
-      'Disallow: /team',
+      'Disallow: /team$',
+      'Disallow: /team/',
+      'Disallow: /user$',
       '',
       'Sitemap: https://app.example.com/sitemap.xml',
       '',
     ]);
+  });
+
+  it('keeps a private route to whole path segments, as the session guard does: /book, not /bookmarks', () => {
+    const disallowed = robotsTxt({ privateRoutes: ['/book', '/store/'] })
+      .split('\n')
+      .filter((line) => line.startsWith('Disallow: '));
+
+    expect(disallowed).toEqual(
+      expect.arrayContaining(['Disallow: /book$', 'Disallow: /book/', 'Disallow: /store$', 'Disallow: /store/']),
+    );
+    // A bare prefix rule would keep crawlers off /bookmarks and /storefront too.
+    expect(disallowed).not.toContain('Disallow: /book');
+    expect(disallowed).not.toContain('Disallow: /store');
   });
 
   it('refuses a private route or sitemap that would add lines of its own', () => {

@@ -10,6 +10,8 @@ import {
   MAX_ASSET_BYTES,
   newestIn,
   ROLE_PATTERN,
+  sizeInWords,
+  uploadFailure,
   uploadProblem,
 } from './attachmentsModel';
 
@@ -79,5 +81,40 @@ describe('an attachment as the record’s list gives it', () => {
 
   it('names a size as a person reads it', () => {
     expect([fileSize(820), fileSize(14_336), fileSize(2_516_582)]).toEqual(['820 bytes', '14 KB', '2.4 MB']);
+  });
+});
+
+/** A failure as the client throws it: the server's detail, and its status. */
+const answered = (status: number, detail: string): Error => Object.assign(new Error(detail), { status });
+
+describe('uploadFailure', () => {
+  it('says a file is not what its type claims (415)', () => {
+    expect(uploadFailure(answered(415, 'The file is not a image/png file'))).toBe(
+      'The file is not what its type says (was it renamed?)',
+    );
+  });
+
+  it('reads the quota from the answer, whatever the server sets it to (413)', () => {
+    const detail = (bytes: number): string =>
+      `Your files may hold at most ${String(bytes)} bytes together; delete one to upload another`;
+    expect(uploadFailure(answered(413, detail(536_870_912)))).toBe(
+      'Your files may hold at most 512 MB in all: delete a file to upload another',
+    );
+    expect(uploadFailure(answered(413, detail(1_610_612_736)))).toBe(
+      'Your files may hold at most 1.5 GB in all: delete a file to upload another',
+    );
+  });
+
+  it('says a single file is too big, or the storage full when the answer names no size (413)', () => {
+    expect(uploadFailure(answered(413, 'A file may be at most 10485760 bytes'))).toBe('A file may be at most 10 MB');
+    expect(uploadFailure(answered(413, 'The request body is too large'))).toBe(
+      'Your file storage is full: delete a file to upload another',
+    );
+  });
+
+  it('keeps any other failure in its own words', () => {
+    expect(uploadFailure(answered(404, 'Record not found'))).toBe('Record not found');
+    expect(uploadFailure(undefined)).toBe('The file could not be saved');
+    expect(sizeInWords(2_097_152)).toBe('2 MB');
   });
 });

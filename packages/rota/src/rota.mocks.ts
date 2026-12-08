@@ -226,6 +226,10 @@ export function rotaHandlers(store: RotaStore = rotaFixture()): RequestHandler[]
       if (swap.status !== 'pending') {
         return refuse(HTTP_CONFLICT, 'That swap has been answered');
       }
+      // As the server (e7f57867): the night must still be the asker's to hand over.
+      if (scheduleOf(store, swap.rota_id, swap.night, 1).at(0)?.user_id !== swap.from_user_id) {
+        return refuse(HTTP_CONFLICT, 'The night has changed hands since the swap was asked');
+      }
       const { accept } = z.object({ accept: z.boolean() }).parse(await fieldsOf(request));
       swap.status = accept ? 'accepted' : 'declined';
       swap.updated_at = versionStamp();

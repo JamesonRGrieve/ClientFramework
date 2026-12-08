@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { render } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from './client';
 import { rootOnlyView } from './rootOnlyView';
 
@@ -17,9 +18,14 @@ describe('rootOnlyView', () => {
     expect(fallbackText(view)).toBe(`Only the root user can view ${SUBJECT}.`);
   });
 
-  it('says loading failed on any other error', () => {
-    const view = rootOnlyView({ data: undefined, error: new ApiError(HTTP_SERVER_ERROR, 'boom') }, SUBJECT);
-    expect(fallbackText(view)).toBe(`Failed to load ${SUBJECT}.`);
+  it('says loading failed on any other error, with the reason and a way to try again', async () => {
+    const mutate = vi.fn(async () => Promise.resolve(undefined));
+    const view = rootOnlyView({ data: undefined, error: new ApiError(HTTP_SERVER_ERROR, 'boom'), mutate }, SUBJECT);
+    expect(view.fallback).not.toBeNull();
+    render(<div>{view.fallback}</div>);
+    expect(screen.getByRole('alert')).toHaveTextContent(`Widget status could not be loaded.boom`);
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(mutate).toHaveBeenCalledOnce();
   });
 
   it('says it is loading until there is data', () => {

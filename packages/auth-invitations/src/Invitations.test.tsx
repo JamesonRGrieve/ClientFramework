@@ -40,10 +40,14 @@ const serve = (patchStatus = HTTP_OK): Mock<(url: string, init: RequestInit) => 
       pending = pending.filter((item) => !url.endsWith(item.id));
       return Promise.resolve(new Response('{}', { status: HTTP_OK }));
     }
-    // The invitation list; the rest of the app shell's reads get nothing.
-    return Promise.resolve(
-      new Response(JSON.stringify(url.endsWith('/v1/user/invitation') ? { invitations: pending } : {}), { status: HTTP_OK }),
-    );
+    // The invitation list; the server runs no extensions (so no extensions banner shows); the rest of
+    // the app shell's reads get nothing.
+    const body = url.endsWith('/v1/user/invitation')
+      ? { invitations: pending }
+      : url.endsWith('/v1/extension')
+        ? { extensions: [] }
+        : {};
+    return Promise.resolve(new Response(JSON.stringify(body), { status: HTTP_OK }));
   });
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;

@@ -104,6 +104,13 @@ export const socialExtension = entry(
 export const paymentExtension = entry('payment', 'Payments', 'Payments through Stripe, Square, PayPal, Helcim or Moneris');
 // Billing: internal cost accounting; @zephyrex/billing extends this with the read-only cost_summary report.
 export const billingExtension = entry('billing', 'Billing', 'Cost models, daily cost summaries and per-tenant cost audit');
+// An external virtual tabletop's world (Foundry VTT), which the server reads and writes as its GM.
+// Whether it gets client pages is not decided yet.
+export const externalVttExtension = entry(
+  'external_vtt',
+  'External VTT',
+  "An external virtual tabletop's world (Foundry VTT), read and written as its GM",
+);
 
 // Identity protocols, each a consumer (sign in through another system) or a provider (this server
 // as one). Their client pages wait for the server's routes.
@@ -162,6 +169,7 @@ export const registryOnlyExtensions: readonly ZephyrexClientExtension[] = [
   conversationsExtension,
   ecommerceExtension,
   erpExtension,
+  externalVttExtension,
   forwardAuthConsumerExtension,
   forwardAuthProviderExtension,
   healthExtension,

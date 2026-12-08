@@ -20,6 +20,7 @@ export function createGenealogyExtension(options: Partial<GenealogyOptions> = {}
     createElement(GenealogyOptionsProvider, { options: named }, children);
   return {
     ...registered,
+    privateRoutes: [GENEALOGY_PATH],
     pages: [
       { path: GENEALOGY_PATH, component: GenealogyPage },
       { path: `${GENEALOGY_PATH}/:personId`, component: PersonPage },

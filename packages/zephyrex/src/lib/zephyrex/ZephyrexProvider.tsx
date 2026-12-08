@@ -1,16 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { ZephyrexClient } from './client';
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { ConfiguredClient } from './configuredClient';
+import { useActiveExtensions } from './ExtensionRegistry';
 import { orderNav } from './navOrder';
 import type { ZephyrexConfig, NavItemDefinition, RouteDefinition, ZephyrexClientExtension } from './types';
 import { type PageSlots, PageSlotsProvider } from './PageSlots';
+import { devWarning } from '@/lib/log';
 
 interface ZephyrexContextValue {
   config: ZephyrexConfig;
+  /** The routes of the extensions in force, and the app's own. */
   routes: RouteDefinition[];
+  /** The routes of registered extensions the server doesn't run: shown as not available here. */
+  unavailableRoutes: RouteDefinition[];
   navItems: NavItemDefinition[];
+  /** The registered extensions in force (`useActiveExtensions`): every one until the server's list is known. */
   activeExtensions: ZephyrexClientExtension[];
 }
 
@@ -37,74 +43,89 @@ function mergePageSlots(...slotSources: (PageSlots | undefined)[]): PageSlots {
   return merged;
 }
 
-export function ZephyrexProvider({ config, children }: { config: ZephyrexConfig; children: ReactNode }) {
-  const value = useMemo<ZephyrexContextValue>(() => {
-    const extensions = config.extensions ?? [];
-    const extensionRoutes = extensions.flatMap((ext) => ext.pages ?? []);
-    const extensionNavItems = extensions.flatMap((ext) => ext.navItems ?? []);
+/** No extensions: one array, so an app without them hands its readers the same one every render. */
+const NO_EXTENSIONS: ZephyrexClientExtension[] = [];
+const NO_ROUTES: RouteDefinition[] = [];
 
-    return {
-      config,
-      routes: [...(config.pages ?? []), ...extensionRoutes],
-      navItems: orderNav([...(config.navItems ?? []), ...extensionNavItems], {
-        order: config.navOrder,
-        hidden: config.navHidden,
+/** Two routes on one path: the router renders the first, and the second is never reached. */
+function warnOfSharedPaths(routes: readonly RouteDefinition[]): void {
+  const seen = new Set<string>();
+  for (const { path } of routes) {
+    if (seen.has(path)) {
+      devWarning(`Two routes share the path "${path}": only the first registered is reached.`);
+    }
+    seen.add(path);
+  }
+}
+
+/**
+ * The app's config, its API client, and what its extensions contribute. The client's context is
+ * outermost, so the registries can ask the server which extensions it runs.
+ */
+export function ZephyrexProvider({ config, children }: { config: ZephyrexConfig; children: ReactNode }) {
+  return (
+    <ConfiguredClient baseUrl={config.server.baseUrl} accounts={config.auth?.enabled !== false}>
+      <Registries config={config}>{children}</Registries>
+    </ConfiguredClient>
+  );
+}
+
+/**
+ * Routes, nav items and page slots, from the extensions in force (`useActiveExtensions`): every
+ * registered one until the server's list is known, then those it runs. An extension the server
+ * doesn't run loses its nav items and slots, and its routes answer as not available here. Providers
+ * wrap the page for every registered extension: one joining late would remount everything below.
+ *
+ * Each derived piece is made from its own inputs, so a config handed down again as a new but equal
+ * object (an app building it inline) remakes none of them, and the page slots' readers render nothing.
+ * The derived pieces share the config's context rather than a context of their own, by choice. A
+ * split would spare the nav and route readers one render when the config is a new object (an inline
+ * config, a change of the app's name or theme), at their current cost not worth a second context to
+ * keep memoised. The budgets are providerFanout.test.tsx's: a new config, equal or not, renders each
+ * config reader once; the page slots' readers only when the slots or extensions change.
+ */
+function Registries({ config, children }: { config: ZephyrexConfig; children: ReactNode }): ReactNode {
+  const { pages, navItems: appNavItems, navOrder, navHidden, pageSlots: appPageSlots } = config;
+  const registered = config.extensions ?? NO_EXTENSIONS;
+  const { active } = useActiveExtensions(registered);
+
+  const routes = useMemo(() => [...(pages ?? []), ...active.flatMap((ext) => ext.pages ?? [])], [pages, active]);
+  useEffect(() => {
+    warnOfSharedPaths(routes);
+  }, [routes]);
+  const unavailableRoutes = useMemo(
+    () =>
+      active === registered
+        ? NO_ROUTES
+        : registered.filter((ext) => !active.includes(ext)).flatMap((ext) => ext.pages ?? []),
+    [registered, active],
+  );
+  const navItems = useMemo(
+    () =>
+      orderNav([...(appNavItems ?? []), ...active.flatMap((ext) => ext.navItems ?? [])], {
+        order: navOrder,
+        hidden: navHidden,
       }),
-      activeExtensions: extensions,
-    };
-  }, [config]);
+    [appNavItems, active, navOrder, navHidden],
+  );
+  const value = useMemo<ZephyrexContextValue>(
+    () => ({ config, routes, unavailableRoutes, navItems, activeExtensions: active }),
+    [config, routes, unavailableRoutes, navItems, active],
+  );
 
   const pageSlots = useMemo(
-    () => mergePageSlots(config.pageSlots, ...(config.extensions ?? []).map((ext) => ext.pageSlots)),
-    [config],
+    () => mergePageSlots(appPageSlots, ...active.map((ext) => ext.pageSlots)),
+    [appPageSlots, active],
   );
 
   let tree: ReactNode = children;
-
-  const extensionProviders = (config.extensions ?? []).flatMap((ext) => ext.providers ?? []);
-  for (const Provider of extensionProviders) {
+  for (const Provider of registered.flatMap((ext) => ext.providers ?? [])) {
     tree = <Provider>{tree}</Provider>;
   }
 
   return (
     <ZephyrexContext value={value}>
-      <ConfiguredClient baseUrl={config.server.baseUrl} accounts={config.auth?.enabled !== false}>
-        <PageSlotsProvider slots={pageSlots}>{tree}</PageSlotsProvider>
-      </ConfiguredClient>
+      <PageSlotsProvider slots={pageSlots}>{tree}</PageSlotsProvider>
     </ZephyrexContext>
   );
-}
-
-/**
- * The app's API client, on a context of its own: made once per base URL, so a config handed down
- * again (an equal object, or one changed elsewhere) re-renders none of the data hooks that read it.
- * Beside it, whether the app has accounts at all, which decides whether a signed-out page may ask.
- */
-interface ConfiguredClientValue {
-  client: ZephyrexClient;
-  accounts: boolean;
-}
-
-const ClientOfConfig = createContext<ConfiguredClientValue | null>(null);
-
-function ConfiguredClient({ baseUrl, accounts, children }: { baseUrl: string; accounts: boolean; children: ReactNode }) {
-  const value = useMemo(() => ({ client: new ZephyrexClient({ baseUrl }), accounts }), [baseUrl, accounts]);
-  return <ClientOfConfig value={value}>{children}</ClientOfConfig>;
-}
-
-/** The client for the app's configured base URL (see `useClient`, which a ClientProvider overrides). */
-export function useConfiguredClient(): ZephyrexClient {
-  const configured = useContext(ClientOfConfig);
-  if (!configured) {
-    throw new Error('useClient must be used within a ZephyrexProvider');
-  }
-  return configured.client;
-}
-
-/**
- * Whether the app has accounts (`auth.enabled` is not false). Outside a ZephyrexProvider it has, so
- * a hook rendered alone still waits for a session.
- */
-export function useHasAccounts(): boolean {
-  return useContext(ClientOfConfig)?.accounts ?? true;
 }

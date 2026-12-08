@@ -55,6 +55,18 @@ export function securityTxt({
 const ROBOTS_DISALLOWED = ['/api/', '/v1/', '/user/'];
 
 /**
+ * A private route's Disallow paths, on whole path segments as the session guard matches it
+ * (`underRoute`): `/book` itself and everything under `/book/`, never `/bookmarks`, which a bare
+ * `Disallow: /book` would block too, since robots.txt rules are plain prefixes. `$` ends a path
+ * as Google's and Bing's crawlers read it; one that doesn't know it reads a literal `$` and leaves
+ * only the bare `/book` page out of the rule, and that page still needs a session.
+ */
+const disallowedPaths = (route: string): string[] => {
+  const base = route.replace(/\/+$/, '');
+  return base === '' ? ['/'] : [`${base}$`, `${base}/`];
+};
+
+/**
  * The framework's robots.txt, for an app that opts in (`security.robotsTxt`): everything public
  * may be crawled, but not the API, the account pages or the app's private routes; and where the
  * sitemap is, when the app serves one.
@@ -69,7 +81,10 @@ export function robotsTxt({
   sitemap?: string | undefined;
 }): string {
   const disallowed = [
-    ...new Set([...ROBOTS_DISALLOWED, ...privateRoutes.map((route) => oneLine('auth.privateRoutes entry', route))]),
+    ...new Set([
+      ...ROBOTS_DISALLOWED,
+      ...privateRoutes.flatMap((route) => disallowedPaths(oneLine('auth.privateRoutes entry', route))),
+    ]),
   ];
   oneLine('The sitemap URL', sitemap ?? '');
   return [

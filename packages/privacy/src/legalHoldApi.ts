@@ -24,6 +24,8 @@ export const LegalHoldSchema = z.object({
   released_by_user_id: optionalText,
   released_at: optionalText,
   release_reason: optionalText,
+  /** The hold's version: a release names it (If-Match). */
+  updated_at: optionalText,
 });
 export type LegalHold = z.infer<typeof LegalHoldSchema>;
 
@@ -39,7 +41,11 @@ export async function placeLegalHold(client: ZephyrexClient, userId: string, rea
   return LegalHoldSchema.parse(await client.post(legalHoldPath(userId), { reason }));
 }
 
-/** Releases the hold on `userId`, for `reason`: what fell due meanwhile is erased on the next pass. */
-export async function releaseLegalHold(client: ZephyrexClient, userId: string, reason: string): Promise<LegalHold> {
-  return LegalHoldSchema.parse(await client.post(`${legalHoldPath(userId)}/release`, { reason }));
+/**
+ * Releases the hold `seen` (as read), for `reason`: what fell due meanwhile is erased on the next
+ * pass. A hold changed or replaced since it was read is not released: StaleWriteError, carrying the
+ * hold as it stands.
+ */
+export async function releaseLegalHold(client: ZephyrexClient, seen: LegalHold, reason: string): Promise<LegalHold> {
+  return LegalHoldSchema.parse(await client.postGuarded(`${legalHoldPath(seen.user_id)}/release`, { reason }, seen));
 }

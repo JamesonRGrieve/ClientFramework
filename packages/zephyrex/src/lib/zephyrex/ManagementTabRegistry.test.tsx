@@ -49,8 +49,23 @@ describe('collectTabs', () => {
 
   it('shows a section that several extensions share once, as the first registered it', () => {
     const shared = (label: string): ManagementTab => ({ id: 'shared', label, component: Plain });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const collected = collectTabs([extension('a', [shared('First')]), extension('b', [shared('Second')])]);
     expect(collected.map((tab) => tab.label)).toEqual(['First']);
+    // The same section, shared on purpose: nothing to warn of.
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('warns in development when two extensions give one id different sections', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const collected = collectTabs([
+      extension('a', [{ id: 'usage', label: 'Usage', component: Plain }]),
+      extension('b', [{ id: 'usage', label: 'Usage', component: Owner }]),
+    ]);
+    expect(collected.map((tab) => tab.component)).toEqual([Plain]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('"usage"'));
+    warn.mockRestore();
   });
 });
 

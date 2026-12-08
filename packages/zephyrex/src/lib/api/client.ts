@@ -2,6 +2,9 @@
 import { csrfHeaders, SESSION_CREDENTIALS } from '@zephyrex/auth';
 import { parseErrorResponse } from './errors';
 import { extractCorrelationId, mintTraceparent, parseDeprecation, parseRateLimit } from './headers';
+import { HTTP_STATUS } from './httpStatus';
+import { sendWithShortRateLimitRetry } from './rateLimit';
+import { stepUpRefusal } from './stepUp';
 import type { ApiResponse, DeprecationInfo, HttpMethod, Page, RateLimitInfo, SearchCriteria, SearchQuery } from './types';
 
 const NO_CONTENT = 204;
@@ -54,7 +57,8 @@ const buildQuery = (query?: RequestOptions['query']): string => {
  * Typed REST client for the ServerFramework base install. Cross-cutting:
  *   - mints W3C traceparent for correlation
  *   - surfaces Deprecation/Sunset headers via onDeprecation
- *   - surfaces 429 + Retry-After via onRateLimit and ApiError.retryAfter
+ *   - surfaces 429 + Retry-After via onRateLimit and ApiError.retryAfter; retries a write once after a
+ *     Retry-After of 2 s or less, and never a read (the same rule as ZephyrexClient: lib/api/rateLimit)
  *   - decodes FastAPI-style {detail, code} error envelopes
  *
  * It reads, creates and runs actions; it does not change existing rows. Those writes go through
@@ -86,13 +90,16 @@ export class ApiClient {
     options: RequestOptions = {},
   ): Promise<ApiResponse<T>> {
     const query = options.includeDeleted === true ? { ...options.query, include_deleted: true } : options.query;
-    const response = await this.fetchImpl(`${this.baseUrl}${path}${buildQuery(query)}`, {
+    const url = `${this.baseUrl}${path}${buildQuery(query)}`;
+    const init: RequestInit = {
       method,
       headers: await this.headersFor(method, body !== undefined, options.headers),
       body: body === undefined ? null : JSON.stringify(body),
       signal: options.signal ?? null,
       credentials: SESSION_CREDENTIALS,
-    });
+    };
+    // The shared 429 rule: a read is never retried here, a write once after a Retry-After of 2 s or less.
+    const response = await sendWithShortRateLimitRetry(method, async () => this.fetchImpl(url, init), init.signal);
 
     const correlationId = extractCorrelationId(response.headers);
     const deprecation = parseDeprecation(response.headers, path);
@@ -104,6 +111,13 @@ export class ApiClient {
       this.onRateLimit?.(rateLimit);
     }
 
+    if (response.status === HTTP_STATUS.UNAUTHORIZED) {
+      // A step-up refusal is not an ended session: it has a type of its own (see StepUpRequiredError).
+      const stepUp = stepUpRefusal(await response.clone().text());
+      if (stepUp !== null) {
+        throw stepUp;
+      }
+    }
     if (!response.ok) {
       throw await parseErrorResponse(response, correlationId);
     }

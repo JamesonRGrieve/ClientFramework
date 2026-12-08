@@ -19,6 +19,8 @@ export const TitleSchema = MediaItemSchema.extend({
   added_by: z.string().nullish(),
   watched_on: z.string().nullish(),
   wanted_by: z.array(z.string()),
+  /** The title's version: a want, watched mark or removal names it (If-Match). Moved by each of them. */
+  updated_at: z.string().nullish(),
 });
 export type Title = z.infer<typeof TitleSchema>;
 
@@ -28,6 +30,8 @@ export const WatchListSchema = z.object({
   keeper_id: z.string(),
   member_ids: z.array(z.string()),
   titles: z.array(TitleSchema),
+  /** The list's version: adding or taking off a member names it (If-Match), and moves it. */
+  updated_at: z.string().nullish(),
 });
 export type WatchList = z.infer<typeof WatchListSchema>;
 

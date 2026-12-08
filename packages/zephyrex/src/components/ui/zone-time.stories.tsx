@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
+import { expect, within } from 'storybook/test';
 import { ZoneTime } from './zone-time';
 
 const meta: Meta<typeof ZoneTime> = {
@@ -22,5 +23,21 @@ export const BesideAZone: Story = {
   ),
 };
 
-/** No zone chosen yet: nothing. */
-export const NoZone: Story = { args: { zone: null } };
+/**
+ * No zone chosen yet: the component renders nothing. The labelled frame is the story's own, so the
+ * page says what the case is; the play checks that nothing was rendered inside it.
+ */
+export const NoZone: Story = {
+  args: { zone: null },
+  render: (args) => (
+    <figure className='grid gap-2 rounded-md border border-dashed p-3 text-sm'>
+      <figcaption className='text-muted-foreground'>No zone chosen: renders nothing</figcaption>
+      <div data-testid='zone-time'>
+        <ZoneTime {...args} />
+      </div>
+    </figure>
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByTestId('zone-time')).toBeEmptyDOMElement();
+  },
+};

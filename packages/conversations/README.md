@@ -25,6 +25,13 @@ It adds these pages, and a **Conversations** menu entry:
 - `/conversations`: the user's conversations.
 - `/conversations/:conversationId`: one conversation, with its messages, files and participants.
 
+## Server version
+
+This package needs a Zephyrex server at f50abdb5 or later. From that version the server reads a
+conversation's participants at their own route, `/v1/conversation/{id}/participants`, which the
+participants list and its refreshes read. An app pinned to an older server, which has no such read
+(only adding and removing there), would show no one in a conversation.
+
 ## Exports
 
 - Extension and pages: `conversationsExtension`, `ConversationsPage`, `ConversationPage`, and the paths

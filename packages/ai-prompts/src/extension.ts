@@ -8,6 +8,7 @@ import { PROMPTS_PATH } from './routes';
 /** The AI prompts client extension with its pages and menu entry, for an app's `extensions`. */
 export const aiPromptsExtension: ZephyrexClientExtension = {
   ...registered,
+  privateRoutes: [PROMPTS_PATH],
   pages: [
     { path: PROMPTS_PATH, component: PromptsPage },
     { path: `${PROMPTS_PATH}/:promptId`, component: PromptPage },
