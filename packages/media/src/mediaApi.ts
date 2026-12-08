@@ -3,13 +3,14 @@
 
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse, useSWRConfig } from 'swr';
-import { ApiError, useClient, useProtectedKey } from 'zephyrex';
+import { ApiError, StaleWriteError, useClient, useProtectedKey } from 'zephyrex';
 import { z } from 'zod';
 import {
   type MediaItem,
   MediaItemSchema,
   PickSchema,
   type TonightPick,
+  type Title,
   type WatchList,
   WatchListSchema,
 } from './mediaModel';
@@ -22,6 +23,9 @@ const titlePath = (titleId: string): string => `${WATCH_LISTS_ENDPOINT}/titles/$
 const HTTP_NOT_FOUND = 404;
 /** The server's answer for a user the requester cannot see. */
 const USER_NOT_FOUND = 'User not found';
+/** A write refused because the title or list changed since it was read (412). */
+export const STALE_WATCH_LIST =
+  'Someone changed this since you opened it. The list now shows it as it stands: look again, then try again.';
 
 /** The lists the signed-in user keeps or is on. */
 export function useWatchLists(): SWRResponse<WatchList[], Error> {
@@ -64,13 +68,15 @@ export function usePick(listId: string): SWRResponse<TonightPick, Error> {
 export interface WatchListActions {
   /** Starts a list the user keeps; resolves to its id. */
   start: (name: string) => Promise<string>;
+  /** Adds someone to the list as read: refused (STALE_WATCH_LIST) if its members changed since. */
   share: (list: WatchList, userId: string) => Promise<void>;
-  /** The keeper takes someone off, or a member leaves (their own id). */
+  /** The keeper takes someone off, or a member leaves (their own id); guarded as `share`. */
   unshare: (list: WatchList, userId: string) => Promise<void>;
   add: (list: WatchList, mediaId: string) => Promise<void>;
-  want: (list: WatchList, titleId: string, want: boolean) => Promise<void>;
-  watched: (list: WatchList, titleId: string, watched: boolean) => Promise<void>;
-  remove: (list: WatchList, titleId: string) => Promise<void>;
+  /** The writes to one title name it as read: refused (STALE_WATCH_LIST) if it changed since. */
+  want: (list: WatchList, title: Title, want: boolean) => Promise<void>;
+  watched: (list: WatchList, title: Title, watched: boolean) => Promise<void>;
+  remove: (list: WatchList, title: Title) => Promise<void>;
 }
 
 /** The writes to the user's watch-lists, each refreshing the lists and the list's pick. */
@@ -86,6 +92,22 @@ export function useWatchListActions(): WatchListActions {
     },
     [client, mutate],
   );
+  // A write refused as stale changed nothing: the lists are read again, and it says why.
+  const guarded = useCallback(
+    async (listId: string, write: Promise<unknown>): Promise<void> => {
+      try {
+        await write;
+      } catch (error) {
+        if (error instanceof StaleWriteError) {
+          await refresh(listId);
+          throw new Error(STALE_WATCH_LIST, { cause: error });
+        }
+        throw error;
+      }
+      await refresh(listId);
+    },
+    [refresh],
+  );
   const start = useCallback(
     async (name: string): Promise<string> => {
       const made = WatchListSchema.parse(await client.post(WATCH_LISTS_ENDPOINT, { name }));
@@ -97,7 +119,7 @@ export function useWatchListActions(): WatchListActions {
   const share = useCallback(
     async (list: WatchList, userId: string): Promise<void> => {
       try {
-        await client.post(`${listPath(list.id)}/members`, { user_id: userId });
+        await guarded(list.id, client.postGuarded(`${listPath(list.id)}/members`, { user_id: userId }, list));
       } catch (error) {
         // The server answers 404 for someone the user can no longer see, and adds nobody.
         if (error instanceof ApiError && error.status === HTTP_NOT_FOUND && error.detail === USER_NOT_FOUND) {
@@ -105,16 +127,17 @@ export function useWatchListActions(): WatchListActions {
         }
         throw error;
       }
-      await refresh(list.id);
     },
-    [client, refresh],
+    [client, guarded],
   );
   const unshare = useCallback(
     async (list: WatchList, userId: string): Promise<void> => {
-      await client.post(`${listPath(list.id)}/members/${encodeURIComponent(userId)}/remove`, {});
-      await refresh(list.id);
+      await guarded(
+        list.id,
+        client.postGuarded(`${listPath(list.id)}/members/${encodeURIComponent(userId)}/remove`, {}, list),
+      );
     },
-    [client, refresh],
+    [client, guarded],
   );
   const add = useCallback(
     async (list: WatchList, mediaId: string): Promise<void> => {
@@ -124,25 +147,22 @@ export function useWatchListActions(): WatchListActions {
     [client, refresh],
   );
   const want = useCallback(
-    async (list: WatchList, titleId: string, wants: boolean): Promise<void> => {
-      await client.post(`${titlePath(titleId)}/want`, { want: wants });
-      await refresh(list.id);
+    async (list: WatchList, title: Title, wants: boolean): Promise<void> => {
+      await guarded(list.id, client.postGuarded(`${titlePath(title.title_id)}/want`, { want: wants }, title));
     },
-    [client, refresh],
+    [client, guarded],
   );
   const watched = useCallback(
-    async (list: WatchList, titleId: string, seen: boolean): Promise<void> => {
-      await client.post(`${titlePath(titleId)}/watched`, { watched: seen });
-      await refresh(list.id);
+    async (list: WatchList, title: Title, seen: boolean): Promise<void> => {
+      await guarded(list.id, client.postGuarded(`${titlePath(title.title_id)}/watched`, { watched: seen }, title));
     },
-    [client, refresh],
+    [client, guarded],
   );
   const remove = useCallback(
-    async (list: WatchList, titleId: string): Promise<void> => {
-      await client.post(`${titlePath(titleId)}/remove`, {});
-      await refresh(list.id);
+    async (list: WatchList, title: Title): Promise<void> => {
+      await guarded(list.id, client.postGuarded(`${titlePath(title.title_id)}/remove`, {}, title));
     },
-    [client, refresh],
+    [client, guarded],
   );
   return { start, share, unshare, add, want, watched, remove };
 }

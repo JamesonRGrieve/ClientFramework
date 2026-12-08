@@ -3,6 +3,7 @@
 // server's rules (the keeper shares a list, everyone on it adds titles and wants them, strangers see
 // nothing) and its pick (what everyone wants, else what most want; the first among equals here).
 import { http, HttpResponse, type RequestHandler } from 'msw';
+import { refuseStale, versionStamp } from 'zephyrex/testing/msw';
 import { z } from 'zod';
 import type { MediaItem, Title, TonightPick, WatchList } from './mediaModel';
 
@@ -55,6 +56,7 @@ const title = (titleId: string, item: MediaItem, wantedBy: string[], addedBy: st
   added_by: addedBy,
   watched_on: null,
   wanted_by: wantedBy,
+  updated_at: '2026-11-01T09:00:00',
 });
 
 /** You keep "Movie night", shared with Alex: The Matrix everyone wants, Forrest Gump only Alex. */
@@ -68,6 +70,7 @@ export function mediaFixture(): MediaStore {
         keeper_id: ME,
         member_ids: [ALEX],
         titles: [title('t1', MATRIX, [ME, ALEX], ME), title('t2', GUMP, [ALEX], ALEX)],
+        updated_at: '2026-11-01T09:00:00',
       },
     ],
   };
@@ -99,6 +102,14 @@ const USER_NOT_FOUND = 'User not found';
 /** A route parameter, as msw hands it over. */
 type Param = string | readonly string[] | undefined;
 
+/**
+ * As the server (5b8ffdbd): a write that sends an If-Match is checked against the row it names (a
+ * title for want, watched and removal; the list for who is on it), after the lookup and before
+ * anything is written, answering 412 with the row as it stands. One that sends none is not checked.
+ */
+const held = (request: Request, row: Title | WatchList): Response | null =>
+  request.headers.get('If-Match') === null ? null : refuseStale(request, row);
+
 export function mediaHandlers(store: MediaStore = mediaFixture()): RequestHandler[] {
   let made = 0;
   const on = (list: WatchList): boolean => list.keeper_id === store.me || list.member_ids.includes(store.me);
@@ -125,7 +136,14 @@ export function mediaHandlers(store: MediaStore = mediaFixture()): RequestHandle
     }),
     http.post('*/v1/watch-lists', async ({ request }) => {
       const { name } = z.object({ name: z.string() }).parse(await request.json());
-      const list: WatchList = { id: `list-${String(++made)}`, name, keeper_id: store.me, member_ids: [], titles: [] };
+      const list: WatchList = {
+        id: `list-${String(++made)}`,
+        name,
+        keeper_id: store.me,
+        member_ids: [],
+        titles: [],
+        updated_at: versionStamp(),
+      };
       store.lists.push(list);
       return HttpResponse.json(list);
     }),
@@ -137,22 +155,32 @@ export function mediaHandlers(store: MediaStore = mediaFixture()): RequestHandle
       if (list.keeper_id !== store.me) {
         return refuse(HTTP_FORBIDDEN, KEEPER_ONLY);
       }
+      const stale = held(request, list);
+      if (stale !== null) {
+        return stale;
+      }
       const { user_id: userId } = z.object({ user_id: z.string() }).parse(await request.json());
       if (userId === GONE) {
         return refuse(HTTP_NOT_FOUND, USER_NOT_FOUND);
       }
       list.member_ids.push(userId);
+      list.updated_at = versionStamp();
       return HttpResponse.json(list);
     }),
-    http.post('*/v1/watch-lists/:listId/members/:userId/remove', ({ params: { listId, userId } }) => {
+    http.post('*/v1/watch-lists/:listId/members/:userId/remove', ({ params: { listId, userId }, request }) => {
       const list = visible(listId);
       if (list === undefined) {
         return refuse(HTTP_NOT_FOUND, LIST_NOT_FOUND);
+      }
+      const stale = held(request, list);
+      if (stale !== null) {
+        return stale;
       }
       if (store.me !== list.keeper_id && store.me !== userId) {
         return refuse(HTTP_FORBIDDEN, KEEPER_ONLY);
       }
       list.member_ids = list.member_ids.filter((member) => member !== userId);
+      list.updated_at = versionStamp();
       return HttpResponse.json(list);
     }),
     http.post('*/v1/watch-lists/:listId/titles', async ({ params: { listId }, request }) => {
@@ -177,8 +205,16 @@ export function mediaHandlers(store: MediaStore = mediaFixture()): RequestHandle
       if (found === undefined) {
         return refuse(HTTP_NOT_FOUND, TITLE_NOT_FOUND);
       }
+      const stale = held(request, found.entry);
+      if (stale !== null) {
+        return stale;
+      }
       const { want } = z.object({ want: z.boolean() }).parse(await request.json());
       const others = found.entry.wanted_by.filter((user) => user !== store.me);
+      // Only a want that changes something moves the title.
+      if (want !== found.entry.wanted_by.includes(store.me)) {
+        found.entry.updated_at = versionStamp();
+      }
       found.entry.wanted_by = want ? [...others, store.me] : others;
       return HttpResponse.json(found.entry);
     }),
@@ -187,14 +223,23 @@ export function mediaHandlers(store: MediaStore = mediaFixture()): RequestHandle
       if (found === undefined) {
         return refuse(HTTP_NOT_FOUND, TITLE_NOT_FOUND);
       }
+      const stale = held(request, found.entry);
+      if (stale !== null) {
+        return stale;
+      }
       const { watched } = z.object({ watched: z.boolean() }).parse(await request.json());
       found.entry.watched_on = watched ? '2026-11-02' : null;
+      found.entry.updated_at = versionStamp();
       return HttpResponse.json(found.entry);
     }),
-    http.post('*/v1/watch-lists/titles/:titleId/remove', ({ params: { titleId } }) => {
+    http.post('*/v1/watch-lists/titles/:titleId/remove', ({ params: { titleId }, request }) => {
       const found = titleOf(titleId);
       if (found === undefined) {
         return refuse(HTTP_NOT_FOUND, TITLE_NOT_FOUND);
+      }
+      const stale = held(request, found.entry);
+      if (stale !== null) {
+        return stale;
       }
       if (store.me !== found.list.keeper_id && store.me !== found.entry.added_by) {
         return refuse(HTTP_FORBIDDEN, 'The keeper, or whoever added it, takes a title off');
