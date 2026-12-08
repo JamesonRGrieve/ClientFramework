@@ -13,10 +13,6 @@ overrides:
   # (vaul, cmdk and the auth sibling kept 1.1.23 after the bump to 1.3) makes them unnameable
   # in the emitted .d.ts (TS2883). Remove when every dependent resolves the same version.
   '@radix-ui/react-dialog': ^1.3.4
-  # vite is an auto-installed peer of vitest, @vitest/mocker and msw (all allow ^7), which pnpm update
-  # leaves at its first resolution, so the patched 7.3.8 (the dev-server advisories) is pinned here.
-  # Remove when a direct dependency declares vite.
-  vite: ^7.3.8
 
 # playwright-core's type definitions import zod (1.63) without declaring it, so under pnpm they fail
 # to resolve and every Playwright type in the e2e suite silently becomes `any`. Declare the peer so

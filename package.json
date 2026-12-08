@@ -187,6 +187,7 @@
     "tsc-alias": "^1.9.12",
     "type-coverage": "^2.31.2",
     "typescript": "^6.0.3",
+    "vite": "^7.3.8",
     "vitest": "^5.1.2",
     "zod": "^4.6.7"
   },
