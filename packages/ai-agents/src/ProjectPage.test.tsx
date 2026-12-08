@@ -6,7 +6,8 @@ import { nth } from 'zephyrex/testing';
 import { rowOf } from 'zephyrex/testing/msw';
 import { agentsFixture, PROJECT_ID } from './agents.mocks';
 import { ProjectPage, projectChanges } from './ProjectPage';
-import { renderAgents } from './testing.mocks';
+import { PROJECT_CONTEXT_PROMPT_ENDPOINT, PROJECT_CONVERSATION_ENDPOINT } from './projectsApi';
+import { renderAgents, renderAgentsFailing } from './testing.mocks';
 
 const SAVE = 'Save project';
 
@@ -39,7 +40,11 @@ describe('ProjectPage', () => {
     const store = agentsFixture();
     const user = userEvent.setup();
     const view = renderAgents(<ProjectPage params={{ projectId: PROJECT_ID }} />, store);
-    await user.click(await view.findByRole('button', { name: 'File' }));
+    await vi.waitFor(() => {
+      expect(view.getByRole('button', { name: 'File' })).toBeEnabled();
+      expect(view.getByRole('button', { name: 'Link' })).toBeEnabled();
+    });
+    await user.click(view.getByRole('button', { name: 'File' }));
     expect(await view.findByRole('alert')).toHaveTextContent('Choose a conversation.');
     await user.selectOptions(view.getByLabelText('File a conversation'), await view.findByRole('option', { name: 'Notes' }));
     await user.click(view.getByRole('button', { name: 'File' }));
@@ -97,5 +102,39 @@ describe('ProjectPage', () => {
     const view = renderAgents(<ProjectPage params={{ projectId: 'gone' }} />);
     expect(await view.findByText(/This project does not exist or is not yours to see\./)).toBeInTheDocument();
     expect(view.getByRole('link', { name: 'Back to your projects' })).toHaveAttribute('href', '/projects');
+  });
+});
+
+describe('ProjectPage when its links fail to load', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('says so for its filed conversations with a retry, and files nothing until they load', async () => {
+    const user = userEvent.setup();
+    const { view, recover } = renderAgentsFailing(
+      <ProjectPage params={{ projectId: PROJECT_ID }} />,
+      PROJECT_CONVERSATION_ENDPOINT,
+    );
+    expect(await view.findByRole('alert')).toHaveTextContent('The conversations filed here could not be loaded.');
+    expect(view.getByRole('button', { name: 'File' })).toBeDisabled();
+    recover();
+    await user.click(view.getByRole('button', { name: 'Try again' }));
+    expect(await view.findByRole('list', { name: 'Filed conversations' })).toHaveTextContent('Engine plans');
+    expect(view.getByRole('button', { name: 'File' })).toBeEnabled();
+  });
+
+  it('says so for its context prompts with a retry, and links nothing until they load', async () => {
+    const user = userEvent.setup();
+    const { view, recover } = renderAgentsFailing(
+      <ProjectPage params={{ projectId: PROJECT_ID }} />,
+      PROJECT_CONTEXT_PROMPT_ENDPOINT,
+    );
+    expect(await view.findByRole('alert')).toHaveTextContent('The context prompts could not be loaded.');
+    expect(view.getByRole('button', { name: 'Link' })).toBeDisabled();
+    recover();
+    await user.click(view.getByRole('button', { name: 'Try again' }));
+    expect(await view.findByText('No context prompts.')).toBeInTheDocument();
+    expect(view.getByRole('button', { name: 'Link' })).toBeEnabled();
   });
 });

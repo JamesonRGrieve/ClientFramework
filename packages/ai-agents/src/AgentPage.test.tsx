@@ -34,6 +34,9 @@ describe('AgentPage', () => {
     const store = agentsFixture();
     const user = userEvent.setup();
     const view = renderAgents(<AgentPage params={{ agentId: AGENT_ID }} />, store);
+    await vi.waitFor(() => {
+      expect(view.getByRole('button', { name: 'Link' })).toBeEnabled();
+    });
     await user.selectOptions(await view.findByLabelText('Add a prompt'), await view.findByRole('option', { name: 'Brief' }));
     await user.click(view.getByRole('button', { name: 'Link' }));
     await vi.waitFor(() => {

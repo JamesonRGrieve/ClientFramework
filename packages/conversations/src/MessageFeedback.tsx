@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { type ReactElement, useState } from 'react';
@@ -19,11 +20,14 @@ const CONFLICT_FIELDS: readonly ConflictField<Feedback>[] = [
 
 /**
  * Rate an agent's message helpful or not. Choosing the other rating changes it; choosing the one
- * given withdraws it. Each change is held to the rating as it was loaded.
+ * given withdraws it. Each change is held to the rating as it was loaded. Until the user's ratings
+ * have loaded the buttons are disabled, so a rating already given is never posted again; when they
+ * fail to load, the failure shows with a retry above the disabled buttons.
  */
 export function MessageFeedback({ messageId }: { messageId: string }): ReactElement {
   const client = useClient();
-  const { data: given = [] } = useMyFeedback();
+  const { data: loaded, error, mutate: retry } = useMyFeedback();
+  const given = loaded ?? [];
   const { update, remove } = useFeedbackActions();
   const [problem, setProblem] = useState<string | null>(null);
   const mine = given.find(({ message_id: id }) => id === messageId);
@@ -49,7 +53,8 @@ export function MessageFeedback({ messageId }: { messageId: string }): ReactElem
 
   return (
     <div className='grid gap-1'>
-      <fieldset className='flex gap-1'>
+      {error !== undefined && <LoadProblem what='your rating' error={error} onRetry={retry} />}
+      <fieldset className='flex gap-1' disabled={loaded === undefined}>
         <legend className='sr-only'>Rate this reply</legend>
         {[true, false].map((positive) => (
           <Button

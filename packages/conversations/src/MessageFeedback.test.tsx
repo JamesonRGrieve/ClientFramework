@@ -2,8 +2,9 @@
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { conversationsFixture, ME } from './conversations.mocks';
+import { FEEDBACK_ENDPOINT } from './feedbackApi';
 import { MessageFeedback, ratingLabel } from './MessageFeedback';
-import { renderConversations } from './testing.mocks';
+import { renderConversations, renderConversationsFailing } from './testing.mocks';
 
 const HELPFUL = 'Helpful';
 const NOT_HELPFUL = 'Not helpful';
@@ -52,7 +53,10 @@ describe('MessageFeedback', () => {
     const store = conversationsFixture();
     const user = userEvent.setup();
     const view = renderConversations(<MessageFeedback messageId='m1' />, store);
-    await user.click(await view.findByRole('button', { name: HELPFUL }));
+    await vi.waitFor(() => {
+      expect(view.getByRole('button', { name: HELPFUL })).toBeEnabled();
+    });
+    await user.click(view.getByRole('button', { name: HELPFUL }));
     await vi.waitFor(() => {
       expect(view.getByRole('button', { name: HELPFUL })).toHaveAttribute(PRESSED, 'true');
     });
@@ -69,5 +73,24 @@ describe('MessageFeedback', () => {
     store.feedbacks = store.feedbacks.map((row) => ({ ...row, positive: null, updated_at: '2026-10-02T08:00:00.000001' }));
     await user.click(view.getByRole('button', { name: NOT_HELPFUL }));
     expect(await view.findByRole('radio', { name: 'Current: No rating' })).not.toBeChecked();
+  });
+});
+
+describe('MessageFeedback when the ratings fail to load', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('says so with a retry, and rates nothing until they load', async () => {
+    const user = userEvent.setup();
+    const { view, recover } = renderConversationsFailing(<MessageFeedback messageId='m3' />, FEEDBACK_ENDPOINT);
+    expect(await view.findByRole('alert')).toHaveTextContent('Your rating could not be loaded.');
+    expect(view.getByRole('button', { name: HELPFUL })).toBeDisabled();
+    recover();
+    await user.click(view.getByRole('button', { name: 'Try again' }));
+    await vi.waitFor(() => {
+      expect(view.getByRole('button', { name: HELPFUL })).toHaveAttribute(PRESSED, 'true');
+    });
+    expect(view.getByRole('button', { name: HELPFUL })).toBeEnabled();
   });
 });

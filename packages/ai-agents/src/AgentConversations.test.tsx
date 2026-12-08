@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { rowOf } from 'zephyrex/testing/msw';
 import { AgentConversations, conversationName } from './AgentConversations';
 import { AGENT_ID, agentsFixture } from './agents.mocks';
-import { renderAgents } from './testing.mocks';
+import { CONVERSATION_AGENT_ENDPOINT } from './agentsApi';
+import { renderAgents, renderAgentsFailing } from './testing.mocks';
 
 const JOIN = 'Join';
 const PICKER = 'Join a conversation';
@@ -48,6 +49,9 @@ describe('AgentConversations', () => {
     const store = agentsFixture();
     const user = userEvent.setup();
     const view = renderAgents(<AgentConversations agentId={AGENT_ID} />, store);
+    await vi.waitFor(() => {
+      expect(view.getByRole('button', { name: JOIN })).toBeEnabled();
+    });
     await user.click(view.getByRole('button', { name: JOIN }));
     expect(await view.findByRole('alert')).toHaveTextContent('Choose a conversation.');
     await user.selectOptions(view.getByLabelText(PICKER), await view.findByRole('option', { name: 'Notes' }));
@@ -57,5 +61,22 @@ describe('AgentConversations', () => {
       expect(store.seats.at(-1)).toMatchObject({ conversation_id: 'notes', active: true, auto_respond: true });
     });
     expect(view.getByLabelText(PICKER)).toHaveValue('');
+  });
+});
+
+describe('AgentConversations when its seats fail to load', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('says so with a retry, and seats it nowhere until they load', async () => {
+    const user = userEvent.setup();
+    const { view, recover } = renderAgentsFailing(<AgentConversations agentId={AGENT_ID} />, CONVERSATION_AGENT_ENDPOINT);
+    expect(await view.findByRole('alert')).toHaveTextContent('Its conversations could not be loaded.');
+    expect(view.getByRole('button', { name: JOIN })).toBeDisabled();
+    recover();
+    await user.click(view.getByRole('button', { name: 'Try again' }));
+    expect(await view.findByRole('list', { name: 'Its conversations' })).toBeInTheDocument();
+    expect(view.getByRole('button', { name: JOIN })).toBeEnabled();
   });
 });

@@ -14,6 +14,8 @@ const HTTP_UNPROCESSABLE = 422;
 export const ME = 'u-me';
 export const ALEX = 'u-alex';
 export const SAM = 'u-sam';
+/** Someone the signed-in user can no longer see (they left every shared team): the server answers 404. */
+export const GONE = 'u-gone';
 
 const MATRIX: MediaItem = {
   id: 'tmdb:movie:603',
@@ -93,6 +95,7 @@ const refuse = (status: number, detail: string): Response => HttpResponse.json({
 const LIST_NOT_FOUND = 'Watch-list not found';
 const TITLE_NOT_FOUND = 'Title not found';
 const KEEPER_ONLY = 'Only the list’s keeper changes who is on it';
+const USER_NOT_FOUND = 'User not found';
 /** A route parameter, as msw hands it over. */
 type Param = string | readonly string[] | undefined;
 
@@ -135,6 +138,9 @@ export function mediaHandlers(store: MediaStore = mediaFixture()): RequestHandle
         return refuse(HTTP_FORBIDDEN, KEEPER_ONLY);
       }
       const { user_id: userId } = z.object({ user_id: z.string() }).parse(await request.json());
+      if (userId === GONE) {
+        return refuse(HTTP_NOT_FOUND, USER_NOT_FOUND);
+      }
       list.member_ids.push(userId);
       return HttpResponse.json(list);
     }),

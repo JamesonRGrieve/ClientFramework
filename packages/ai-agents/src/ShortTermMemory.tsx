@@ -12,6 +12,9 @@ import { type ConflictField, GuardedConflict, useClient, useDraft, useEditBase, 
 import { Textarea } from 'zephyrex/ui/textarea';
 import {
   addShortTermMemory,
+  MAX_MEMORY_KEY_CHARACTERS,
+  MAX_SHORT_TERM_MEMORIES,
+  memoryFull,
   type ShortTermMemory as Entry,
   useShortTermMemories,
   useShortTermMemoryActions,
@@ -95,6 +98,8 @@ function NewEntryForm({ agentId }: { agentId: string }): ReactElement {
   const [key, setKey] = useState('');
   const [content, setContent] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  // Said before the server would refuse; the server's own 422 still says so when its limit differs.
+  const full = entries.length >= MAX_SHORT_TERM_MEMORIES;
 
   const submit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -118,7 +123,12 @@ function NewEntryForm({ agentId }: { agentId: string }): ReactElement {
     <form aria-label='New working memory' className='grid gap-2' noValidate onSubmit={submit}>
       <div className='grid gap-1'>
         <Label htmlFor={ids.key}>Key</Label>
-        <Input id={ids.key} value={key} onChange={(event) => setKey(event.target.value)} />
+        <Input
+          id={ids.key}
+          value={key}
+          maxLength={MAX_MEMORY_KEY_CHARACTERS}
+          onChange={(event) => setKey(event.target.value)}
+        />
       </div>
       <div className='grid gap-1'>
         <Label htmlFor={ids.content}>Content</Label>
@@ -130,8 +140,11 @@ function NewEntryForm({ agentId }: { agentId: string }): ReactElement {
         />
       </div>
       <div>
-        <Button type='submit'>Add</Button>
+        <Button type='submit' disabled={full}>
+          Add
+        </Button>
       </div>
+      {full && <p className='text-sm text-muted-foreground'>{memoryFull(MAX_SHORT_TERM_MEMORIES)}</p>}
       <ProblemText>{problem}</ProblemText>
     </form>
   );

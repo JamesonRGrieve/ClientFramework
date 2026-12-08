@@ -10,7 +10,8 @@ import { PromptLinks } from './PromptLinks';
 /** An agent's context prompts, as its page links them. */
 function AgentLinks(): ReactElement {
   const client = useClient();
-  const { data: links = [], mutate } = useAgentContextPrompts(AGENT_ID);
+  const links = useAgentContextPrompts(AGENT_ID);
+  const { mutate } = links;
   const { remove } = useAgentContextPromptActions(AGENT_ID);
   return (
     <PromptLinks

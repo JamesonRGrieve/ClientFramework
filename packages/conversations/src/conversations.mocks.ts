@@ -341,6 +341,14 @@ export function conversationHandlers(store: ConversationStore = conversationsFix
       store.messages = store.messages.filter((row) => row.conversation_id !== current.id);
       return new HttpResponse(null, { status: HTTP_NO_CONTENT });
     }),
+    // A conversation's own participants, as its nested route reads them: none for someone not in it.
+    http.get(`*${CONVERSATION_ENDPOINT}/:id/participants`, ({ params: { id } }) =>
+      HttpResponse.json({
+        conversation_users: store.participants
+          .filter((row) => row.conversation_id === id && seated(row.conversation_id))
+          .map(withUser),
+      }),
+    ),
     http.post(`*${CONVERSATION_ENDPOINT}/:id/participants`, async ({ params: { id }, request }) => {
       const current = mine(id);
       const { user_id: userId } = ParticipantBodySchema.parse(await request.json());

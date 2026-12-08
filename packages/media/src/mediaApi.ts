@@ -3,7 +3,7 @@
 
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse, useSWRConfig } from 'swr';
-import { useClient, useProtectedKey } from 'zephyrex';
+import { ApiError, useClient, useProtectedKey } from 'zephyrex';
 import { z } from 'zod';
 import {
   type MediaItem,
@@ -19,6 +19,9 @@ const MINE = `${WATCH_LISTS_ENDPOINT}/mine`;
 const SEARCH = `${WATCH_LISTS_ENDPOINT}/search`;
 const listPath = (listId: string): string => `${WATCH_LISTS_ENDPOINT}/${encodeURIComponent(listId)}`;
 const titlePath = (titleId: string): string => `${WATCH_LISTS_ENDPOINT}/titles/${encodeURIComponent(titleId)}`;
+const HTTP_NOT_FOUND = 404;
+/** The server's answer for a user the requester cannot see. */
+const USER_NOT_FOUND = 'User not found';
 
 /** The lists the signed-in user keeps or is on. */
 export function useWatchLists(): SWRResponse<WatchList[], Error> {
@@ -93,7 +96,15 @@ export function useWatchListActions(): WatchListActions {
   );
   const share = useCallback(
     async (list: WatchList, userId: string): Promise<void> => {
-      await client.post(`${listPath(list.id)}/members`, { user_id: userId });
+      try {
+        await client.post(`${listPath(list.id)}/members`, { user_id: userId });
+      } catch (error) {
+        // The server answers 404 for someone the user can no longer see, and adds nobody.
+        if (error instanceof ApiError && error.status === HTTP_NOT_FOUND && error.detail === USER_NOT_FOUND) {
+          throw new Error('No such user: they may have left your teams.', { cause: error });
+        }
+        throw error;
+      }
       await refresh(list.id);
     },
     [client, refresh],
