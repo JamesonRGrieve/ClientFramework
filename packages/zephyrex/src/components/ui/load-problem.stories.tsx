@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import { z } from 'zod';
 import { LoadProblem } from './load-problem';
 import { ApiError } from '@/lib/zephyrex/client';
 
@@ -31,6 +32,28 @@ export const WithoutRetry: Story = {};
 /** No reason from the server: the sentence alone. */
 export const NoReason: Story = {
   args: { error: undefined, what: 'the network' },
+};
+
+const wrongShape = z.object({ extensions: z.array(z.string()) }).safeParse({ extensions: {} });
+
+/**
+ * The server answered, but not in the shape the app reads (here a list that came as an object): one
+ * plain sentence, and the schema's issues only behind Details, never as JSON in the message.
+ */
+export const WrongShape: Story = {
+  args: {
+    what: 'the list of features this server runs',
+    error: wrongShape.success ? undefined : wrongShape.error,
+    onRetry: fn(() => Promise.resolve()),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const box = canvas.getByRole('alert');
+    await expect(box).toHaveTextContent('The server’s answer was not in the form this app expects.');
+    await expect(box).not.toHaveTextContent(/[[\]{}"]/);
+    await userEvent.click(canvas.getByRole('button', { name: 'Details' }));
+    await expect(box).toHaveTextContent('invalid_type');
+  },
 };
 
 /** A 403: waiting will not change it, so no clock; the button stays for after someone grants access. */
