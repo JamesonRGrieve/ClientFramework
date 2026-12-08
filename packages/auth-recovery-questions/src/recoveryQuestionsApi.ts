@@ -33,8 +33,11 @@ export interface NewRecoveryQuestion {
   answer: string;
 }
 
+/** What a change may send: a new question, a new answer, or both. */
+type QuestionChanges = { question?: string; answer?: string };
+
 /** Sets, changes and removes the user's questions, each change guarded by the version it was read at. */
-export const recoveryQuestionsApi = recordApi<RecoveryQuestion, NewRecoveryQuestion>({
+export const recoveryQuestionsApi = recordApi<RecoveryQuestion, NewRecoveryQuestion, QuestionChanges>({
   endpoint: RECOVERY_QUESTIONS_ENDPOINT,
   resource: 'user_recovery_question',
   schema: RecoveryQuestionSchema,
