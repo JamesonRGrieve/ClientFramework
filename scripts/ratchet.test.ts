@@ -2,7 +2,7 @@
 // The shared ratchet core (zephyrex/gates/ratchet.mjs), driven the way a ratchet script drives it:
 // a child Node process, run in a scratch directory that holds the baseline.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -75,7 +75,9 @@ describe('ratchet: several counts in a JSON baseline', () => {
   it('may only rise when higher is better', () => {
     seed('{ "covered": 10, "total": 12 }');
     expect(run('ratchet', { ...spec, keys: ['covered'], higherIsBetter: true, current: { covered: 9, total: 12 } })).toBe(1);
-    expect(run('ratchet', { ...spec, keys: ['covered'], higherIsBetter: true, current: { covered: 11, total: 12 } })).toBe(0);
+    expect(run('ratchet', { ...spec, keys: ['covered'], higherIsBetter: true, current: { covered: 11, total: 12 } })).toBe(
+      0,
+    );
   });
 });
 
@@ -188,7 +190,10 @@ describe('findings: a failure names what to fix', () => {
 /** Runs a script with this body in the scratch dir, with these environment variables; its status and stderr. */
 function runWithEnv(body: string, env: Record<string, string> = {}): { status: number; stderr: string } {
   const script = join(dir, 'core-under-test.mjs');
-  writeFileSync(script, `import { concurrencyFromEnv, runJsonReport } from '${CORE}';\n${body}\n`);
+  writeFileSync(
+    script,
+    `import { concurrencyFromEnv, requireFreshWorkspaceDists, runJsonReport } from '${CORE}';\n${body}\n`,
+  );
   const child = spawnSync(process.execPath, [script], { cwd: dir, env: { ...process.env, ...env }, encoding: 'utf8' });
   return { status: child.status ?? -1, stderr: child.stderr };
 }
@@ -240,5 +245,66 @@ describe('runJsonReport: a tool that wrote no report', () => {
     expect(crashed.stderr).toContain('wrote no report (it crashed)');
     expect(crashed.stderr).toContain('no such file');
     expect(crashed.stderr).not.toContain('OOM');
+  });
+
+  it('names V8 heap limit, not the OOM killer, for a worker out of heap', () => {
+    const heap = runWithEnv(
+      `runJsonReport('t', 'echo "Error [ERR_WORKER_OUT_OF_MEMORY]: Worker terminated due to reaching memory limit: JS heap out of memory" >&2; exit 2');`,
+    );
+    expect(heap.status).toBe(2);
+    expect(heap.stderr).toContain("a worker reached V8's heap limit");
+    expect(heap.stderr).toContain('LINT_BATCH=4');
+    expect(heap.stderr).toContain('ERR_WORKER_OUT_OF_MEMORY');
+    expect(heap.stderr).not.toContain('OOM');
+  });
+});
+
+describe('requireFreshWorkspaceDists: package programs read their workspace siblings from dist/', () => {
+  const file = (path: string, seconds: number, text = ''): void => {
+    mkdirSync(join(dir, path, '..'), { recursive: true });
+    writeFileSync(join(dir, path), text);
+    utimesSync(join(dir, path), seconds, seconds);
+  };
+  /** A workspace package with a compile script, one source file at `source` seconds, and its dist/ stamp at `built` (none if undefined). */
+  const pkg = (name: string, source: number, built?: number): void => {
+    file(`packages/${name}/package.json`, 1000, JSON.stringify({ scripts: { compile: 'node c.mjs' } }));
+    file(`packages/${name}/src/index.ts`, source);
+    if (built !== undefined) {
+      file(`packages/${name}/dist/package.json`, built);
+    }
+  };
+  const check = () => runWithEnv(`requireFreshWorkspaceDists('t');`);
+
+  it('passes in an app (no packages/), and when every dist/ is newer than its source', () => {
+    expect(check().status).toBe(0);
+    pkg('zephyrex', 1000, 2000);
+    pkg('ai-prompts', 1000, 2000);
+    expect(check().status).toBe(0);
+  });
+
+  it('skips packages that build nothing, and the sources a compile leaves out', () => {
+    file('packages/docs/package.json', 1000, JSON.stringify({ scripts: {} }));
+    file('packages/docs/src/a.ts', 3000);
+    pkg('zephyrex', 1000, 2000);
+    for (const path of ['lib/a.test.ts', 'lib/a.stories.tsx', 'lib/a.mocks.ts', '__tests__/b.ts']) {
+      file(`packages/zephyrex/src/${path}`, 3000);
+    }
+    expect(check().status).toBe(0);
+  });
+
+  it('fails with status 2, naming each missing or stale package, a sibling as well as zephyrex', () => {
+    pkg('zephyrex', 1000, 2000);
+    pkg('ai-prompts', 1000);
+    pkg('conversations', 3000, 2000);
+    const { status, stderr } = check();
+    expect(status).toBe(2);
+    expect(stderr).toContain(
+      '2 workspace package(s) have a dist/ missing or older than src/: compile them first (pnpm compile:stale)',
+    );
+    expect(stderr).toContain('missing: packages/ai-prompts/dist');
+    expect(stderr).toContain(
+      'stale: packages/conversations (1 newer source file(s), first packages/conversations/src/index.ts)',
+    );
+    expect(stderr).not.toContain('packages/zephyrex');
   });
 });

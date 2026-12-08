@@ -590,10 +590,9 @@ function FindATime({ people, nameOf }: { people: readonly CalendarPerson[]; name
             {(sharing.data ?? []).map((share) => {
               const on = who.includes(share.user_id);
               return (
-                <button
+                <ChoiceChip
                   key={share.user_id}
-                  type='button'
-                  aria-pressed={on}
+                  pressed={on}
                   onClick={() => toggle(share.user_id, !on)}
                   className={`${CHIP} flex items-center gap-2 py-1 pl-1`}
                 >
@@ -604,7 +603,7 @@ function FindATime({ people, nameOf }: { people: readonly CalendarPerson[]; name
                     className='ring-0'
                   />
                   {nameOf(share.user_id)}
-                </button>
+                </ChoiceChip>
               );
             })}
           </div>

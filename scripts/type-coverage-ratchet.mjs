@@ -19,7 +19,9 @@
  * program, not once per package (2026-12-06: 167643 of 168586 with both ignored).
  */
 import { globSync } from 'node:fs';
-import { fail, ratchet, runTool } from '../packages/zephyrex/gates/ratchet.mjs';
+import { fail, ratchet, requireFreshWorkspaceDists, runTool } from '../packages/zephyrex/gates/ratchet.mjs';
+
+requireFreshWorkspaceDists('type-coverage');
 
 const programs = [
   ...globSync('packages/*/tsconfig.json')

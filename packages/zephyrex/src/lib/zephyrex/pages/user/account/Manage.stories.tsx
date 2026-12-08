@@ -12,6 +12,7 @@ const account = (teams: { id: string; name: string }[]) => ({
           user: { id: 'u1', email: 'ada@example.com', first_name: 'Ada', last_name: 'Lovelace', timezone: 'Europe/London' },
         }),
       ),
+      http.delete('*/v1/user', () => HttpResponse.json({ retained: { billing: '2033-12-31T00:00:00Z' } })),
       http.get('*/v1/team', () => HttpResponse.json({ teams: teams.map((team) => ({ ...team, description: null })) })),
       http.get('*/v1/user/password-policy', () =>
         HttpResponse.json({ min_length: 8, max_bytes: 72, require_letter: true, require_digit: true }),

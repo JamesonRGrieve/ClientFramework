@@ -2,7 +2,7 @@
 'use client';
 
 import useSWR, { type SWRResponse } from 'swr';
-import { useClient, useList, type ZephyrexClient } from 'zephyrex';
+import { recordApi, useClient, useList, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 
 export const PERSON_ENDPOINT = '/v1/person';
@@ -211,13 +211,25 @@ export type CardContents = z.infer<typeof PersonCardSchema>;
 /** The framework's card route; an app that reconciles sharing first can serve its own. */
 export const personCardPath = (personId: string): string => `${PERSON_ENDPOINT}/${encodeURIComponent(personId)}/card`;
 
-const PersonEnvelopeSchema = z.object({ person: PersonSchema });
-const AttributeEnvelopeSchema = z.object({ person_attribute: AttributeSchema });
-const RelationshipEnvelopeSchema = z.object({ relationship: RelationshipSchema });
-
 export type PersonFields = Partial<Omit<Person, 'id' | 'created_at' | 'updated_at'>>;
 export type RelationshipFields = Pick<Relationship, 'person_id' | 'target_person_id' | 'kind'> &
   Partial<Omit<Relationship, 'id' | 'person_id' | 'target_person_id' | 'kind' | 'created_at' | 'updated_at'>>;
+
+const personRecords = recordApi<Person, PersonFields>({
+  endpoint: PERSON_ENDPOINT,
+  resource: 'person',
+  schema: PersonSchema,
+});
+const relationshipRecords = recordApi<Relationship, RelationshipFields>({
+  endpoint: RELATIONSHIP_ENDPOINT,
+  resource: 'relationship',
+  schema: RelationshipSchema,
+});
+const attributeRecords = recordApi<Attribute, AttributeFields & { person_id: string }>({
+  endpoint: ATTRIBUTE_ENDPOINT,
+  resource: 'person_attribute',
+  schema: AttributeSchema,
+});
 
 export type LineageDirection = 'ancestors' | 'descendants';
 
@@ -342,25 +354,20 @@ export function useLinkedNetwork(options: TieOptions = {}): SWRResponse<LinkedNe
 /** The writes behind the genealogy pages, each answering with what the server stored. */
 export const genealogyApi = {
   createPerson: async (client: ZephyrexClient, fields: PersonFields): Promise<Person> =>
-    PersonEnvelopeSchema.parse(await client.post(PERSON_ENDPOINT, { person: fields })).person,
+    personRecords.create(client, fields),
 
   /** Changes `seen`, guarded by it as loaded: StaleWriteError when someone changed it first. */
   updatePerson: async (client: ZephyrexClient, seen: Person, fields: PersonFields): Promise<Person> =>
-    PersonEnvelopeSchema.parse(
-      await client.put(`${PERSON_ENDPOINT}/${encodeURIComponent(seen.id)}`, { person: fields }, seen),
-    ).person,
+    personRecords.update(client, seen, fields),
 
-  deletePerson: async (client: ZephyrexClient, seen: Person): Promise<void> => {
-    await client.delete(`${PERSON_ENDPOINT}/${encodeURIComponent(seen.id)}`, seen);
-  },
+  deletePerson: personRecords.remove,
 
   /**
    * Records a relationship. A symmetric kind (partnership, friendship, …) is recorded in both
    * directions (the server stores only the row it is sent).
    */
   createRelationship: async (client: ZephyrexClient, fields: RelationshipFields): Promise<Relationship[]> => {
-    const create = async (row: RelationshipFields): Promise<Relationship> =>
-      RelationshipEnvelopeSchema.parse(await client.post(RELATIONSHIP_ENDPOINT, { relationship: row })).relationship;
+    const create = async (row: RelationshipFields): Promise<Relationship> => relationshipRecords.create(client, row);
     const forward = await create(fields);
     if (!isSymmetric(fields.kind)) {
       return [forward];
@@ -368,24 +375,16 @@ export const genealogyApi = {
     return [forward, await create({ ...fields, person_id: fields.target_person_id, target_person_id: fields.person_id })];
   },
 
-  deleteRelationship: async (client: ZephyrexClient, seen: Relationship): Promise<void> => {
-    await client.delete(`${RELATIONSHIP_ENDPOINT}/${encodeURIComponent(seen.id)}`, seen);
-  },
+  deleteRelationship: relationshipRecords.remove,
 
   /** Adds a fact to `personId`'s card: a private note, or on the user's own record, their profile. */
   createAttribute: async (client: ZephyrexClient, personId: string, fields: AttributeFields): Promise<Attribute> =>
-    AttributeEnvelopeSchema.parse(
-      await client.post(ATTRIBUTE_ENDPOINT, { person_attribute: { person_id: personId, ...fields } }),
-    ).person_attribute,
+    attributeRecords.create(client, { person_id: personId, ...fields }),
 
   updateAttribute: async (client: ZephyrexClient, seen: Attribute, fields: Partial<AttributeFields>): Promise<Attribute> =>
-    AttributeEnvelopeSchema.parse(
-      await client.put(`${ATTRIBUTE_ENDPOINT}/${encodeURIComponent(seen.id)}`, { person_attribute: fields }, seen),
-    ).person_attribute,
+    attributeRecords.update(client, seen, fields),
 
-  deleteAttribute: async (client: ZephyrexClient, seen: Attribute): Promise<void> => {
-    await client.delete(`${ATTRIBUTE_ENDPOINT}/${encodeURIComponent(seen.id)}`, seen);
-  },
+  deleteAttribute: attributeRecords.remove,
 
   importGedcom: async (client: ZephyrexClient, gedcom: string): Promise<GedcomImport> =>
     GedcomImportSchema.parse(await client.post(GEDCOM_ENDPOINT, { gedcom })),

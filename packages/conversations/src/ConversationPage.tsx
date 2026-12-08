@@ -23,11 +23,7 @@ export function ConversationPage({ params }: { params: Record<string, string> })
   const { data: user } = useUser();
 
   if (error !== undefined) {
-    return (
-      <div className='p-4'>
-        <LoadProblem what='the conversation' error={error} onRetry={mutate} />
-      </div>
-    );
+    return <LoadProblem className='m-4' what='the conversation' error={error} onRetry={mutate} />;
   }
   if (conversation === undefined || conversation === null) {
     return (

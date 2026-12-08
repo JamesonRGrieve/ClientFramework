@@ -160,12 +160,12 @@ export class ApiClient {
     return this.get<Page<T>>(`/v1/${resource}`, options);
   }
 
-  async search<T>(resource: string, query: SearchRequest): Promise<ApiResponse<Page<T>>> {
-    return this.post<Page<T>>(`/v1/${resource}/search`, query);
+  async search<T>(resource: string, query: SearchRequest, options?: RequestOptions): Promise<ApiResponse<Page<T>>> {
+    return this.post<Page<T>>(`/v1/${resource}/search`, query, options);
   }
 
-  async read<T>(resource: string, id: string): Promise<ApiResponse<T>> {
-    return this.get<T>(`/v1/${resource}/${encodeURIComponent(id)}`);
+  async read<T>(resource: string, id: string, options?: RequestOptions): Promise<ApiResponse<T>> {
+    return this.get<T>(`/v1/${resource}/${encodeURIComponent(id)}`, options);
   }
 
   async create<T>(resource: string, body: RequestBody): Promise<ApiResponse<T>> {

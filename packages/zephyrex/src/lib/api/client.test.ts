@@ -70,6 +70,27 @@ describe('ApiClient', () => {
     await expect(failure).rejects.toMatchObject({ status: HTTP_TOO_MANY, detail: 'Too many requests' });
     expect(onRateLimit).toHaveBeenCalled();
   });
+
+  it('cancels a search or read through its signal: the AbortError rejects, and nothing is reported', async () => {
+    const onRateLimit = vi.fn();
+    const onDeprecation = vi.fn();
+    const fetchImpl = vi.fn<typeof fetch>(async (_input, init) => {
+      init?.signal?.throwIfAborted();
+      return Promise.resolve(json({ items: [] }));
+    });
+    const client = new ApiClient({ fetchImpl, onRateLimit, onDeprecation });
+    const cancel = new AbortController();
+    await client.search('watch_item', { filters: {} }, { signal: cancel.signal });
+    await client.read('watch_item', 'w1', { signal: cancel.signal });
+    expect(fetchImpl.mock.calls.map(([, init]) => init?.signal)).toEqual([cancel.signal, cancel.signal]);
+
+    cancel.abort();
+    const failure = client.search('watch_item', { filters: {} }, { signal: cancel.signal });
+    await expect(failure).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(failure).rejects.not.toBeInstanceOf(ApiError);
+    expect(onRateLimit).not.toHaveBeenCalled();
+    expect(onDeprecation).not.toHaveBeenCalled();
+  });
 });
 
 describe('configureApiClient', () => {

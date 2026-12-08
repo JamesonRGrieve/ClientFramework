@@ -177,8 +177,16 @@ export const LIST_PAGE_SIZE = 100;
  */
 export const LIST_MAX_ROWS = 1000;
 
+/**
+ * How a read is sent. `signal` cancels it: the request (and any wait before a retry) stops, and the
+ * call rejects with the signal's AbortError, never an ApiError (see `isAbortError`).
+ */
+export interface ReadOptions {
+  signal?: AbortSignal;
+}
+
 /** How `list` reads: `maxRows` bounds it (`Infinity` reads every row; use that only on small tables). */
-export interface ListOptions {
+export interface ListOptions extends ReadOptions {
   maxRows?: number;
 }
 
@@ -200,13 +208,33 @@ export function parseRetryAfter(res: Response): number {
   return Number.isNaN(date) ? BASE_BACKOFF_MS : Math.max(0, date - Date.now());
 }
 
-const sleep = async (ms: number): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, ms);
+/** Wait `ms`, or until `signal` aborts, which rejects with its reason (the AbortError). */
+const sleep = async (ms: number, signal?: AbortSignal | null): Promise<void> =>
+  new Promise((resolve, reject) => {
+    const done = new AbortController();
+    const timer = setTimeout(() => {
+      done.abort();
+      resolve();
+    }, ms);
+    // Taken off the caller's signal when the wait ends, so a long-lived signal gathers no listeners.
+    signal?.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer);
+        reject(signal.reason);
+      },
+      { once: true, signal: done.signal },
+    );
   });
+
+/** A request cancelled through its AbortSignal: not a failure to report, only a call that stopped. */
+export function isAbortError<E>(error: E): boolean {
+  return typeof error === 'object' && error !== null && 'name' in error && error.name === 'AbortError';
+}
 
 /** Fetch, retrying a 429 after Retry-After with exponential backoff; gives up with RateLimitError. */
 async function fetchWithRetry(input: string, init: RequestInit, attempt = 0): Promise<Response> {
+  init.signal?.throwIfAborted();
   const res = await fetch(input, init);
   if (res.status !== TOO_MANY_REQUESTS) {
     return res;
@@ -215,7 +243,7 @@ async function fetchWithRetry(input: string, init: RequestInit, attempt = 0): Pr
   if (attempt >= MAX_RETRIES) {
     throw new RateLimitError(retryAfter, await res.text());
   }
-  await sleep(Math.min(retryAfter * 2 ** attempt + Math.random() * MAX_JITTER_MS, MAX_BACKOFF_MS));
+  await sleep(Math.min(retryAfter * 2 ** attempt + Math.random() * MAX_JITTER_MS, MAX_BACKOFF_MS), init.signal);
   return fetchWithRetry(input, init, attempt + 1);
 }
 
@@ -270,8 +298,8 @@ export class ZephyrexClient {
     return `${this.baseUrl}${path}${query === '' ? '' : `?${query}`}`;
   }
 
-  async get(path: string, params?: Record<string, string>): Promise<JsonValue> {
-    return this.request(this.url(path, params), { method: 'GET' });
+  async get(path: string, params?: Record<string, string>, { signal }: ReadOptions = {}): Promise<JsonValue> {
+    return this.request(this.url(path, params), { method: 'GET', ...(signal === undefined ? {} : { signal }) });
   }
 
   async post(path: string, body?: JsonBody): Promise<JsonValue> {
@@ -317,13 +345,14 @@ export class ZephyrexClient {
     key: string,
     itemSchema: z.ZodType<T>,
     params: Record<string, string> = {},
-    { maxRows = LIST_MAX_ROWS }: ListOptions = {},
+    { maxRows = LIST_MAX_ROWS, signal }: ListOptions = {},
   ): Promise<T[]> {
+    const cancel: ReadOptions = signal === undefined ? {} : { signal };
     // An offset page advances by what was asked for, as the server counts it, not by what came back.
     const from = async (cursor: string | null, offset: number, read: number): Promise<T[]> => {
       const limit = Math.min(LIST_PAGE_SIZE, maxRows - read);
       const position: Record<string, string> = cursor === null ? { offset: String(offset) } : { cursor };
-      const page = ListPageSchema.parse(await this.get(path, { ...params, ...position, limit: String(limit) }));
+      const page = ListPageSchema.parse(await this.get(path, { ...params, ...position, limit: String(limit) }, cancel));
       const items = z
         .array(itemSchema)
         .parse(new Map(Object.entries(page)).get(key))
