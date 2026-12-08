@@ -3,7 +3,7 @@
 
 import useSWR, { type SWRResponse } from 'swr';
 import { z } from 'zod';
-import { useClient } from './hooks';
+import { useClient, useProtectedKey } from './hooks';
 
 export const ROOT_PROVIDER_STATUS_PATH = '/v1/provider/root/status';
 
@@ -57,7 +57,7 @@ export function useRootProviderStatus(
 ): SWRResponse<RootProviderStatusResponse, Error> {
   const client = useClient();
   const query = rootProviderStatusQuery(options);
-  return useSWR<RootProviderStatusResponse, Error>(client.url(ROOT_PROVIDER_STATUS_PATH, query), async () =>
+  return useSWR<RootProviderStatusResponse, Error>(useProtectedKey(ROOT_PROVIDER_STATUS_PATH, query), async () =>
     RootProviderStatusResponseSchema.parse(await client.get(ROOT_PROVIDER_STATUS_PATH, query)),
   );
 }

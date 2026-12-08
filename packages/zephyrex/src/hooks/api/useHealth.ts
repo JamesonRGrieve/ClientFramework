@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { SWRConfiguration } from 'swr';
+import type { SWRConfiguration, SWRResponse } from 'swr';
 import { useApi } from './useApi';
 import { fetchHealth, fetchLiveness, fetchReadiness } from '@/lib/api/health';
 import type { HealthResponse, ReadinessResponse } from '@/lib/api/types';
@@ -12,11 +12,17 @@ const healthConfig: SWRConfiguration<HealthResponse> = {
   revalidateOnFocus: false,
 };
 
+/** Health is for anyone, signed in or not: a status page asks it without a session. */
+const PUBLIC = { public: true } as const;
+
 const readinessConfig: SWRConfiguration<ReadinessResponse> = {
   refreshInterval: READINESS_REFRESH_MS,
   revalidateOnFocus: false,
 };
 
-export const useHealth = () => useApi<HealthResponse>('health', fetchHealth, healthConfig);
-export const useLiveness = () => useApi<HealthResponse>('healthz', fetchLiveness, healthConfig);
-export const useReadiness = () => useApi<ReadinessResponse>('readyz', fetchReadiness, readinessConfig);
+export const useHealth = (): SWRResponse<HealthResponse> =>
+  useApi<HealthResponse>('health', fetchHealth, healthConfig, PUBLIC);
+export const useLiveness = (): SWRResponse<HealthResponse> =>
+  useApi<HealthResponse>('healthz', fetchLiveness, healthConfig, PUBLIC);
+export const useReadiness = (): SWRResponse<ReadinessResponse> =>
+  useApi<ReadinessResponse>('readyz', fetchReadiness, readinessConfig, PUBLIC);

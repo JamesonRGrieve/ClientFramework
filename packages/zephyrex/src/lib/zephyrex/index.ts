@@ -20,6 +20,7 @@ export {
   etagOf,
   isAbortError,
   LIST_MAX_ROWS,
+  SIGNED_OUT_MESSAGE,
 } from './client';
 export type {
   ZephyrexClientConfig,
@@ -37,6 +38,8 @@ export {
   ClientProvider,
   useClient,
   useHasSession,
+  useMayAsk,
+  useProtectedKey,
   useUser,
   useRole,
   useTeams,

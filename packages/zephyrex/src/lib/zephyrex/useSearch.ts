@@ -4,7 +4,7 @@
 import { useCallback, useState } from 'react';
 import useSWR from 'swr';
 import { z } from 'zod';
-import { useClient } from './hooks';
+import { useClient, useProtectedKey } from './hooks';
 
 const MIN_QUERY_LENGTH = 2;
 const DEFAULT_DEBOUNCE_MS = 300;
@@ -46,9 +46,10 @@ export function useSearch<T>({
 }: SearchOptions<T>): SearchState<T> {
   const client = useClient();
   const [query, setQuery] = useState('');
+  const searched = useProtectedKey(`${path}/search`);
 
   const { data, error, isLoading } = useSWR<T[], Error>(
-    query.length >= MIN_QUERY_LENGTH ? [`${path}/search`, field, query] : null,
+    searched === null || query.length < MIN_QUERY_LENGTH ? null : [searched, field, query],
     async () => {
       const response = await client.post(`${path}/search`, { [entity]: { [field]: { inc: query } } });
       return z.object({ [plural]: z.array(item) }).parse(response)[plural] ?? [];

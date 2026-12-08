@@ -9,7 +9,7 @@ import { type ReactElement, type ReactNode, useEffect, useState } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import useSWR from 'swr';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RateLimitError } from './client';
 import { useMarkNotificationRead } from './hooks';
 import { useManagementTabs } from './ManagementTabRegistry';
@@ -21,6 +21,16 @@ import { useDlqActions, useServiceActions } from '@/hooks/api/useAdmin';
 import { useDeprecations } from '@/hooks/api/useDeprecations';
 import { useExtensions } from '@/hooks/api/useRegistry';
 import { testConfig } from '@/testing/TestWrapper';
+import { withSession } from '@/testing/session';
+
+// These hooks read what a session protects: a signed-out page asks nothing (signedOut.test).
+let signOut: () => void = () => undefined;
+beforeEach(() => {
+  signOut = withSession();
+});
+afterEach(() => {
+  signOut();
+});
 
 const RATE_LIMIT_MS = 5000;
 const TICKS = 6;

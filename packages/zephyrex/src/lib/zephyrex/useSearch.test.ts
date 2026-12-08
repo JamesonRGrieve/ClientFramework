@@ -1,10 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { useSearch } from './useSearch';
 import { TestWrapper, testConfig } from '@/testing/TestWrapper';
+import { withSession } from '@/testing/session';
+
+// These hooks read what a session protects: a signed-out page asks nothing (signedOut.test).
+let signOut: () => void = () => undefined;
+beforeEach(() => {
+  signOut = withSession();
+});
+afterEach(() => {
+  signOut();
+});
 
 const HTTP_OK = 200;
 const TeamSchema = z.object({ id: z.string(), name: z.string() });

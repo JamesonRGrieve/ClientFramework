@@ -4,7 +4,7 @@
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse } from 'swr';
 import { z } from 'zod';
-import { useClient } from './hooks';
+import { useClient, useProtectedKey } from './hooks';
 import type { ProviderExtensionLink, ProviderInstance } from './providerScope';
 import { type GuardedSave, useGuardedSave } from './useGuardedSave';
 
@@ -53,7 +53,7 @@ export type ProviderInstanceUsage = z.infer<typeof UsageSchema>;
 export function useProviderExtensionLinks(): SWRResponse<ProviderExtensionLink[], Error> {
   const client = useClient();
   return useSWR<ProviderExtensionLink[], Error>(
-    LINKS_PATH,
+    useProtectedKey(LINKS_PATH),
     async () =>
       z.object({ provider_extensions: z.array(ProviderExtensionLinkSchema) }).parse(await client.get(LINKS_PATH))
         .provider_extensions,
@@ -64,7 +64,7 @@ export function useProviderExtensionLinks(): SWRResponse<ProviderExtensionLink[]
 export function useProviderInstances(): SWRResponse<ProviderInstance[], Error> {
   const client = useClient();
   return useSWR<ProviderInstance[], Error>(
-    INSTANCES_PATH,
+    useProtectedKey(INSTANCES_PATH),
     async () =>
       z.object({ provider_instances: z.array(ProviderInstanceSchema) }).parse(await client.get(INSTANCES_PATH))
         .provider_instances,
@@ -81,8 +81,10 @@ export function useProviderInstanceDetail(instanceId: string | null): {
   usage: SWRResponse<ProviderInstanceUsage[], Error>;
 } {
   const client = useClient();
+  const settingsBase = useProtectedKey(SETTINGS_PATH);
+  const usageBase = useProtectedKey(USAGE_PATH);
   const settings = useSWR<ProviderInstanceSetting[], Error>(
-    instanceId === null ? null : [SETTINGS_PATH, instanceId],
+    settingsBase === null || instanceId === null ? null : [settingsBase, instanceId],
     async () =>
       z
         .object({ provider_instance_settings: z.array(SettingSchema) })
@@ -90,7 +92,7 @@ export function useProviderInstanceDetail(instanceId: string | null): {
         .provider_instance_settings,
   );
   const usage = useSWR<ProviderInstanceUsage[], Error>(
-    instanceId === null ? null : [USAGE_PATH, instanceId],
+    usageBase === null || instanceId === null ? null : [usageBase, instanceId],
     async () =>
       z
         .object({ provider_instance_usages: z.array(UsageSchema) })

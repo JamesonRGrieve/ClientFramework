@@ -3,7 +3,7 @@
 
 import useSWR, { type SWRResponse } from 'swr';
 import { z } from 'zod';
-import { useClient } from './hooks';
+import { useClient, useProtectedKey } from './hooks';
 import type { ProviderInstanceSetting } from './useProviderInstances';
 
 const optionalText = z.string().nullable().optional();
@@ -33,7 +33,7 @@ const cataloguePath = (providerId: string): string => `/v1/provider/${encodeURIC
 export function useProviderSettingCatalogue(providerId: string | null): SWRResponse<ProviderSettingSpec[], Error> {
   const client = useClient();
   return useSWR<ProviderSettingSpec[], Error>(
-    providerId === null ? null : cataloguePath(providerId),
+    useProtectedKey(providerId === null ? null : cataloguePath(providerId)),
     async () => CatalogueSchema.parse(await client.get(cataloguePath(providerId ?? ''))).settings,
   );
 }

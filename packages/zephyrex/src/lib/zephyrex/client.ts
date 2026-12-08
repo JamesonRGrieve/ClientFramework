@@ -168,6 +168,31 @@ export class StaleWriteError extends ApiError {
 }
 
 const PAYMENT_REQUIRED = 402;
+const UNAUTHORIZED = 401;
+
+/**
+ * The message a page posts its service worker when the session has ended without a /logout
+ * navigation (it expired, or an API sign-out): the worker purges its cached API answers. The
+ * literal is the contract with the worker.
+ */
+export const SIGNED_OUT_MESSAGE = { type: 'zephyrex:signed-out' } as const;
+
+let signedOutPosted = false;
+
+/** Tells the page's service worker, once per page life, that the session has ended. */
+function postSignedOut(): void {
+  // No page (SSR), or a browser without service workers: nothing to tell.
+  if (signedOutPosted || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+    return;
+  }
+  const { controller } = navigator.serviceWorker;
+  if (controller === null) {
+    return;
+  }
+  signedOutPosted = true;
+  controller.postMessage(SIGNED_OUT_MESSAGE);
+}
+
 const BAD_REQUEST = 400;
 /** Query keys that fix the order or position of a list, which keyset paging refuses (a 400). */
 const OFFSET_ONLY_PARAMS = ['offset', 'page', 'sort_by', 'sort_order'];
@@ -332,6 +357,9 @@ export class ZephyrexClient {
     });
     if (res.status === PRECONDITION_FAILED) {
       throw new StaleWriteError(await res.text());
+    }
+    if (res.status === UNAUTHORIZED) {
+      postSignedOut();
     }
     if (res.status === PAYMENT_REQUIRED) {
       throw new PaymentRequiredError(await res.text());

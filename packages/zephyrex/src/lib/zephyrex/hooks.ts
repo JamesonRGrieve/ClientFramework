@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { HTTP_STATUS } from '../api/httpStatus';
 import { ApiError, StaleWriteError, type Versioned, type ZephyrexClient } from './client';
 import { activeTeamId, setActiveTeam, teamToActivate } from './cookies';
-import { useConfiguredClient, useZephyrexConfig } from './ZephyrexProvider';
+import { useConfiguredClient, useHasAccounts } from './ZephyrexProvider';
 
 // --- Client ---
 
@@ -39,6 +39,27 @@ export function useHasSession(): boolean {
   return useSyncExternalStore(subscribeToNothing, hasSession, signedOutOnServer);
 }
 
+/**
+ * Whether this page may ask the API for what a session protects: with a session, or in an app
+ * without accounts (`auth.enabled: false`, a lite edition), where nobody ever signs in. A signed-out
+ * visitor's page asks nothing, so it draws no 401s and sends no request a session should carry.
+ */
+export function useMayAsk(): boolean {
+  const accounts = useHasAccounts();
+  return useHasSession() || !accounts;
+}
+
+/**
+ * The cache key of a protected read: its full URL (`client.url(path, params)`), so a change of
+ * server (an environment switch) reads again instead of showing the old server's rows; null, so
+ * nothing is asked, while the page may not ask (`useMayAsk`) or `path` is null.
+ */
+export function useProtectedKey(path: string | null, params?: Record<string, string>): string | null {
+  const client = useClient();
+  const mayAsk = useMayAsk();
+  return mayAsk && path !== null ? client.url(path, params) : null;
+}
+
 const optionalText = z.string().nullable().optional();
 
 // --- User ---
@@ -52,6 +73,9 @@ const UserSchema = z.object({
   username: optionalText,
   timezone: optionalText,
   language: optionalText,
+  // The row's version: the same entry as useProfile's, which writes through it.
+  created_at: optionalText,
+  updated_at: optionalText,
 });
 export type User = z.infer<typeof UserSchema>;
 
@@ -62,7 +86,7 @@ export type User = z.infer<typeof UserSchema>;
 export function useUser(): SWRResponse<User, Error> {
   const client = useClient();
   return useSWR<User, Error>(
-    useHasSession() ? '/v1/user' : null,
+    useProtectedKey('/v1/user'),
     async () => z.object({ user: UserSchema }).parse(await client.get('/v1/user')).user,
   );
 }
@@ -93,7 +117,7 @@ export function useRole(teamId: string | null = activeTeamId()): Role {
   const client = useClient();
   const { data: user } = useUser();
   const { data: members } = useSWR<TeamMembership[], Error>(
-    teamId === null ? null : `/v1/team/${teamId}/user`,
+    useProtectedKey(teamId === null ? null : `/v1/team/${teamId}/user`),
     async () =>
       z.object({ user_teams: z.array(TeamMembershipSchema) }).parse(await client.get(`/v1/team/${teamId}/user`)).user_teams,
   );
@@ -129,7 +153,7 @@ export const SYSTEM_TEAM_ID = 'FFFFFFFF-FFFF-FFFF-0000-FFFFFFFFFFFF';
  */
 export function useTeams(): SWRResponse<Team[], Error> {
   const client = useClient();
-  return useSWR<Team[], Error>(useHasSession() ? '/v1/team' : null, async () => {
+  return useSWR<Team[], Error>(useProtectedKey('/v1/team'), async () => {
     const teams = z
       .object({ teams: z.array(TeamSchema) })
       .parse(await client.get('/v1/team'))
@@ -161,7 +185,7 @@ export function useSelectedTeam(teamId?: string): Team | null | undefined {
 export function useTeam(id?: string): SWRResponse<Team, Error> {
   const client = useClient();
   return useSWR<Team, Error>(
-    id !== undefined && id !== '' ? `/v1/team/${id}` : null,
+    useProtectedKey(id !== undefined && id !== '' ? `/v1/team/${id}` : null),
     async () => z.object({ team: TeamSchema }).parse(await client.get(`/v1/team/${id}`)).team,
   );
 }
@@ -186,9 +210,7 @@ const NO_EXTENSIONS_STATUSES: ReadonlySet<number> = new Set([HTTP_STATUS.UNAUTHO
  */
 export function useServerExtensions(): SWRResponse<ServerExtension[], Error> {
   const client = useClient();
-  const { config } = useZephyrexConfig();
-  const ask = useHasSession() || config.auth?.enabled === false;
-  return useSWR<ServerExtension[], Error>(ask ? '/v1/extension' : null, async () => {
+  return useSWR<ServerExtension[], Error>(useProtectedKey('/v1/extension'), async () => {
     try {
       return z.object({ extensions: z.array(ServerExtensionSchema) }).parse(await client.get('/v1/extension')).extensions;
     } catch (error) {
@@ -212,7 +234,7 @@ export type Provider = z.infer<typeof ProviderSchema>;
 export function useProviders(): SWRResponse<Provider[], Error> {
   const client = useClient();
   return useSWR<Provider[], Error>(
-    '/v1/provider',
+    useProtectedKey('/v1/provider'),
     async () => z.object({ providers: z.array(ProviderSchema) }).parse(await client.get('/v1/provider')).providers,
   );
 }
@@ -287,7 +309,7 @@ export function toInbox(
  */
 export function useNotifications(): SWRResponse<Notification[], Error> {
   const client = useClient();
-  return useSWR<Notification[], Error>(useHasSession() ? '/v1/user-notifications' : null, async () => {
+  return useSWR<Notification[], Error>(useProtectedKey('/v1/user-notifications'), async () => {
     const [deliveries, notifications] = await Promise.all([
       client.get('/v1/user-notifications'),
       client.get('/v1/notifications'),
