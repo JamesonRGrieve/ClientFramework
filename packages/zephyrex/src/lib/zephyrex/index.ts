@@ -22,6 +22,9 @@ export {
   LIST_MAX_ROWS,
   SIGNED_OUT_MESSAGE,
 } from './client';
+// A 401 that asks for a recent sign-in, from either client (see StepUpRequiredError).
+export { isStepUpRequired, StepUpRequiredError } from '../api/stepUp';
+export type { SignInMethods } from '../api/stepUp';
 export type {
   ZephyrexClientConfig,
   IntegrityCode,

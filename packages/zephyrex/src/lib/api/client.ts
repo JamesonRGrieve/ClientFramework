@@ -2,7 +2,9 @@
 import { csrfHeaders, SESSION_CREDENTIALS } from '@zephyrex/auth';
 import { parseErrorResponse } from './errors';
 import { extractCorrelationId, mintTraceparent, parseDeprecation, parseRateLimit } from './headers';
+import { HTTP_STATUS } from './httpStatus';
 import { sendWithShortRateLimitRetry } from './rateLimit';
+import { stepUpRefusal } from './stepUp';
 import type { ApiResponse, DeprecationInfo, HttpMethod, Page, RateLimitInfo, SearchCriteria, SearchQuery } from './types';
 
 const NO_CONTENT = 204;
@@ -109,6 +111,13 @@ export class ApiClient {
       this.onRateLimit?.(rateLimit);
     }
 
+    if (response.status === HTTP_STATUS.UNAUTHORIZED) {
+      // A step-up refusal is not an ended session: it has a type of its own (see StepUpRequiredError).
+      const stepUp = stepUpRefusal(await response.clone().text());
+      if (stepUp !== null) {
+        throw stepUp;
+      }
+    }
     if (!response.ok) {
       throw await parseErrorResponse(response, correlationId);
     }

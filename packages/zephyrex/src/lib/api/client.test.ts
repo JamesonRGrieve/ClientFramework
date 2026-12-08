@@ -4,6 +4,7 @@ import { deleteCookie, setCookie } from 'cookies-next/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiClient, configureApiClient, getApiClient } from './client';
 import { ApiError } from './errors';
+import { isStepUpRequired } from './stepUp';
 
 const HTTP_OK = 200;
 const HTTP_NO_CONTENT = 204;
@@ -26,6 +27,16 @@ const sent = (fetchImpl: ReturnType<typeof vi.fn<typeof fetch>>): { url: string;
   const [url, init] = fetchImpl.mock.calls[0] ?? ['', {}];
   return { url: url instanceof Request ? url.url : String(url), init: init ?? {} };
 };
+
+/** What `pending` failed with, typed for a guard; null when it succeeded. */
+async function rejection<T>(pending: Promise<T>): Promise<Error | null> {
+  try {
+    await pending;
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error : null;
+  }
+}
 
 describe('ApiClient', () => {
   afterEach(() => {
@@ -162,6 +173,34 @@ describe('ApiClient', () => {
     expect(url).toBe('/v1/watch_item/search?limit=20&sort_by=title');
     expect(init?.method).toBe('POST');
     expect(init?.body).toBe(JSON.stringify({ watch_item: { title: { inc: 'dune' }, year: { gteq: 1984 } } }));
+  });
+
+  describe('on 401', () => {
+    const HTTP_UNAUTHORIZED = 401;
+    const STEP_UP_WINDOW = 900;
+    const SIGN_IN_AGAIN = 'To switch off a second factor, sign in again';
+
+    it('throws a step-up refusal as its own type, sent once', async () => {
+      const fetchImpl = answering(
+        json(
+          { detail: { code: 'step_up_required', message: SIGN_IN_AGAIN, max_age_seconds: STEP_UP_WINDOW } },
+          { status: HTTP_UNAUTHORIZED },
+        ),
+      );
+      const refused = await rejection(new ApiClient({ baseUrl: '', fetchImpl }).post('/v1/user/mfa/m1/disable'));
+      expect(isStepUpRequired(refused)).toBe(true);
+      expect(refused).toMatchObject({ message: SIGN_IN_AGAIN, maxAgeSeconds: STEP_UP_WINDOW, status: HTTP_UNAUTHORIZED });
+      expect(refused).not.toBeInstanceOf(ApiError);
+      expect(fetchImpl).toHaveBeenCalledOnce();
+    });
+
+    it('throws any other 401 as an ApiError, as before', async () => {
+      const fetchImpl = answering(json({ detail: 'Not authenticated' }, { status: HTTP_UNAUTHORIZED }));
+      const refused = await rejection(new ApiClient({ baseUrl: '', fetchImpl }).get('/v1/user'));
+      expect(isStepUpRequired(refused)).toBe(false);
+      expect(refused).toBeInstanceOf(ApiError);
+      expect(refused).toMatchObject({ status: HTTP_UNAUTHORIZED, message: 'Not authenticated' });
+    });
   });
 });
 

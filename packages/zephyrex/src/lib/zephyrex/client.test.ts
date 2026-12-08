@@ -4,6 +4,7 @@ import { etagOf as authEtagOf } from '@zephyrex/auth';
 import { deleteCookie, setCookie } from 'cookies-next/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { isStepUpRequired } from '../api/stepUp';
 import {
   ApiError,
   etagOf,
@@ -22,6 +23,9 @@ const BASE = 'https://api.example.com';
 const HTTP_OK = 200;
 const HTTP_NO_CONTENT = 204;
 const HTTP_UNAUTHORIZED = 401;
+/** A step-up refusal's window and message, as the server words it. */
+const STEP_UP_WINDOW = 900;
+const SIGN_IN_AGAIN = 'To issue an API key, sign in again: it needs a sign-in within the last 15 minutes';
 const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
 const HTTP_CONFLICT = 409;
@@ -372,6 +376,16 @@ describe('ZephyrexClient', () => {
   });
 });
 
+/** What `pending` failed with, typed for a guard; null when it succeeded. */
+async function rejection<T>(pending: Promise<T>): Promise<Error | null> {
+  try {
+    await pending;
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error : null;
+  }
+}
+
 describe('on 401', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -439,6 +453,50 @@ describe('on 401', () => {
     await expect(client().get('/v1/team')).rejects.toMatchObject({ status: HTTP_UNAUTHORIZED });
     window.removeEventListener(SESSION_CHANGED_EVENT, heard);
     expect(heard).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the session through a step-up refusal: typed, no notice, no purge, asked once', async () => {
+    const posted = vi.fn();
+    vi.stubGlobal('navigator', { ...navigator, serviceWorker: { controller: { postMessage: posted } } });
+    const fetchMock = vi.fn(async () =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({ detail: { code: 'step_up_required', message: SIGN_IN_AGAIN, max_age_seconds: STEP_UP_WINDOW } }),
+          {
+            status: HTTP_UNAUTHORIZED,
+            headers: { 'WWW-Authenticate': 'Bearer error="insufficient_user_authentication", max_age=900' },
+          },
+        ),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const heard = vi.fn();
+    window.addEventListener(SESSION_CHANGED_EVENT, heard);
+    // A session of its own, so a wrong signed-out post could not hide behind once-per-session.
+    setCookie('zx_csrf', 'csrf-step-up');
+    const refused = await rejection(client().post('/v1/api-key', { api_key: { name: 'ci' } }));
+    window.removeEventListener(SESSION_CHANGED_EVENT, heard);
+    expect(isStepUpRequired(refused)).toBe(true);
+    expect(refused).toMatchObject({ message: SIGN_IN_AGAIN, maxAgeSeconds: STEP_UP_WINDOW, status: HTTP_UNAUTHORIZED });
+    expect(refused).not.toBeInstanceOf(ApiError);
+    expect(heard).not.toHaveBeenCalled();
+    expect(posted).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it('still takes an ordinary 401 as the session ending, beside the step-up rule', async () => {
+    const heard = vi.fn();
+    window.addEventListener(SESSION_CHANGED_EVENT, heard);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.resolve(new Response('{"detail":"Not authenticated"}', { status: HTTP_UNAUTHORIZED }))),
+    );
+    const refused = await rejection(client().get('/v1/user'));
+    window.removeEventListener(SESSION_CHANGED_EVENT, heard);
+    expect(isStepUpRequired(refused)).toBe(false);
+    expect(refused).toBeInstanceOf(ApiError);
+    expect(refused).toMatchObject({ status: HTTP_UNAUTHORIZED, message: 'Not authenticated' });
+    expect(heard).toHaveBeenCalledOnce();
   });
 });
 

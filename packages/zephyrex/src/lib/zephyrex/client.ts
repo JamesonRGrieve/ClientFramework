@@ -4,6 +4,7 @@
 import { csrfHeaders, etagOf, SESSION_CREDENTIALS, type Versioned } from '@zephyrex/auth';
 import { z } from 'zod';
 import { readRetryAfter, sendWithShortRateLimitRetry } from '../api/rateLimit';
+import { stepUpRefusal } from '../api/stepUp';
 import { sessionIdentity } from './sessionCache';
 import { notifySessionChanged } from './sessionSignal';
 import { devWarning } from '@/lib/log';
@@ -338,9 +339,16 @@ export class ZephyrexClient {
       throw new StaleWriteError(await res.text());
     }
     if (res.status === UNAUTHORIZED) {
+      const body = await res.text();
+      // A step-up refusal leaves the session as it was: nothing ended, so no one is told.
+      const stepUp = stepUpRefusal(body);
+      if (stepUp !== null) {
+        throw stepUp;
+      }
       postSignedOut(sentAs);
       // The server cleared the session's cookies with this answer: every session reader looks again.
       notifySessionChanged();
+      throw new ApiError(res.status, body);
     }
     if (res.status === PAYMENT_REQUIRED) {
       throw new PaymentRequiredError(await res.text());
