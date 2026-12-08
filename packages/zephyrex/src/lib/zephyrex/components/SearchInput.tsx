@@ -8,10 +8,15 @@ export interface SearchInputProps {
   placeholder?: string;
   onSearch: (query: string) => void;
   onClear?: () => void;
+  /**
+   * How long typing must pause before `onSearch` (300 ms). When it feeds `useSearch`, which waits
+   * too, pass 0 to one of them: one wait is enough.
+   */
   debounceMs?: number;
   className?: string;
 }
 
+/** A search box that calls `onSearch` once typing pauses; clearing it calls `onSearch('')` at once. */
 export function SearchInput({
   placeholder = 'Search...',
   onSearch,
@@ -38,6 +43,8 @@ export function SearchInput({
   );
 
   const handleClear = useCallback(() => {
+    // A search still waiting for typing to pause would bring the cleared text back.
+    clearTimeout(timerRef.current);
     setValue('');
     onSearch('');
     onClear?.();
