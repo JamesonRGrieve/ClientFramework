@@ -114,7 +114,7 @@ describe('useRole', () => {
     serve({ '/v1/user': { user: ME }, '/v1/team/t1/user': members(ADMIN_ROLE_ID) });
     const { result } = renderHook(() => useRole('t1'), { wrapper: TestWrapper });
     await waitFor(() => {
-      expect(result.current).toEqual({ isAdmin: true, isSuperAdmin: false, roleId: ADMIN_ROLE_ID });
+      expect(result.current).toEqual({ isAdmin: true, isSuperAdmin: false, isRoot: false, roleId: ADMIN_ROLE_ID });
     });
   });
 
@@ -122,14 +122,31 @@ describe('useRole', () => {
     serve({ '/v1/user': { user: ME }, '/v1/team/t1/user': members(SUPERADMIN_ROLE_ID) });
     const { result } = renderHook(() => useRole('t1'), { wrapper: TestWrapper });
     await waitFor(() => {
-      expect(result.current).toEqual({ isAdmin: true, isSuperAdmin: true, roleId: SUPERADMIN_ROLE_ID });
+      expect(result.current).toEqual({ isAdmin: true, isSuperAdmin: true, isRoot: false, roleId: SUPERADMIN_ROLE_ID });
     });
+  });
+
+  it('reads ROOT from the user (is_root), with or without a team role', async () => {
+    serve({ '/v1/user': { user: { ...ME, is_root: true } } });
+    const { result } = renderHook(() => useRole(null), { wrapper: TestWrapper });
+    await waitFor(() => {
+      expect(result.current).toEqual({ isAdmin: false, isSuperAdmin: false, isRoot: true, roleId: null });
+    });
+  });
+
+  it('is not ROOT when the server says false, even as a superadmin', async () => {
+    serve({ '/v1/user': { user: { ...ME, is_root: false } }, '/v1/team/t1/user': members(SUPERADMIN_ROLE_ID) });
+    const { result } = renderHook(() => useRole('t1'), { wrapper: TestWrapper });
+    await waitFor(() => {
+      expect(result.current.isSuperAdmin).toBe(true);
+    });
+    expect(result.current.isRoot).toBe(false);
   });
 
   it('has no role without an active team', () => {
     const fetchMock = serve({ '/v1/user': { user: ME } });
     const { result } = renderHook(() => useRole(null), { wrapper: TestWrapper });
-    expect(result.current).toEqual({ isAdmin: false, isSuperAdmin: false, roleId: null });
+    expect(result.current).toEqual({ isAdmin: false, isSuperAdmin: false, isRoot: false, roleId: null });
     expect(fetchMock.mock.calls.map(([url]) => url)).not.toContainEqual(expect.stringContaining('/v1/team/'));
   });
 });

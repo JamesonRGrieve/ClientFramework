@@ -146,7 +146,13 @@ describe('fallbackText and shownValue', () => {
 });
 
 describe('Providers with a settings catalogue', () => {
+  let signOut = (): void => undefined;
+  beforeEach(() => {
+    signOut = withSession();
+  });
+
   afterEach(() => {
+    signOut();
     vi.unstubAllGlobals();
     vi.mocked(useParams).mockReturnValue({});
   });
