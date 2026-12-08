@@ -98,7 +98,7 @@ describe('createMiddleware', () => {
     const security = await app(request('/.well-known/security.txt'));
     expect(security.headers.get('content-type')).toBe('text/plain; charset=utf-8');
     expect(await security.text()).toContain('Contact: mailto:security@example.com\n');
-    expect(await (await app(request(ROBOTS))).text()).toContain('Disallow: /team\n');
+    expect(await (await app(request(ROBOTS))).text()).toContain('Disallow: /team$\nDisallow: /team/\n');
 
     // The app's own app/robots.ts answers unless it opts in: the middleware would hide it.
     const own = createMiddleware(CONFIG, { builtinHooks: [] });

@@ -54,23 +54,38 @@ export const authHookFor = (config: Pick<ZephyrexConfig, 'server' | 'auth' | 'ex
     landingOnly: config.auth?.landingOnly ?? false,
   });
 
-/**
- * The app's private routes, refused at start unless each is a path: a request's pathname always
- * starts with '/', so an entry like 'team' would guard nothing.
- */
-function privateRoutesOf(config: Pick<ZephyrexConfig, 'auth'>): readonly string[] {
-  const routes = config.auth?.privateRoutes ?? [];
-  const bad = routes.find((route) => !route.startsWith('/'));
-  if (bad !== undefined) {
-    throw new Error(
-      `auth.privateRoutes entry ${JSON.stringify(bad)} must be a path starting with '/'; it would guard nothing.`,
-    );
-  }
-  return routes;
+/** Path prefixes that need a signed-in user: the app's `auth.privateRoutes` and each registered extension's own. */
+function privateRoutesFor({ auth, extensions = [] }: Pick<ZephyrexConfig, 'auth' | 'extensions'>): string[] {
+  return [...new Set([...(auth?.privateRoutes ?? []), ...extensions.flatMap((ext) => ext.privateRoutes ?? [])])];
 }
 
-/** The API paths a same-origin app serves, under its relative `baseUrl` ('' or '/api'). */
-const API_PATHS = ['/v1/', '/graphql'];
+/**
+ * The private routes, refused at start unless each is a path: a request's pathname always starts
+ * with '/', so an entry like 'team' would guard nothing.
+ */
+function privateRoutesOf(config: Pick<ZephyrexConfig, 'auth' | 'extensions'>): readonly string[] {
+  const sources = [
+    { from: 'auth.privateRoutes', routes: config.auth?.privateRoutes ?? [] },
+    ...(config.extensions ?? []).map((ext) => ({
+      from: `extension '${ext.name}' privateRoutes`,
+      routes: ext.privateRoutes ?? [],
+    })),
+  ];
+  for (const { from, routes } of sources) {
+    const bad = routes.find((route) => !route.startsWith('/'));
+    if (bad !== undefined) {
+      throw new Error(`${from} entry ${JSON.stringify(bad)} must be a path starting with '/'; it would guard nothing.`);
+    }
+  }
+  return privateRoutesFor(config);
+}
+
+/**
+ * The API paths a same-origin app serves, under its relative `baseUrl` ('' or '/api'): a prefix
+ * when it ends in '/', else that exact path. The server's liveness and readiness probes are exact,
+ * so `/health` and everything under it stay the app's own (the health extension's pages).
+ */
+const API_PATHS = ['/v1/', '/graphql', '/healthz', '/readyz'];
 
 /**
  * The proxy to the API for a same-origin app: `/v1/*` and `/graphql` (under a relative `baseUrl`) go
@@ -272,7 +287,7 @@ export function createMiddleware(
   const proxyTo = apiProxyFor(config);
   const pageHeaders = securityHeaders(security.headers, { production: !development });
   // The files every site is asked for, fixed when the server starts (security.txt's Expires with it).
-  const wellKnown = wellKnownFiles(security, config.auth?.privateRoutes, appUri);
+  const wellKnown = wellKnownFiles(security, privateRoutesFor(config), appUri);
   const policyFor = policyBuilder(config, security, development, upgradesInsecure(development, appUri));
 
   return async function middleware(req: NextRequest): Promise<NextResponse> {
