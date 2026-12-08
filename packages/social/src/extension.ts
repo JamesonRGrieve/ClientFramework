@@ -12,6 +12,7 @@ import { SOCIAL_PATH } from './routes';
  */
 export const socialExtension: ZephyrexClientExtension = {
   ...registered,
+  privateRoutes: [SOCIAL_PATH],
   pages: [
     { path: SOCIAL_PATH, component: PublicationsPage },
     { path: `${SOCIAL_PATH}/:publicationId`, component: PublicationPage },

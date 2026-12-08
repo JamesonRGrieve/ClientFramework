@@ -19,4 +19,8 @@ describe('rotaExtension', () => {
     expect(await view.findByRole('heading', { name: 'Nights rota' })).toBeInTheDocument();
     vi.unstubAllGlobals();
   });
+
+  it('keeps its pages behind sign-in', () => {
+    expect(rotaExtension.privateRoutes).toEqual(['/rota']);
+  });
 });

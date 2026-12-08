@@ -15,4 +15,8 @@ describe('aiPromptsExtension', () => {
     ]);
     expect(aiPromptsExtension.navItems).toEqual([{ title: 'Prompts', url: '/prompts' }]);
   });
+
+  it('keeps its pages behind sign-in', () => {
+    expect(aiPromptsExtension.privateRoutes).toEqual(['/prompts']);
+  });
 });

@@ -12,11 +12,9 @@ const CONNECTED_APPS_PRIORITY = 35;
  * the middleware sends a signed-out visitor to sign in and back, request_id and all.
  */
 export function oauthProviderExtensionAt(consentPath: string): ZephyrexClientExtension {
-  // Spread in, so it type-checks before zephyrex declares privateRoutes as well as after.
-  const privateRoutes = { privateRoutes: [consentPath] };
   return {
     ...registered,
-    ...privateRoutes,
+    privateRoutes: [consentPath],
     pages: [{ path: consentPath, component: ConsentPage }],
     managementTabs: [
       { id: 'connected-apps', label: 'Connected apps', component: ConnectedApps, priority: CONNECTED_APPS_PRIORITY },

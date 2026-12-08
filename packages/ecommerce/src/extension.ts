@@ -10,6 +10,7 @@ import { StorePage } from './StorePage';
 /** The e-commerce client extension with its pages and menu entry, for an app's `extensions`: the user's stores. */
 export const ecommerceExtension: ZephyrexClientExtension = {
   ...registered,
+  privateRoutes: [STORE_PATH],
   pages: [
     { path: STORE_PATH, component: StorePage },
     { path: ORDERS_PATH, component: OrdersPage },

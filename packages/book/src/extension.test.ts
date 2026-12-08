@@ -15,4 +15,8 @@ describe('bookExtension', () => {
     ]);
     expect(bookExtension.navItems).toEqual([{ title: 'Books', url: '/book' }]);
   });
+
+  it('keeps its pages behind sign-in', () => {
+    expect(bookExtension.privateRoutes).toEqual(['/book']);
+  });
 });

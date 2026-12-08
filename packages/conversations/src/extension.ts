@@ -8,6 +8,7 @@ import { CONVERSATIONS_PATH } from './routes';
 /** The conversations client extension with its pages and menu entry, for an app's `extensions`. */
 export const conversationsExtension: ZephyrexClientExtension = {
   ...registered,
+  privateRoutes: [CONVERSATIONS_PATH],
   pages: [
     { path: CONVERSATIONS_PATH, component: ConversationsPage },
     { path: `${CONVERSATIONS_PATH}/:conversationId`, component: ConversationPage },

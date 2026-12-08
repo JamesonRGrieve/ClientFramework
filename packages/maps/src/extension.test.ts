@@ -20,4 +20,8 @@ describe('mapsExtension', () => {
     expect(view.queryByLabelText('Add someone’s place')).toBeNull();
     vi.unstubAllGlobals();
   });
+
+  it('keeps its pages behind sign-in', () => {
+    expect(mapsExtension.privateRoutes).toEqual(['/meet']);
+  });
 });

@@ -8,6 +8,7 @@ import { CHAINS_PATH } from './routes';
 /** The AI chains client extension with its pages and menu entry, for an app's `extensions`. */
 export const aiChainsExtension: ZephyrexClientExtension = {
   ...registered,
+  privateRoutes: [CHAINS_PATH],
   pages: [
     { path: CHAINS_PATH, component: ChainsPage },
     { path: `${CHAINS_PATH}/:chainId`, component: ChainPage },

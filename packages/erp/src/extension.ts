@@ -9,6 +9,7 @@ import { ERP_PATH } from './routes';
 /** The ERP client extension with its pages and menu entry, for an app's `extensions`. */
 export const erpExtension: ZephyrexClientExtension = {
   ...registered,
+  privateRoutes: [ERP_PATH],
   pages: [
     { path: ERP_PATH, component: ErpPage },
     { path: `${ERP_PATH}/:namespace/:slug`, component: DocTypePage },
