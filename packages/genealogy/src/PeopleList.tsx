@@ -127,8 +127,9 @@ function YourTies({
     );
   }
   for (const line of relationshipLines(asSubject.data ?? [], asObject.data ?? [])) {
-    if (FAMILY_KINDS.has(line.relationships[0]?.kind ?? '') && !ties.has(line.relativeId)) {
-      ties.set(line.relativeId, line.role);
+    const { relativeId } = line;
+    if (relativeId !== null && FAMILY_KINDS.has(line.relationships[0]?.kind ?? '') && !ties.has(relativeId)) {
+      ties.set(relativeId, line.role);
     }
   }
   return children(ties);

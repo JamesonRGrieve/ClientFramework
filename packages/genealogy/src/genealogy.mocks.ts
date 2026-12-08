@@ -147,6 +147,12 @@ export function personOf(store: Store, id: string): Person {
 }
 
 /** The fields a partial body actually sets, without the ones it leaves undefined. */
+/** A tie between two recorded people, of a known kind: the only rows the server's walks follow. */
+type PersonTie = Relationship & { person_id: string; target_person_id: string; kind: string };
+const isPersonTie = (row: Relationship): row is PersonTie =>
+  row.person_id !== null && row.target_person_id !== null && row.kind !== null;
+const personTies = (store: Store): PersonTie[] => store.relationships.filter(isPersonTie);
+
 const defined = (fields: object): Record<string, unknown> =>
   Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
 
@@ -156,7 +162,7 @@ function walk(store: Store, start: string, up: boolean, roles: string[], limit: 
   let frontier = [start];
   for (let generation = 1; generation <= limit && frontier.length > 0; generation++) {
     const next: string[] = [];
-    for (const row of store.relationships) {
+    for (const row of personTies(store)) {
       const [near, far] = up ? [row.target_person_id, row.person_id] : [row.person_id, row.target_person_id];
       const followed = roles.length === 0 || (row.discriminator !== null && roles.includes(row.discriminator));
       if (row.kind === ANCESTRY && followed && frontier.includes(near) && !reached.has(far) && far !== start) {
@@ -207,13 +213,13 @@ function kinship(store: Store, a: string, b: string, roles: string[]): Kinship {
 }
 
 /** The undirected ties of `kinds` in `store`, in effect now unless `includeEnded`, as the server folds them. */
-function ties(store: Store, kinds: readonly string[], includeEnded: boolean): Map<string, Map<string, Relationship>> {
+function ties(store: Store, kinds: readonly string[], includeEnded: boolean): Map<string, Map<string, PersonTie>> {
   const now = new Date().toISOString();
-  const graph = new Map<string, Map<string, Relationship>>();
-  const link = (from: string, to: string, row: Relationship): void => {
+  const graph = new Map<string, Map<string, PersonTie>>();
+  const link = (from: string, to: string, row: PersonTie): void => {
     graph.set(from, new Map([...(graph.get(from) ?? []), [`${to}|${row.kind}|${row.discriminator ?? ''}`, row]]));
   };
-  for (const row of store.relationships) {
+  for (const row of personTies(store)) {
     const ended = row.valid_to !== null && row.valid_to <= now;
     if (kinds.includes(row.kind) && row.person_id !== row.target_person_id && (includeEnded || !ended)) {
       link(row.person_id, row.target_person_id, row);
@@ -223,15 +229,15 @@ function ties(store: Store, kinds: readonly string[], includeEnded: boolean): Ma
   return graph;
 }
 
-const otherEnd = (id: string, row: Relationship): string => (row.person_id === id ? row.target_person_id : row.person_id);
+const otherEnd = (id: string, row: PersonTie): string => (row.person_id === id ? row.target_person_id : row.person_id);
 
-function neighbours(graph: Map<string, Map<string, Relationship>>, id: string, kind?: string): string[] {
+function neighbours(graph: Map<string, Map<string, PersonTie>>, id: string, kind?: string): string[] {
   const rows = [...(graph.get(id)?.values() ?? [])].filter((row) => kind === undefined || row.kind === kind);
   return [...new Set(rows.map((row) => otherEnd(id, row)))].sort();
 }
 
 /** Everyone `start` reaches through `graph`, breadth first, with their distance. */
-function network(graph: Map<string, Map<string, Relationship>>, start: string, depth: number): Map<string, number> {
+function network(graph: Map<string, Map<string, PersonTie>>, start: string, depth: number): Map<string, number> {
   const reached = new Map<string, number>();
   let frontier = [start];
   for (let distance = 1; distance <= depth && frontier.length > 0; distance++) {
@@ -280,7 +286,7 @@ export function threePolyculesFixture(): Store {
 
 /** Each member's group once `center` is taken out, numbered from the nearest members out. */
 function groupsOf(
-  graph: Map<string, Map<string, Relationship>>,
+  graph: Map<string, Map<string, PersonTie>>,
   center: string,
   reached: Map<string, number>,
 ): Map<string, number> {
@@ -324,7 +330,7 @@ function linkedNetwork(store: Store, kinds: readonly string[], includeEnded: boo
   });
   const within = new Set([center, ...reached.keys()]);
   const drawn = new Map<string, LinkedNetwork['ties'][number]>();
-  for (const row of store.relationships) {
+  for (const row of personTies(store)) {
     if (!kinds.includes(row.kind) || !within.has(row.person_id) || !within.has(row.target_person_id)) {
       continue;
     }
