@@ -15,9 +15,17 @@ import { rootOnlyView } from '../rootOnlyView';
 
 const settingValue = (setting: RootProviderSetting): string => {
   if (!setting.set) {
-    return 'Not set';
+    return setting.optional === true ? 'Not set (optional)' : 'Not set';
   }
   return setting.secret ? 'Set (secret)' : (setting.value ?? '');
+};
+
+/** An unset required setting is a fault, in the error colour; an unset optional one is only muted, never missing. */
+const settingClass = (setting: RootProviderSetting): string => {
+  if (setting.set) {
+    return '';
+  }
+  return setting.optional === true ? 'text-muted-foreground' : 'text-destructive';
 };
 
 const HEALTH_LABELS: Record<ProviderHealth['status'], string> = {
@@ -99,7 +107,7 @@ export function RootProviderStatus(options: RootProviderStatusOptions): JSX.Elem
                   {status.settings.map((setting) => (
                     <TableRow key={setting.key}>
                       <TableCell className='font-mono'>{setting.key}</TableCell>
-                      <TableCell className={setting.set ? '' : 'text-destructive'}>{settingValue(setting)}</TableCell>
+                      <TableCell className={settingClass(setting)}>{settingValue(setting)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

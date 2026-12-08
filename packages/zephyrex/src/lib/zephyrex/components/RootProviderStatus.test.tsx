@@ -167,6 +167,28 @@ describe('RootProviderStatus', () => {
     expect(view.getByText('Configured')).toBeInTheDocument();
   });
 
+  it('shows an unset optional setting as optional and muted, an unset required one as missing', async () => {
+    serve(HTTP_OK, {
+      providers: [
+        {
+          provider: 'smtp',
+          extension: 'email',
+          configured: true,
+          settings: [
+            { key: 'SMTP_HOST', secret: false, set: false, value: null, optional: false },
+            { key: 'SMTP_REPLY_TO', secret: false, set: false, value: null, optional: true },
+          ],
+          health: null,
+        },
+      ],
+    });
+    const view = renderStatus();
+    const optional = await view.findByText('Not set (optional)');
+    expect(optional).toHaveClass('text-muted-foreground');
+    expect(optional).not.toHaveClass('text-destructive');
+    expect(view.getByText('Not set')).toHaveClass('text-destructive');
+  });
+
   it('explains that the view is root only when the server refuses', async () => {
     serve(HTTP_FORBIDDEN, { detail: 'Root only' });
     const view = renderStatus();

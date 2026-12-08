@@ -26,6 +26,8 @@ const status: RootProviderStatusResponse = {
       settings: [
         { key: 'SMTP_HOST', secret: false, set: false, value: null },
         { key: 'SMTP_PASSWORD', secret: true, set: false, value: null },
+        // Optional: unset, it reads as optional and muted, not as missing.
+        { key: 'SMTP_REPLY_TO', secret: false, set: false, value: null, optional: true },
       ],
       health: null,
     },

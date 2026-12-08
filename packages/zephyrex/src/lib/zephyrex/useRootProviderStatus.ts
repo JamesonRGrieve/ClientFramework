@@ -13,6 +13,8 @@ const RootProviderSettingSchema = z.object({
   secret: z.boolean(),
   set: z.boolean(),
   value: z.string().nullable(),
+  /** The provider works without it: unset, it is not missing. Absent from servers before 332afc3c. */
+  optional: z.boolean().optional(),
 });
 export type RootProviderSetting = z.infer<typeof RootProviderSettingSchema>;
 

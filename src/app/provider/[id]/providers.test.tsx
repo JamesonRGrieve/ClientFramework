@@ -135,6 +135,8 @@ describe('fallbackText and shownValue', () => {
     expect(fallbackText(region)).toBe('Not set: falls back to $AWS_REGION, then default us-east-1');
     expect(fallbackText(sender)).toBe('Not set');
     expect(fallbackText(null)).toBe('No longer read by this provider');
+    expect(fallbackText({ ...sender, optional: true })).toBe('Not set (optional)');
+    expect(fallbackText({ ...region, optional: true })).toBe('Not set: falls back to $AWS_REGION, then default us-east-1');
   });
 
   it('shows a secret only as set, and a plain value as it is', () => {
@@ -214,6 +216,16 @@ describe('Providers with a settings catalogue', () => {
         ],
       ]);
     });
+  });
+
+  it('marks an optional setting as optional, so unset it reads as neither missing nor required', async () => {
+    const { view } = renderSns([{ ...sender, key: 'topic_arn', description: 'SNS topic', optional: true }]);
+    const table = await view.findByRole('table', { name: 'Instance settings' });
+    await vi.waitFor(() => {
+      expect(table).toHaveTextContent('topic_arnoptionalSNS topicNot set (optional)');
+    });
+    expect(table).toHaveTextContent('sender_idNot set');
+    expect(view.getAllByText('optional')).toHaveLength(1);
   });
 
   it('enters a multi-line secret, such as a private key, in a blank text area', async () => {
