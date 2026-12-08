@@ -82,21 +82,28 @@ describe('the book API', () => {
   });
 
   it('changes a book only at the version it was loaded at', async () => {
-    const { result } = renderHook(() => useBookActions('notes'), { wrapper: TestWrapper });
+    const { result } = renderHook(() => ({ actions: useBookActions('notes'), shown: useBook('notes').data }), {
+      wrapper: TestWrapper,
+    });
     const loaded = rowOf(store.books, 'notes');
     await act(async () => {
-      await expect(result.current.update.save(loaded, { status: 'review' })).resolves.toBe(true);
+      await expect(result.current.actions.update.save(loaded, { status: 'review' })).resolves.toBe(true);
     });
     expect(rowOf(store.books, 'notes').status).toBe('review');
+    // The book shown is given the stored row.
+    expect(result.current.shown?.status).toBe('review');
     await act(async () => {
-      await expect(result.current.update.save(loaded, { genre: 'History' })).resolves.toBe(false);
+      await expect(result.current.actions.update.save(loaded, { genre: 'History' })).resolves.toBe(false);
     });
-    expect(result.current.update.conflict).toMatchObject({ mine: { genre: 'History' }, theirs: { status: 'review' } });
+    expect(result.current.actions.update.conflict).toMatchObject({
+      mine: { genre: 'History' },
+      theirs: { status: 'review' },
+    });
     expect(rowOf(store.books, 'notes').genre).toBe('Mathematics');
   });
 
   it('changes and deletes a chapter at its version, recounting its words', async () => {
-    const { result } = renderHook(() => useChapterActions('notes'), { wrapper: TestWrapper });
+    const { result } = renderHook(() => useChapterActions(), { wrapper: TestWrapper });
     const afterword = rowOf(store.chapters, 'c3');
     expect(afterword.created_at).toBe(FIXTURE_VERSION);
     await act(async () => {

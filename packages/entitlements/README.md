@@ -1,6 +1,6 @@
 # @zephyrex/entitlements
 
-The plan and its seats in a Zephyrex app, for admins: what the plan unlocks, its limits, who the
+The plan and its seats in a Zephyrex app, for whoever is signed in: what the plan unlocks, its limits, who the
 plan is shared with, and the plans for sale. It is the client half of the Zephyrex server's
 `entitlements` extension. Reading the plan to gate a feature (`useEntitlement`, `RequireFeature`)
 is zephyrex's own.
@@ -28,7 +28,8 @@ const config: ZephyrexConfig = {
 };
 ```
 
-It adds the admin-only **Plan and seats** section to the account page. Without `checkout`, the
+It adds the **Plan and seats** section to the account page, for everyone signed in: the server
+answers each caller with their own seats, and a refusal (403) reads as none. Without `checkout`, the
 plans for sale are listed with their prices and no Buy button.
 
 ## Exports

@@ -18,14 +18,16 @@ const ownName = (user: {
 
 /**
  * Asked when the user has no record of themselves yet: one press adds it, linked to their account,
- * and the page loads around it. The polycule map and the People list both start here.
+ * and the page loads around it. The polycule map and the People list both start here. A mounted list
+ * of persons takes the new record through recordApi; `onStarted` refreshes anything else the page
+ * shows around it.
  */
 export function StartWithYou({
   onStarted,
   heading = 'Start your map with you',
   description = 'You go in the middle. Then add the people you are connected to, whether they are on here or not.',
 }: {
-  onStarted: () => Promise<unknown>;
+  onStarted?: (() => Promise<unknown>) | undefined;
   heading?: string | undefined;
   description?: string | undefined;
 }): ReactElement {
@@ -41,7 +43,7 @@ export function StartWithYou({
     setProblem(null);
     try {
       await genealogyApi.createPerson(client, { name: ownName(user), linked_user_id: user.id });
-      await onStarted();
+      await onStarted?.();
     } catch (error) {
       setProblem(error instanceof Error ? error.message : 'You could not be added.');
     } finally {

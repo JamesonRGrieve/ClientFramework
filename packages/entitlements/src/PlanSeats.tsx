@@ -194,7 +194,7 @@ function Products({
 }
 
 /**
- * The account's plan and the seats it shares, for an admin: what the plan unlocks and allows, who
+ * The signed-in account's plan and the seats it shares: what the plan unlocks and allows, who
  * has a seat, and what it can be upgraded to. A seat-holder sees the plan they were given and no
  * seats of their own to share.
  */

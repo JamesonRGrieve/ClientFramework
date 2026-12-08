@@ -22,7 +22,6 @@ const byTitle = (a: Book, b: Book): number => a.title.localeCompare(b.title);
 function NewBookForm(): ReactElement {
   const client = useClient();
   const router = useRouter();
-  const { mutate: refreshBooks } = useBooks();
   const ids = { title: useId(), author: useId() };
   const [title, setTitle] = useState('');
   const [author, setAuthor] = useState('');
@@ -41,7 +40,6 @@ function NewBookForm(): ReactElement {
         title: title.trim(),
         ...(author.trim() === '' ? {} : { author: author.trim() }),
       });
-      await refreshBooks();
       router.push(bookPagePath(book.id));
     })();
     void (async (): Promise<void> => {
