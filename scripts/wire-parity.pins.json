@@ -3,5 +3,8 @@
   "auth-invitations/AnswerableInvitationSchema": "InvitationModel",
   "auth-invitations/PendingInvitationSchema": "InvitationModel",
   "calendar/ShareSchema": null,
-  "erp/DocumentSchema": null
+  "erp/DocumentSchema": null,
+  "oauth-provider/AuthorizationRedirectSchema": "AuthorizationRedirect",
+  "oauth-provider/GrantSchema": "OauthGrantModel",
+  "oauth-provider/PendingAuthorizationSchema": "PendingAuthorization"
 }
