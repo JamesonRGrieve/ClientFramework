@@ -3,11 +3,18 @@ import { within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nth } from 'zephyrex/testing';
-import { ALEX, emptyRotaStore, ME, rotaFixture, SAM } from './rota.mocks';
+import { ALEX, emptyRotaStore, ME, rotaFixture, type RotaStore, SAM } from './rota.mocks';
 import { RotaPage } from './RotaPage';
 import { renderRota } from './testing.mocks';
 
 const WEEKS = 'Nights: the next two weeks';
+
+/** Someone else's save of a cycle night after the page read it: a version the page hasn't seen. */
+function changedElsewhere(store: RotaStore, id: string, userId: string): void {
+  store.nights = store.nights.map((night) =>
+    night.id === id ? { ...night, user_id: userId, updated_at: `2026-10-02T09:00:0${id.slice(-1)}` } : night,
+  );
+}
 
 const PEOPLE = [
   { userId: ALEX, name: 'Alex' },
@@ -103,6 +110,31 @@ describe('RotaPage', () => {
       within(view.getByRole('radiogroup', { name: 'Night 1 · Mon 28 Sept' })).getByRole('radio', { name: 'Open' }),
     );
     await vi.waitFor(() => expect(store.nights.find((night) => night.day_index === 0)).toBeUndefined());
+  });
+
+  it('holds a change to a cycle night changed elsewhere beside it as it is now, until the owner decides', async () => {
+    const store = rotaFixture();
+    const view = renderRota(<RotaPage people={PEOPLE} />, store);
+    await userEvent.click(await view.findByText('The cycle'));
+    // Someone else re-saved the third night after the page read it.
+    changedElsewhere(store, 'n2', ALEX);
+    await userEvent.click(
+      within(view.getByRole('radiogroup', { name: 'Night 3 · Wed 30 Sept' })).getByRole('radio', { name: 'Sam' }),
+    );
+    expect(await view.findByText('Someone changed this after you opened it')).toBeInTheDocument();
+    expect(view.getByText('Yours: Sam')).toBeInTheDocument();
+    expect(view.getByText('Current: Alex')).toBeInTheDocument();
+    expect(store.nights.find((night) => night.id === 'n2')?.user_id).toBe(ALEX);
+    await userEvent.click(view.getByRole('button', { name: 'Save merged' }));
+    await vi.waitFor(() => expect(store.nights.find((night) => night.id === 'n2')?.user_id).toBe(SAM));
+
+    // Then gave the first to Sam, after the page read the rota again.
+    changedElsewhere(store, 'n0', SAM);
+    await userEvent.click(
+      within(view.getByRole('radiogroup', { name: 'Night 1 · Mon 28 Sept' })).getByRole('radio', { name: 'Open' }),
+    );
+    await userEvent.click(await view.findByRole('button', { name: 'Leave it open anyway' }));
+    await vi.waitFor(() => expect(store.nights.find((night) => night.id === 'n0')).toBeUndefined());
   });
 
   it('says so when the person a night goes to can no longer be seen, and leaves it open', async () => {
