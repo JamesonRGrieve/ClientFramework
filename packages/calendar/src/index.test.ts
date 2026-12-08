@@ -13,6 +13,7 @@ describe('@zephyrex/calendar', () => {
         'CALENDARS_ENDPOINT',
         'CALENDAR_SERVICES',
         'FreeTimeSchema',
+        'STALE_ACCOUNT',
         'STALE_SHARE',
         'calendarApi',
         'calendarExtension',
