@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation.js';
 import { type ReactNode, useState } from 'react';
 import { buttonVariants } from '../../../../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../../../components/ui/card';
+import { LoadProblem } from '../../../../../components/ui/load-problem';
 import { ProblemText } from '../../../../../components/ui/problem-text';
 import { useTeams } from '../../../hooks';
 import { DEFAULT_AUTH_PATH } from '../../../authPath';
@@ -26,9 +27,15 @@ export type ManageProps = {
   sections?: ReactNode;
 };
 
-/** The teams the user belongs to; nothing for someone in none (most apps have no teams to join). */
+/**
+ * The teams the user belongs to; nothing for someone in none (most apps have no teams to join), and
+ * nothing until they have loaded. A read that failed says so, rather than passing for none.
+ */
 function Teams(): ReactNode {
-  const { data: teams = [] } = useTeams();
+  const { data: teams = [], error, mutate } = useTeams();
+  if (error !== undefined) {
+    return <LoadProblem what='your teams' error={error} onRetry={mutate} />;
+  }
   if (teams.length === 0) {
     return null;
   }

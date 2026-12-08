@@ -9,6 +9,7 @@ import { TestWrapper, testConfig, wrapperWith } from '@/testing/TestWrapper';
 
 const HTTP_OK = 200;
 const HTTP_UNAUTHORIZED = 401;
+const HTTP_FORBIDDEN = 403;
 const PROFILE = { id: 'u1', email: 'ada@example.com', first_name: 'Ada', last_name: 'Lovelace', timezone: 'Europe/London' };
 
 const YOUR_TEAMS = 'Your teams';
@@ -171,6 +172,19 @@ describe('Manage', () => {
     expect(view.getByRole('combobox', { name: 'Timezone' })).toHaveValue('');
     expect(view.getByRole('button', { name: `Use this device’s timezone (${detectTimezone()})` })).toBeInTheDocument();
     expect(fetchMock.mock.calls.filter(([, init]) => (init?.method ?? 'GET') !== 'GET')).toEqual([]);
+  });
+
+  it('says the teams could not be loaded, rather than leaving them out as if there were none', async () => {
+    serve({ ...ACCOUNT, '/v1/team': { status: HTTP_FORBIDDEN, body: { detail: 'Not allowed to list teams' } } });
+    const view = render(
+      <TestWrapper>
+        <Manage heading='Your account' />
+      </TestWrapper>,
+    );
+    const problem = await view.findByRole('alert');
+    expect(problem).toHaveTextContent('Your teams could not be loaded.');
+    expect(problem).toHaveTextContent('Not allowed to list teams');
+    expect(view.queryByRole('list', { name: YOUR_TEAMS })).toBeNull();
   });
 
   it('says why the account could not be loaded', async () => {
