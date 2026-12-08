@@ -14,6 +14,7 @@ const PLAN_PRIORITY = 80;
  * the plans for sale can be bought there; without it they are listed with their prices.
  */
 export function entitlementsExtension({ checkout }: { checkout?: Checkout } = {}): ZephyrexClientExtension {
+  // biome-ignore lint/correctness/noComponentHookFactories: Created once per call of this config-time factory, not per render, so its identity is stable.
   const PlanSection = (): ReactElement => createElement(PlanSeats, checkout === undefined ? {} : { checkout });
   return {
     ...registered,

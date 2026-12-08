@@ -22,6 +22,7 @@ export const STRIPE_CSP_ADDITIONS = {
  * hosts into the app's Content-Security-Policy.
  */
 export function paymentExtension(pricingTable: StripePricingTable = {}): ZephyrexClientExtension {
+  // biome-ignore lint/correctness/noComponentHookFactories: Created once per call of this config-time factory, not per render, so its identity is stable.
   const SubscribePage = (): ReactElement => createElement(Subscribe, pricingTable);
   return {
     ...registered,

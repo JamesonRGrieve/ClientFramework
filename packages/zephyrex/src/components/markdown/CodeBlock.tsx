@@ -199,7 +199,7 @@ export default function CodeBlock({
     clone.querySelectorAll('.react-syntax-highlighter-line-number').forEach((el) => {
       el.remove();
     });
-    return clone.innerText;
+    return clone.textContent;
   };
 
   const copyCode = (): void => {
