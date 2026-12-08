@@ -2,7 +2,7 @@
 'use client';
 
 import type { JSX } from 'react';
-import type { ReadinessCheck } from 'zephyrex/api';
+import { ApiError, type ReadinessCheck } from 'zephyrex/api';
 import { SidebarPage } from 'zephyrex/components/appwrapper/src/SidebarPage';
 import { useHealth, useLiveness, useReadiness } from 'zephyrex/hooks/api';
 import { Badge } from 'zephyrex/ui/badge';
@@ -21,6 +21,14 @@ const stateBadgeVariant = (status?: string): 'default' | 'destructive' | 'second
   return 'destructive';
 };
 
+/** The health detail's badge: a server that does not serve it (404) leaves it unavailable, not failed. */
+const healthLabel = (error: Error | undefined, status: string | undefined): string => {
+  if (error instanceof ApiError && error.isNotFound()) {
+    return 'UNAVAILABLE';
+  }
+  return error ? 'ERROR' : (status ?? '...');
+};
+
 export default function HealthPage(): JSX.Element {
   const health = useHealth();
   const liveness = useLiveness();
@@ -31,10 +39,8 @@ export default function HealthPage(): JSX.Element {
       <div className='grid grid-cols-1 gap-4 p-4 md:grid-cols-3'>
         <Card>
           <CardHeader className='flex flex-row items-center justify-between'>
-            <CardTitle className='text-sm font-medium'>/health</CardTitle>
-            <Badge variant={stateBadgeVariant(health.data?.status)}>
-              {health.error ? 'ERROR' : (health.data?.status ?? '...')}
-            </Badge>
+            <CardTitle className='text-sm font-medium'>/v1/health</CardTitle>
+            <Badge variant={stateBadgeVariant(health.data?.status)}>{healthLabel(health.error, health.data?.status)}</Badge>
           </CardHeader>
           <CardContent className='text-xs text-muted-foreground'>App-level liveness</CardContent>
         </Card>
