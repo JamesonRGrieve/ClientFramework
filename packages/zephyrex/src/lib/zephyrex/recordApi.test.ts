@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { z } from 'zod';
 import { ApiError, etagOf, type JsonValue, StaleWriteError, ZephyrexClient } from './client';
 import { recordApi } from './recordApi';
@@ -122,5 +122,26 @@ describe('recordApi', () => {
   it('rejects an answer that is not the row in its envelope', async () => {
     answer(HTTP_OK, { subscription: row });
     await expect(subscriptions.create(client, { target_url: row.target_url, active: true })).rejects.toThrow();
+  });
+});
+
+describe('recordApi types', () => {
+  it('takes on update what a write may send: write-only fields in, read-only ones out', () => {
+    // A recovery answer is written but never read back, so it is not part of the row as read.
+    const withSecret = recordApi<Row, { target_url: string; active: boolean; recovery_answer: string }>({
+      endpoint: ENDPOINT,
+      resource: 'webhook_subscription',
+      schema: RowSchema,
+    });
+    expect(withSecret.path('a/b')).toBe(`${ENDPOINT}/a%2Fb`);
+    expectTypeOf(withSecret.update)
+      .parameter(2)
+      .toEqualTypeOf<{ target_url?: string; active?: boolean; recovery_answer?: string }>();
+    expectTypeOf(subscriptions.update).parameter(2).not.toHaveProperty('created_at');
+    // With no write shape given, an update is any part of the row as read, as before.
+    expectTypeOf(recordApi<Row>)
+      .returns.toHaveProperty('update')
+      .parameter(2)
+      .toEqualTypeOf<Partial<Row>>();
   });
 });
