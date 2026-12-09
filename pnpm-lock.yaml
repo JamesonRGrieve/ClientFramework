@@ -24,7 +24,7 @@ importers:
         version: 9.6.0(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@playwright/test@1.65.2(zod@4.6.7))(@types/node@24.19.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)(typescript@6.0.3)(webpack@5.113.0(@swc/core@1.16.30(@swc/helpers@0.5.24))(clean-css@5.3.3)(esbuild@0.28.2)(html-minifier-terser@6.1.0)(lightningcss@1.33.0)(postcss@8.5.34)(sharp@0.35.6(@types/node@24.19.4)))
       '@zephyrex/auth':
         specifier: file:../auth
-        version: file:../auth(@sinclair/typebox@0.34.52)(@standard-schema/spec@1.1.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ajv@8.20.0)(joi@17.13.9)(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@playwright/test@1.65.2(zod@4.6.7))(@types/node@24.19.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+        version: file:../auth(@sinclair/typebox@0.34.52)(@standard-schema/spec@1.1.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(joi@17.13.9)(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@playwright/test@1.65.2(zod@4.6.7))(@types/node@24.19.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       '@zephyrex/observability':
         specifier: workspace:*
         version: link:packages/observability
@@ -649,7 +649,7 @@ importers:
         version: 14.6.14(@testing-library/dom@10.4.2)
       '@zephyrex/auth':
         specifier: file:../../../auth
-        version: file:../auth(@sinclair/typebox@0.34.52)(@standard-schema/spec@1.1.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ajv@8.20.0)(joi@17.13.9)(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@playwright/test@1.65.2(zod@4.6.7))(@types/node@24.19.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+        version: file:../auth(@sinclair/typebox@0.34.52)(@standard-schema/spec@1.1.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(joi@17.13.9)(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@playwright/test@1.65.2(zod@4.6.7))(@types/node@24.19.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -1731,7 +1731,7 @@ importers:
         version: 14.6.14(@testing-library/dom@10.4.2)
       '@zephyrex/auth':
         specifier: file:../../../auth
-        version: file:../auth(@sinclair/typebox@0.34.52)(@standard-schema/spec@1.1.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ajv@8.20.0)(joi@17.13.9)(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@playwright/test@1.65.2(zod@4.6.7))(@types/node@24.19.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+        version: file:../auth(@sinclair/typebox@0.34.52)(@standard-schema/spec@1.1.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(joi@17.13.9)(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@playwright/test@1.65.2(zod@4.6.7))(@types/node@24.19.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       msw:
         specifier: ^3.0.10
         version: 3.0.10(@types/node@24.19.4)(supports-color@8.1.1)(typescript@6.0.3)(vite@7.3.8(@types/node@24.19.4)(jiti@2.7.0)(lightningcss@1.33.0)(terser@5.51.4)(yaml@2.9.1))
@@ -1896,7 +1896,7 @@ importers:
         version: 9.3.1(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@zephyrex/auth':
         specifier: file:../../../auth
-        version: file:../auth(@sinclair/typebox@0.34.52)(@standard-schema/spec@1.1.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ajv@8.20.0)(joi@17.13.9)(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@playwright/test@1.65.2(zod@4.6.7))(@types/node@24.19.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+        version: file:../auth(@sinclair/typebox@0.34.52)(@standard-schema/spec@1.1.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(joi@17.13.9)(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@playwright/test@1.65.2(zod@4.6.7))(@types/node@24.19.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -14579,11 +14579,12 @@ snapshots:
       d3-selection: 3.0.1
       d3-zoom: 3.0.1
 
-  '@zephyrex/auth@file:../auth(@sinclair/typebox@0.34.52)(@standard-schema/spec@1.1.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ajv@8.20.0)(joi@17.13.9)(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@playwright/test@1.65.2(zod@4.6.7))(@types/node@24.19.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)':
+  '@zephyrex/auth@file:../auth(@sinclair/typebox@0.34.52)(@standard-schema/spec@1.1.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(joi@17.13.9)(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@playwright/test@1.65.2(zod@4.6.7))(@types/node@24.19.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)':
     dependencies:
       '@hookform/resolvers': 5.9.2(@sinclair/typebox@0.34.52)(@standard-schema/spec@1.1.0)(ajv@8.20.0)(joi@17.13.9)(react-hook-form@7.93.0(@types/react@19.3.3)(react@19.3.1))(zod@4.6.7)
       '@jgrieve/forms': file:../dynamic-form(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-dialog': 1.3.4(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      ajv: 8.20.0
       class-variance-authority: 0.7.1
       clsx: 2.1.1
       cookies-next: 6.2.0(next@16.5.1(@babel/core@7.29.17(supports-color@8.1.1))(@playwright/test@1.65.2(zod@4.6.7))(@types/node@24.19.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
@@ -14604,7 +14605,6 @@ snapshots:
       - '@types/react-dom'
       - '@typeschema/main'
       - '@vinejs/vine'
-      - ajv
       - ajv-errors
       - ajv-formats
       - arktype
