@@ -26,6 +26,8 @@ const status: RootProviderStatusResponse = {
       settings: [
         { key: 'SMTP_HOST', secret: false, set: false, value: null },
         { key: 'SMTP_PASSWORD', secret: true, set: false, value: null },
+        // Optional: unset, it reads as optional and muted, not as missing.
+        { key: 'SMTP_REPLY_TO', secret: false, set: false, value: null, optional: true },
       ],
       health: null,
     },
@@ -82,6 +84,58 @@ export const NotRoot: Story = {
 export const SecretVaultHealth: Story = {
   args: { extension: 'secret_vault', health: true },
   parameters: { msw: { handlers: [http.get(statusRoute, () => HttpResponse.json(vaultStatus))] } },
+};
+
+/**
+ * A provider the environment hasn't set up, beside a healthy one: "Not configured" once, in the header's colour. Its
+ * health check says not_configured too, but the health line adds no second badge.
+ */
+export const NotConfiguredHealth: Story = {
+  args: { extension: 'secret_vault', health: true },
+  parameters: {
+    msw: {
+      handlers: [
+        http.get(statusRoute, () =>
+          HttpResponse.json({
+            providers: [
+              ...vaultStatus.providers.slice(0, 1),
+              {
+                provider: 'aws_secrets_manager',
+                extension: 'secret_vault',
+                configured: false,
+                settings: [{ key: 'AWS_REGION', secret: false, set: false, value: null }],
+                health: { status: 'not_configured', detail: '' },
+              },
+            ],
+          } satisfies RootProviderStatusResponse),
+        ),
+      ],
+    },
+  },
+};
+
+/** A configured provider whose own check says not_configured: the neutral badge on its health line, with the detail. */
+export const ConfiguredButCheckNotConfigured: Story = {
+  args: { extension: 'secret_vault', health: true },
+  parameters: {
+    msw: {
+      handlers: [
+        http.get(statusRoute, () =>
+          HttpResponse.json({
+            providers: [
+              {
+                provider: 'openbao',
+                extension: 'secret_vault',
+                configured: true,
+                settings: [],
+                health: { status: 'not_configured', detail: 'no mount yet' },
+              },
+            ],
+          } satisfies RootProviderStatusResponse),
+        ),
+      ],
+    },
+  },
 };
 
 export const NoProviders: Story = {

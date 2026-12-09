@@ -69,7 +69,11 @@ export function fallbackText(spec: ProviderSettingSpec | null): string {
     ...(spec.env === null || spec.env === undefined || spec.env === '' ? [] : [`$${spec.env}`]),
     ...(spec.default === null || spec.default === undefined ? [] : [`default ${String(spec.default)}`]),
   ];
-  return fallbacks.length === 0 ? 'Not set' : `Not set: falls back to ${fallbacks.join(', then ')}`;
+  if (fallbacks.length > 0) {
+    return `Not set: falls back to ${fallbacks.join(', then ')}`;
+  }
+  // The provider works without an optional setting: unset, it is not missing.
+  return spec.optional === true ? 'Not set (optional)' : 'Not set';
 }
 
 /** What the table shows for a row's value: a secret only says whether it is set. */
@@ -100,6 +104,7 @@ function SettingRow({
         <label htmlFor={inputId} className='font-mono'>
           {row.key}
         </label>
+        {row.spec?.optional === true && <span className='ml-2 text-xs text-muted-foreground'>optional</span>}
         {row.spec?.description !== null && row.spec?.description !== undefined && (
           <p className='text-xs text-muted-foreground'>{row.spec.description}</p>
         )}

@@ -15,22 +15,45 @@ import { rootOnlyView } from '../rootOnlyView';
 
 const settingValue = (setting: RootProviderSetting): string => {
   if (!setting.set) {
-    return 'Not set';
+    return setting.optional === true ? 'Not set (optional)' : 'Not set';
   }
   return setting.secret ? 'Set (secret)' : (setting.value ?? '');
 };
 
-const HEALTH_LABELS: Record<ProviderHealth['status'], string> = { ok: 'Healthy', degraded: 'Degraded', down: 'Down' };
-const HEALTH_VARIANTS: Record<ProviderHealth['status'], 'default' | 'secondary' | 'destructive'> = {
+/** An unset required setting is a fault, in the error colour; an unset optional one is only muted, never missing. */
+const settingClass = (setting: RootProviderSetting): string => {
+  if (setting.set) {
+    return '';
+  }
+  return setting.optional === true ? 'text-muted-foreground' : 'text-destructive';
+};
+
+const HEALTH_LABELS: Record<ProviderHealth['status'], string> = {
+  ok: 'Healthy',
+  degraded: 'Degraded',
+  down: 'Down',
+  not_configured: 'Not configured',
+};
+/** A provider not set up is no fault: a neutral outline, never the warning or the error colour. */
+const HEALTH_VARIANTS: Record<ProviderHealth['status'], 'default' | 'secondary' | 'destructive' | 'outline'> = {
   ok: 'default',
   degraded: 'secondary',
   down: 'destructive',
+  not_configured: 'outline',
 };
 
-function HealthLine({ health }: { health: ProviderHealth }): JSX.Element {
+/**
+ * The provider's health check. A provider that isn't configured and whose check says so too gets no badge here: the
+ * card's header already says "Not configured" in its own colour, and a second badge would read as a second problem.
+ */
+function HealthLine({ health, configured }: { health: ProviderHealth; configured: boolean }): JSX.Element | null {
+  const saidInHeader = health.status === 'not_configured' && !configured;
+  if (saidInHeader && health.detail === '') {
+    return null;
+  }
   return (
     <p className='mb-3 flex items-center gap-2 text-sm'>
-      <Badge variant={HEALTH_VARIANTS[health.status]}>{HEALTH_LABELS[health.status]}</Badge>
+      {saidInHeader ? null : <Badge variant={HEALTH_VARIANTS[health.status]}>{HEALTH_LABELS[health.status]}</Badge>}
       {health.detail === '' ? null : <span className='text-muted-foreground'>{health.detail}</span>}
     </p>
   );
@@ -69,7 +92,7 @@ export function RootProviderStatus(options: RootProviderStatusOptions): JSX.Elem
             </Badge>
           </CardHeader>
           <CardContent>
-            {status.health === null ? null : <HealthLine health={status.health} />}
+            {status.health === null ? null : <HealthLine health={status.health} configured={status.configured} />}
             {status.settings.length === 0 ? (
               <p className='text-sm text-muted-foreground'>Reads no environment settings.</p>
             ) : (
@@ -84,7 +107,7 @@ export function RootProviderStatus(options: RootProviderStatusOptions): JSX.Elem
                   {status.settings.map((setting) => (
                     <TableRow key={setting.key}>
                       <TableCell className='font-mono'>{setting.key}</TableCell>
-                      <TableCell className={setting.set ? '' : 'text-destructive'}>{settingValue(setting)}</TableCell>
+                      <TableCell className={settingClass(setting)}>{settingValue(setting)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

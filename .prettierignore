@@ -20,3 +20,5 @@ public/worker-*.js
 # msw's generated mock worker, served only by Storybook
 **/.storybook/public/
 packages/zephyrex/src/components/appwrapper/
+# Vendored byte for byte from server-framework (its sha256 is pinned in echo.cases.test.ts)
+packages/zephyrex/src/lib/text/echo_cases.json
