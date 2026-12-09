@@ -55,9 +55,9 @@ describe('x509Api', () => {
     const client = serve({ ...x509Fixture(), issuedToday: MAX_ISSUANCES_PER_DAY });
     const refusal = issueCertificate(client, TEST_CSR);
     await expect(refusal).rejects.toBeInstanceOf(RateLimitError);
-    await expect(refusal.catch((error: unknown) => x509Problem(error, 'x'))).resolves.toBe(
-      'At most 10 certificates are issued per user per day',
-    );
+    await expect(refusal).rejects.toMatchObject({
+      body: JSON.stringify({ detail: 'At most 10 certificates are issued per user per day' }),
+    });
   });
 
   it('revokes a certificate as loaded, with the reason given', async () => {

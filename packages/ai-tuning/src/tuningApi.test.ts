@@ -36,6 +36,7 @@ const HTTP_NOT_FOUND = 404;
 const HTTP_TOO_MANY = 429;
 const HTTP_BAD_GATEWAY = 502;
 const FORBIDDEN = 'not yours';
+const ANY_DETAIL = '{"detail":"x"}';
 
 describe('the fine-tuning API', () => {
   let store = tuningFixture();
@@ -120,15 +121,15 @@ describe('the fine-tuning API', () => {
   });
 
   it('words the provider’s failures: its limit, a refused key, any other failure, and a refusal', () => {
-    expect(tuningProblem(new ApiError(HTTP_TOO_MANY, '{"detail":"x"}'), FORBIDDEN)).toMatch(/^The provider is limiting/);
-    expect(tuningProblem(new RateLimitError(0, '{"detail":"x"}'), FORBIDDEN)).toMatch(/^The provider is limiting/);
+    expect(tuningProblem(new ApiError(HTTP_TOO_MANY, ANY_DETAIL), FORBIDDEN)).toMatch(/^The provider is limiting/);
+    expect(tuningProblem(new RateLimitError(0, ANY_DETAIL), FORBIDDEN)).toMatch(/^The provider is limiting/);
     expect(tuningProblem(new ApiError(HTTP_BAD_GATEWAY, JSON.stringify({ detail: KEY_REFUSED })), FORBIDDEN)).toMatch(
       /^The provider refused this account’s API key/,
     );
     expect(tuningProblem(new ApiError(HTTP_BAD_GATEWAY, '{"detail":"timeout"}'), FORBIDDEN)).toMatch(
       /^The provider could not be reached/,
     );
-    expect(tuningProblem(new ApiError(HTTP_FORBIDDEN, '{"detail":"x"}'), FORBIDDEN)).toBe(FORBIDDEN);
+    expect(tuningProblem(new ApiError(HTTP_FORBIDDEN, ANY_DETAIL), FORBIDDEN)).toBe(FORBIDDEN);
     expect(tuningProblem(new ApiError(HTTP_NOT_FOUND, '{"detail":"No such model"}'), FORBIDDEN)).toBe('No such model');
     expect(tuningProblem(new Error('offline'), FORBIDDEN)).toBe('offline');
   });

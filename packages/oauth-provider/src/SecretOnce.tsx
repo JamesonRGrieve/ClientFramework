@@ -43,8 +43,8 @@ export function SecretOnce({
             </Button>
           </div>
           <p className='text-sm text-muted-foreground'>
-            Copy the secret now and keep it in the app’s configuration: it will not be shown again. Lost, it can only
-            be replaced.
+            Copy the secret now and keep it in the app’s configuration: it will not be shown again. Lost, it can only be
+            replaced.
           </p>
         </div>
       )}
