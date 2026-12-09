@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
 import { http, HttpResponse } from 'msw';
-import { StepUpProvider } from 'zephyrex';
-import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
+import { STORY_CONFIG, TestWrapper, withSignedIn } from 'zephyrex/testing';
 import { API_KEYS_ENDPOINT, type ApiKey, ApiKeys } from './ApiKeys';
 
 const listing = (keys: ApiKey[]) => ({
@@ -18,11 +17,14 @@ const meta: Meta<typeof ApiKeys> = {
   component: ApiKeys,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },
-  // ZephyrexApp puts every page under a StepUpProvider; a story has to supply its own.
+  // Under ZephyrexApp, as a page is: its StepUpProvider needs the AuthServerProvider it mounts too.
   decorators: [
-    (Story) => <StepUpProvider methods={{ password: true, passkey: false, oauthProviders: [] }}>{Story()}</StepUpProvider>,
+    (Story) => (
+      <TestWrapper config={STORY_CONFIG}>
+        <Story />
+      </TestWrapper>
+    ),
     withSignedIn,
-    withZephyrexApi,
   ],
 };
 export default meta;
