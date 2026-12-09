@@ -9,6 +9,11 @@ const MS_PER_DAY = 86_400_000;
 const DAYS_PER_YEAR = 365;
 const COOKIE_MAX_AGE_MS = DAYS_PER_YEAR * MS_PER_DAY;
 
+// Module-level, so a caller that passes neither gets the same functions every render and the effect
+// below runs only when the choice changes, not on every render.
+const unchanged = (value: string): string => value;
+const always = (): boolean => true;
+
 interface CookiePreferenceOptions {
   cookieName: string;
   defaults: string[];
@@ -24,27 +29,39 @@ interface CookiePreferenceResult {
   setCurrent: (value: string) => void;
 }
 
+/**
+ * A choice among `defaults`, kept in a cookie and shown as a class on the body or html element.
+ * The cookie is the browser's to change, so a value that is not one of the options is ignored: it
+ * would otherwise become a class (one with a space throws in classList.add). Setting a value that is
+ * not an option changes nothing.
+ */
 export function useCookiePreference({
   cookieName,
   defaults,
   initialValue,
   target = 'body',
-  normalize = (v: string): string => v,
-  shouldAddClass = (): boolean => true,
+  normalize = unchanged,
+  shouldAddClass = always,
 }: CookiePreferenceOptions): CookiePreferenceResult {
   const [options] = useState(() => Array.from(new Set([...defaults])));
 
   const [current, setCurrentRaw] = useState(() => {
-    const raw = getCookie(cookieName) ?? initialValue ?? defaults.at(0) ?? '';
-    return normalize(raw);
+    const stored = getCookie(cookieName);
+    const chosen = stored === undefined ? undefined : normalize(stored);
+    if (chosen !== undefined && options.includes(chosen)) {
+      return chosen;
+    }
+    return normalize(initialValue ?? defaults.at(0) ?? '');
   });
 
   const setCurrent = useCallback(
     (value: string) => {
       const normalized = normalize(value);
-      setCurrentRaw(normalized);
+      if (options.includes(normalized)) {
+        setCurrentRaw(normalized);
+      }
     },
-    [normalize],
+    [normalize, options],
   );
 
   useEffect(() => {
