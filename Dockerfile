@@ -3,7 +3,7 @@
 # unprivileged user. The build needs @zephyrex/auth, @jgrieve/forms and zod2gql from the registry,
 # so it works once they are published and pnpm-workspace.yaml's sibling overrides are removed.
 ARG NODE_IMAGE=node:24.17.0-alpine
-ARG PNPM_VERSION=11.1.1
+ARG PNPM_VERSION=12.26.0
 
 FROM ${NODE_IMAGE} AS builder
 ARG PNPM_VERSION
