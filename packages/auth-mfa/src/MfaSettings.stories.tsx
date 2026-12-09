@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
 import { http, HttpResponse } from 'msw';
+import { StepUpProvider } from 'zephyrex';
 import { withSignedIn, withZephyrexApi } from 'zephyrex/testing';
 import { MFA_ENDPOINT, type MfaMethod } from './mfaApi';
 import { MfaSettings } from './MfaSettings';
@@ -29,7 +30,12 @@ const meta: Meta<typeof MfaSettings> = {
   component: MfaSettings,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },
-  decorators: [withSignedIn, withZephyrexApi],
+  // ZephyrexApp puts every page under a StepUpProvider; a story has to supply its own.
+  decorators: [
+    (Story) => <StepUpProvider methods={{ password: true, passkey: false, oauthProviders: [] }}>{Story()}</StepUpProvider>,
+    withSignedIn,
+    withZephyrexApi,
+  ],
 };
 export default meta;
 
