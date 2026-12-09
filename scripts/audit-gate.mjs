@@ -124,7 +124,10 @@ function printBlock(heading, lines) {
 function reportUnreadable(audit, hasUnexplained) {
   const why = (audit.error?.message ?? `${audit.stderr}${audit.stdout}`).trim().split('\n').slice(0, 5);
   const warnOnly = process.env.AUDIT_WARN_ONLY === '1';
-  printBlock(`[audit-gate] ${warnOnly ? 'WARN' : 'FAIL'}: pnpm audit gave no report (exit ${audit.status ?? audit.signal}):`, why);
+  printBlock(
+    `[audit-gate] ${warnOnly ? 'WARN' : 'FAIL'}: pnpm audit gave no report (exit ${audit.status ?? audit.signal}):`,
+    why,
+  );
   if (hasUnexplained) {
     return 1;
   }
