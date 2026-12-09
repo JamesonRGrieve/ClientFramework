@@ -119,7 +119,8 @@ export const Loading: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('heading', { level: 1, name: 'Team management' })).toBeInTheDocument();
-    await expect(canvas.getByText('Loading…')).toBeInTheDocument();
+    // The heading shows while the team itself loads too ("Loading the team…"): wait for the members' own.
+    await expect(await canvas.findByText('Loading…')).toBeInTheDocument();
   },
 };
 
