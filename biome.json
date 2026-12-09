@@ -5,6 +5,8 @@
     "includes": [
       "src/**",
       "packages/*/src/**",
+      "scripts/**",
+      "packages/zephyrex/gates/**",
       "!**/node_modules",
       "!**/dist",
       "!**/.next",
