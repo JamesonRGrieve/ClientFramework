@@ -673,6 +673,17 @@ config.push(
       'import/extensions': ['warn', 'never', { pattern: { mjs: 'always' }, checkTypeImports: false }],
     },
   },
+  {
+    // The build scripts, the ratchets and their tests read and write paths built from the repo
+    // tree or the script's own temp dir, never from input; and the commands a ratchet runs come
+    // from that ratchet's own constants. Both rules guard against input these files never take,
+    // so they are off here and stay on everywhere else (Zephyrex Client, 2026-12-09).
+    files: [...NODE_FILES, 'scripts/**/*.test.ts'],
+    rules: {
+      'security/detect-non-literal-fs-filename': 'off',
+      'security/detect-child-process': 'off',
+    },
+  },
 );
 
 export default config;
