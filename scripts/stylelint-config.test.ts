@@ -2,17 +2,21 @@
 // The stylelint config (.stylelintrc.json) accepts Tailwind v4's own syntax, which the standard
 // rules read as defects: a --theme() call in a media query, and declarations nested in @media
 // inside an @utility (zephyrex.css's container utility). Both rules still catch the real defect.
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import stylelint from 'stylelint';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = resolve(__dirname, '..');
-const config = JSON.parse(readFileSync(resolve(ROOT, '.stylelintrc.json'), 'utf8'));
+const CONFIG_FILE = resolve(ROOT, '.stylelintrc.json');
 
 /** The rules stylelint reports for this stylesheet under the repo's config. */
 async function rules(code: string): Promise<string[]> {
-  const { results } = await stylelint.lint({ code, config, configBasedir: ROOT, codeFilename: resolve(ROOT, 'check.css') });
+  const { results } = await stylelint.lint({
+    code,
+    configFile: CONFIG_FILE,
+    configBasedir: ROOT,
+    codeFilename: resolve(ROOT, 'check.css'),
+  });
   return results.flatMap((result) => result.warnings.map((warning) => warning.rule));
 }
 

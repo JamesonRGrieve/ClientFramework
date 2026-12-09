@@ -16,7 +16,7 @@
  *
  * Output: prints the count to stdout. Writes .animation-coverage.json.
  */
-import { readdirSync, readFileSync, writeFileSync, existsSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { SOURCE_ROOTS } from './source-roots.mjs';
 
@@ -62,7 +62,7 @@ for (const path of sources) {
   const text = readFileSync(path, 'utf8');
   const inFile = {
     keyframes: (text.match(/@keyframes\s+[\w-]+/g) ?? []).length,
-    declarations: (text.match(/^\s*animation(?:-[a-z-]+)?\s*:/gm) ?? []).length,
+    declarations: (text.match(/^\s*animation(?=[\s:-])[a-z-]*\s*:/gm) ?? []).length,
     themeTokens: (text.match(/--(?:animate|keyframes)-[\w-]+\s*:/g) ?? []).length,
   };
   keyframes += inFile.keyframes;

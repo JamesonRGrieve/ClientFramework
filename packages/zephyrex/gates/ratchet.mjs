@@ -67,9 +67,9 @@ function exec(command, { stderr = true, maxBuffer = MAX_BUFFER } = {}) {
 
 /** exec without blocking. */
 function execAsync(command, { stderr = true, maxBuffer = MAX_BUFFER } = {}) {
-  return new Promise((done) => {
+  return new Promise((_resolve) => {
     const child = execCallback(command, { encoding: 'utf8', maxBuffer, shell: '/bin/bash' }, (error, out, err) =>
-      done(ended(error, out ?? '', err ?? '', stderr)),
+      _resolve(ended(error, out ?? '', err ?? '', stderr)),
     );
     child.stdin?.end();
   });
@@ -101,11 +101,14 @@ export function jobsFromEnv(name, variable, fallback) {
 export async function runPool(units, jobs, task) {
   const results = new Array(units.length);
   let next = 0;
+  // Each worker takes the next unit when its last one is done, until none are left.
   const worker = async () => {
-    while (next < units.length) {
-      const index = next++;
-      results[index] = await task(units[index], index);
+    if (next >= units.length) {
+      return;
     }
+    const index = next++;
+    results[index] = await task(units[index], index);
+    await worker();
   };
   await Promise.all(Array.from({ length: Math.min(jobs, units.length) }, worker));
   return results;
@@ -130,6 +133,10 @@ export function concurrencyFromEnv(name, variable, fallback) {
   return fail(name, [`${variable} must be a worker count, auto or off; got "${value}".`], 2);
 }
 
+let reports = 0;
+/** A temp path for one report; a counter keeps runs in one process apart. */
+const reportPath = (name) => resolve(tmpdir(), `zephyrex-gates-${name}-${process.pid}-${reports++}.json`);
+
 /**
  * Runs a tool that writes a JSON report to a file (`{out}` in `command` is replaced with a temp
  * path), and parses it. Only the file is trusted: a tool's stdout can carry other diagnostics. A
@@ -145,10 +152,6 @@ export async function runJsonReportAsync(name, command) {
   const out = reportPath(name);
   return readReport(name, out, await execAsync(command.replaceAll('{out}', `"${out}"`)));
 }
-
-let reports = 0;
-/** A temp path for one report; a counter keeps runs in one process apart. */
-const reportPath = (name) => resolve(tmpdir(), `zephyrex-gates-${name}-${process.pid}-${reports++}.json`);
 
 /** The report a tool wrote to `out`, parsed; a missing or unparsable one fails the ratchet with status 2. */
 function readReport(name, out, { printed, status, signal, silent }) {
@@ -273,10 +276,8 @@ export function parseJson(name, raw) {
 export const tscErrorLines = (output) => output.split('\n').filter((line) => /error TS\d+:/.test(line));
 
 const readBaseline = (name, path) => {
+  // A count baseline is a bare number, which JSON parses as one; the rest are JSON objects.
   const raw = readFileSync(path, 'utf8').trim();
-  if (/^-?\d+(\.\d+)?$/.test(raw)) {
-    return Number(raw);
-  }
   try {
     return JSON.parse(raw);
   } catch (error) {
@@ -320,6 +321,42 @@ function findingLines(findings, regressed) {
 }
 
 /**
+ * A graduating metric's baseline: `strict` turns true once `ceiling` says the metric is perfect and
+ * stays true; a step back from a strict ceiling fails, `--update` or not.
+ */
+function withCeiling({ name, current, prior, ceiling, what, findings, gated }) {
+  const atCeiling = ceiling(current);
+  if (prior?.strict === true && !atCeiling) {
+    fail(name, [
+      `STRICT-MODE VIOLATION: ${what} stepped back from its ceiling: ${show(current)}`,
+      ...findingLines(findings, gated),
+    ]);
+  }
+  return { ...current, strict: prior?.strict === true || atCeiling };
+}
+
+/** Each gated field's move from the baseline, as `worse` (with its keys) and `better` message parts. */
+function compareCounts({ prior, current, gated, higherIsBetter, what }) {
+  // A field the baseline lacks counts as 0.
+  const countOf = (source, key) => Number((key === undefined ? source : source?.[key]) ?? 0);
+  const worse = [];
+  const worseKeys = [];
+  const better = [];
+  for (const key of gated) {
+    const was = countOf(prior, key);
+    const now = countOf(current, key);
+    const label = key === undefined ? what : key;
+    if (higherIsBetter ? now < was : now > was) {
+      worse.push(`${label} ${was} -> ${now} (${now > was ? '+' : ''}${now - was})`);
+      worseKeys.push(key);
+    } else if (now !== was) {
+      better.push(`${label} ${was} -> ${now}`);
+    }
+  }
+  return { worse, worseKeys, better };
+}
+
+/**
  * The ratchet for one count, or several counted independently.
  *
  * @param {object} spec
@@ -354,20 +391,7 @@ export function ratchet({
   const hint = `pnpm ${script ?? `${name}:ratchet`}:update`;
   const prior = existsSync(path) ? readBaseline(name, path) : undefined;
   const gated = keys ?? [undefined];
-  // A field the baseline lacks counts as 0.
-  const valueOf = (source, key) => Number((key === undefined ? source : source?.[key]) ?? 0);
-
-  let written = current;
-  if (ceiling !== undefined) {
-    const atCeiling = ceiling(current);
-    if (prior?.strict === true && !atCeiling) {
-      fail(name, [
-        `STRICT-MODE VIOLATION: ${what} stepped back from its ceiling: ${show(current)}`,
-        ...findingLines(findings, gated),
-      ]);
-    }
-    written = { ...current, strict: prior?.strict === true || atCeiling };
-  }
+  const written = ceiling === undefined ? current : withCeiling({ name, current, prior, ceiling, what, findings, gated });
 
   if (UPDATE || prior === undefined) {
     writeFileSync(path, serialise(written), 'utf8');
@@ -375,20 +399,7 @@ export function ratchet({
     process.exit(0);
   }
 
-  const worse = [];
-  const worseKeys = [];
-  const better = [];
-  for (const key of gated) {
-    const was = valueOf(prior, key);
-    const now = valueOf(current, key);
-    const label = key === undefined ? what : key;
-    if (higherIsBetter ? now < was : now > was) {
-      worse.push(`${label} ${was} -> ${now} (${now > was ? '+' : ''}${now - was})`);
-      worseKeys.push(key);
-    } else if (now !== was) {
-      better.push(`${label} ${was} -> ${now}`);
-    }
-  }
+  const { worse, worseKeys, better } = compareCounts({ prior, current, gated, higherIsBetter, what });
   if (worse.length > 0) {
     fail(name, [
       `FAIL: ${worse.join('; ')}.`,
@@ -408,6 +419,12 @@ export function ratchet({
   }
   process.exit(0);
 }
+
+/** The categories, neither strict nor let through as new, whose count rose above the baseline's. */
+const regressedCategories = ({ counts, priorCounts, strict, passing }) =>
+  Object.keys(counts)
+    .filter((category) => !strict.has(category) && !passing.includes(category))
+    .filter((category) => counts[category] > (priorCounts[category] ?? 0));
 
 /**
  * The ratchet for a tally by category (knip's issue types, dependency-cruiser's rules). Each
@@ -471,9 +488,7 @@ export function categoryRatchet({
   }
 
   const brandNew = Object.keys(counts).filter((category) => !(category in priorCounts));
-  const regressed = Object.keys(counts)
-    .filter((category) => !strict.has(category) && !(newCategoriesPass && brandNew.includes(category)))
-    .filter((category) => counts[category] > (priorCounts[category] ?? 0));
+  const regressed = regressedCategories({ counts, priorCounts, strict, passing: newCategoriesPass ? brandNew : [] });
   if (regressed.length > 0) {
     fail(name, [
       'FAIL:',

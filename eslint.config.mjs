@@ -646,7 +646,32 @@ config.push({
   rules: mergeRules(
     Object.fromEntries(Object.entries(sourceBlock.rules).filter(([id]) => !WEB_PLUGIN.test(pluginOf(id)))),
     tsPlugin.configs['flat/disable-type-checked'].rules,
+    {
+      // Node's ESM loader resolves a relative import only by its full file name.
+      'import/extensions': ['warn', 'ignorePackages'],
+      // A scripts/ ratchet is a one-line shim that runs the gates/ module it imports.
+      'import/no-unassigned-import': ['warn', { allow: ['**/packages/zephyrex/gates/*.mjs'] }],
+    },
   ),
 });
+
+config.push(
+  {
+    // Plain JavaScript can't carry a type annotation; the .mts scripts keep these rules.
+    files: ['**/*.mjs'],
+    rules: {
+      '@typescript-eslint/explicit-function-return-type': 'off',
+      '@typescript-eslint/explicit-module-boundary-types': 'off',
+    },
+  },
+  {
+    // The scripts' own tests import the .mjs modules they test by file name, as Node needs;
+    // their imports of TypeScript source stay extensionless.
+    files: ['scripts/**/*.test.ts'],
+    rules: {
+      'import/extensions': ['warn', 'never', { mjs: 'always', checkTypeImports: false }],
+    },
+  },
+);
 
 export default config;

@@ -51,7 +51,7 @@ function walk(dir, out = []) {
 
 // Strip @theme { ... } blocks (token definitions are the destination, not a violation).
 function stripThemeBlocks(text) {
-  return text.replace(/@theme[^{]*\{[\s\S]*?\n\}/g, '');
+  return text.replace(/@theme[^{]*{[\s\S]*?\n}/g, '');
 }
 
 // Strip CSS comments to avoid false positives in docs.
@@ -65,9 +65,9 @@ function stripCustomProperties(text) {
   return text.replace(/(^|[{;\s])--[\w-]+\s*:[^;{}]*/g, '$1');
 }
 
-const COLOR_RE = /#[0-9a-fA-F]{3,8}\b|\b(?:rgb|rgba|hsl|hsla)\s*\(/g;
+const COLOR_RE = /#[\da-fA-F]{3,8}\b|\b(?:rgb|rgba|hsl|hsla)\s*\(/g;
 // Match spacing literals: <number><unit>, excluding 0 and 1px commonly-used border.
-const SPACING_RE = /(?<![\w-])(?!0(?:px|rem|em|\b))(\d+(?:\.\d+)?)(px|rem|em)\b/g;
+const SPACING_RE = /(?<![\w-])(?!0(?:px|rem|em|\b))(\d+\.\d+|\d+)(px|rem|em)\b/g;
 
 /**
  * The hard-coded colour and spacing literals in one stylesheet's text.

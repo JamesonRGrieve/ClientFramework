@@ -57,11 +57,14 @@ for (const file of modules) {
     broken.push(`${relativeName(file)}: calls a browser-only React hook but is not marked 'use client'`);
   }
 }
-for (const file of modules.filter((one) => !RUNNER_ONLY.has(relativeName(one)))) {
-  try {
-    await import(pathToFileURL(file).href);
-  } catch (error) {
-    broken.push(`${relativeName(file)}: ${error instanceof Error ? error.message.split('\n')[0] : String(error)}`);
+// Every module imports at once; each failure is listed in the modules' order.
+const importable = modules.filter((one) => !RUNNER_ONLY.has(relativeName(one)));
+const imported = await Promise.allSettled(importable.map((file) => import(pathToFileURL(file).href)));
+for (const [index, outcome] of imported.entries()) {
+  if (outcome.status === 'rejected') {
+    const error = outcome.reason;
+    const message = error instanceof Error ? error.message.split('\n')[0] : String(error);
+    broken.push(`${relativeName(importable[index])}: ${message}`);
   }
 }
 

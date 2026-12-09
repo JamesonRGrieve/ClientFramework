@@ -17,9 +17,9 @@ import { fileURLToPath } from 'node:url';
 const RATCHETS = ['typecheck', 'lint', 'biome', 'symmetry', 'important', 'js-coverage'];
 
 /** Runs one ratchet as its own process; its exit status. */
-function run(name, args) {
+function run(name, ratchetArgs) {
   const script = fileURLToPath(new URL(`./${name}-ratchet.mjs`, import.meta.url));
-  return spawnSync(process.execPath, [script, ...args], { stdio: 'inherit' }).status ?? 1;
+  return spawnSync(process.execPath, [script, ...ratchetArgs], { stdio: 'inherit' }).status ?? 1;
 }
 
 const [command, ...args] = process.argv.slice(2);

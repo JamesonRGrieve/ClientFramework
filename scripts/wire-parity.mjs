@@ -26,8 +26,8 @@ if (!openapiPath || !root || !outPath) {
   process.exit(2);
 }
 const MIN_SCORE = 0.6;
-const require = createRequire(join(root, 'package.json'));
-const { z } = await import(pathToFileURL(require.resolve('zod')).href);
+const requireFromRoot = createRequire(join(root, 'package.json'));
+const { z } = await import(pathToFileURL(requireFromRoot.resolve('zod')).href);
 
 const openapi = JSON.parse(readFileSync(openapiPath, 'utf8'));
 /** "<package>/<SchemaName>" to a server component name, or null for a response with no model. */
@@ -36,25 +36,51 @@ const components = openapi.components?.schemas ?? {};
 const refName = (ref) => ref.split('/').at(-1);
 const resolve = (schema) => (schema?.$ref ? (components[refName(schema.$ref)] ?? {}) : (schema ?? {}));
 
+/** The JSON Schema type of one enum value. */
+const enumValueType = (value) => {
+  if (value === null) {
+    return 'null';
+  }
+  return typeof value === 'number' ? 'number' : 'string';
+};
+
+/** The types a $ref allows: its enum's, or its target's (a ref already followed reads as an object). */
+function refTypes(ref, seen) {
+  const name = refName(ref);
+  if (seen.has(name)) {
+    return new Set(['object']);
+  }
+  const target = components[name];
+  return target?.enum ? new Set(target.enum.map(enumValueType)) : typesOf(target, new Set([...seen, name]));
+}
+
 /** The JSON Schema types a schema allows ("null" included), with object refs named. */
 function typesOf(schema, seen = new Set()) {
-  if (schema === undefined || schema === null || schema === true) return new Set(['any']);
-  const out = new Set();
+  if (schema === undefined || schema === null || schema === true) {
+    return new Set(['any']);
+  }
   if (schema.$ref) {
-    const name = refName(schema.$ref);
-    if (seen.has(name)) return new Set(['object']);
-    const target = components[name];
-    if (target?.enum) target.enum.forEach((v) => out.add(v === null ? 'null' : typeof v === 'number' ? 'number' : 'string'));
-    else typesOf(target, new Set([...seen, name])).forEach((t) => out.add(t));
-    return out;
+    return refTypes(schema.$ref, seen);
   }
-  for (const key of ['anyOf', 'oneOf', 'allOf']) {
-    if (Array.isArray(schema[key])) schema[key].forEach((s) => typesOf(s, seen).forEach((t) => out.add(t)));
+  const out = new Set();
+  const branches = ['anyOf', 'oneOf', 'allOf'].flatMap((key) => (Array.isArray(schema[key]) ? schema[key] : []));
+  for (const branch of branches) {
+    for (const type of typesOf(branch, seen)) {
+      out.add(type);
+    }
   }
-  if (schema.type !== undefined) [schema.type].flat().forEach((t) => out.add(t === 'integer' ? 'number' : t));
-  if (schema.const !== undefined) out.add(schema.const === null ? 'null' : typeof schema.const);
-  if (schema.enum) schema.enum.forEach((v) => out.add(v === null ? 'null' : typeof v === 'number' ? 'number' : 'string'));
-  if (schema.nullable === true) out.add('null');
+  for (const type of schema.type === undefined ? [] : [schema.type].flat()) {
+    out.add(type === 'integer' ? 'number' : type);
+  }
+  if (schema.const !== undefined) {
+    out.add(schema.const === null ? 'null' : typeof schema.const);
+  }
+  for (const value of schema.enum ?? []) {
+    out.add(enumValueType(value));
+  }
+  if (schema.nullable === true) {
+    out.add('null');
+  }
   return out.size === 0 ? new Set(['any']) : out;
 }
 
@@ -83,47 +109,54 @@ function walk(dir) {
   });
 }
 
+// zod 4 keeps a schema's definition under `_zod`, its own name, on every flavour of the library.
+// eslint-disable-next-line no-underscore-dangle -- zod's API, not a private name of this script
 const isZodObject = (value) => value?._zod?.def?.type === 'object';
 
 const clients = [];
 const importErrors = [];
 const skipped = [];
+const packageFiles = [];
 for (const pkg of readdirSync(join(root, 'packages')).sort()) {
   const dist = join(root, 'packages', pkg, 'dist');
   if (pkg === 'zephyrex' || !statSync(join(root, 'packages', pkg)).isDirectory()) continue;
-  let files;
   try {
-    files = walk(dist);
+    packageFiles.push(...walk(dist).map((file) => ({ pkg, file })));
   } catch {
     importErrors.push({ pkg, file: 'dist', error: 'no dist' });
+  }
+}
+// Every module loads at once; one that fails to load is listed, not fatal.
+const loaded = await Promise.all(
+  packageFiles.map(({ pkg, file }) =>
+    import(pathToFileURL(file).href).then(
+      (mod) => ({ pkg, file, mod }),
+      (error) => ({ pkg, file, error }),
+    ),
+  ),
+);
+for (const { pkg, file, mod, error } of loaded) {
+  if (error !== undefined) {
+    importErrors.push({ pkg, file: relative(root, file), error: String(error).slice(0, 200) });
     continue;
   }
-  for (const file of files) {
-    let mod;
+  // Zod schemas the module declares but does not export: outside this check, listed for coverage.
+  const declared = [...readFileSync(file, 'utf8').matchAll(/(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*z\s*\./g)].map(
+    (m) => m[1],
+  );
+  for (const name of declared) {
+    if (!(name in mod)) skipped.push({ pkg, file: relative(root, file), name });
+  }
+  for (const [name, value] of Object.entries(mod)) {
+    if (!isZodObject(value)) continue;
+    let json;
     try {
-      mod = await import(pathToFileURL(file).href);
-    } catch (error) {
-      importErrors.push({ pkg, file: relative(root, file), error: String(error).slice(0, 200) });
+      json = z.toJSONSchema(value, { io: 'output', unrepresentable: 'any' });
+    } catch (toJsonError) {
+      importErrors.push({ pkg, file: `${relative(root, file)}#${name}`, error: String(toJsonError).slice(0, 200) });
       continue;
     }
-    // Zod schemas the module declares but does not export: outside this check, listed for coverage.
-    const declared = [...readFileSync(file, 'utf8').matchAll(/(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*z\s*\./g)].map(
-      (m) => m[1],
-    );
-    for (const name of declared) {
-      if (!(name in mod)) skipped.push({ pkg, file: relative(root, file), name });
-    }
-    for (const [name, value] of Object.entries(mod)) {
-      if (!isZodObject(value)) continue;
-      let json;
-      try {
-        json = z.toJSONSchema(value, { io: 'output', unrepresentable: 'any' });
-      } catch (error) {
-        importErrors.push({ pkg, file: `${relative(root, file)}#${name}`, error: String(error).slice(0, 200) });
-        continue;
-      }
-      clients.push({ pkg, file: relative(root, file), name, json });
-    }
+    clients.push({ pkg, file: relative(root, file), name, json });
   }
 }
 
@@ -132,8 +165,11 @@ for (const pkg of readdirSync(join(root, 'packages')).sort()) {
 // filters, whose fields are filter objects, and __Update / __Create bodies) share field names with
 // the read models and would otherwise win matches they have no business winning.
 function refsIn(node, out) {
-  if (Array.isArray(node)) node.forEach((n) => refsIn(n, out));
-  else if (node !== null && typeof node === 'object') {
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      refsIn(child, out);
+    }
+  } else if (node !== null && typeof node === 'object') {
     for (const [key, value] of Object.entries(node)) {
       if (key === '$ref' && typeof value === 'string') out.add(refName(value));
       else refsIn(value, out);
@@ -146,14 +182,17 @@ const responseComponents = new Set();
   const queue = [];
   for (const item of Object.values(openapi.paths ?? {})) {
     for (const operation of Object.values(item ?? {})) {
-      if (operation?.responses) refsIn(operation.responses, new Set()).forEach((n) => queue.push(n));
+      if (operation?.responses) {
+        queue.push(...refsIn(operation.responses, new Set()));
+      }
     }
   }
   while (queue.length > 0) {
     const name = queue.pop();
-    if (responseComponents.has(name)) continue;
-    responseComponents.add(name);
-    refsIn(components[name], new Set()).forEach((n) => queue.push(n));
+    if (!responseComponents.has(name)) {
+      responseComponents.add(name);
+      queue.push(...refsIn(components[name], new Set()));
+    }
   }
 }
 const REQUEST_MODEL = /__(Search|Update|Create)$|-Input$/;
@@ -246,15 +285,17 @@ for (const client of clients) {
     rows,
     unread,
   });
-  rows.forEach((row) =>
-    findings.push({ pkg: client.pkg, file: client.file, schema: client.name, server: match.server.name, ...row }),
+  findings.push(
+    ...rows.map((row) => ({ pkg: client.pkg, file: client.file, schema: client.name, server: match.server.name, ...row })),
   );
 }
 
+// The JSON lists each client schema without its converted JSON Schema, which is only the matcher's input.
+const withoutJson = (entry) => Object.fromEntries(Object.entries(entry).filter(([key]) => key !== 'json'));
 writeFileSync(
   outPath,
   JSON.stringify(
-    { openapi: openapi.info ?? null, clients: report.map(({ json, ...rest }) => rest), findings, skipped, importErrors },
+    { openapi: openapi.info ?? null, clients: report.map(withoutJson), findings, skipped, importErrors },
     null,
     2,
   ),

@@ -8,6 +8,9 @@ const CLIENT_ONLY_HOOK =
   /\buse(?:State|Reducer|Effect|LayoutEffect|InsertionEffect|Ref|Context|SyncExternalStore|Transition|DeferredValue|Optimistic|ActionState|ImperativeHandle|FormStatus)\s*\(/;
 
 // The directive must be the first statement; only comments and other directives may precede it.
+// Each alternative starts with its own character (whitespace, `//`, `/*`, a quote), so a position is
+// matched one way only and the repetition can't backtrack exponentially.
+// eslint-disable-next-line security/detect-unsafe-regex -- linear, as above; anchored at the start
 const LEADING_DIRECTIVES = /^(?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/|(['"])use [a-z]+\1;?)*/;
 const CLIENT_DIRECTIVE = /(['"])use client\1/;
 

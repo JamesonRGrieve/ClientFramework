@@ -115,7 +115,7 @@ describe('categoryRatchet', () => {
     expect(run('categoryRatchet', { ...spec, counts: { a: 2 } })).toBe(1);
     expect(run('categoryRatchet', { ...spec, counts: { a: 1, c: 1 } })).toBe(1);
     expect(run('categoryRatchet', { ...spec, counts: { a: 1, c: 1 }, newCategoriesPass: true })).toBe(0);
-    expect(JSON.parse(baseline()).counts).toEqual({ a: 1, c: 1 });
+    expect(JSON.parse(baseline())).toEqual(expect.objectContaining({ counts: { a: 1, c: 1 } }));
   });
 
   it('initialises a missing baseline', () => {
@@ -187,8 +187,14 @@ describe('findings: a failure names what to fix', () => {
   });
 });
 
+/** How a script run by runWithEnv ended. */
+interface EnvRun {
+  status: number;
+  stderr: string;
+}
+
 /** Runs a script with this body in the scratch dir, with these environment variables; its status and stderr. */
-function runWithEnv(body: string, env: Record<string, string> = {}): { status: number; stderr: string } {
+function runWithEnv(body: string, env: Record<string, string> = {}): EnvRun {
   const script = join(dir, 'core-under-test.mjs');
   writeFileSync(
     script,
@@ -199,7 +205,7 @@ function runWithEnv(body: string, env: Record<string, string> = {}): { status: n
 }
 
 describe('concurrencyFromEnv: a worker count from the environment', () => {
-  const read = (value?: string) =>
+  const read = (value?: string): EnvRun =>
     runWithEnv(
       `console.error(JSON.stringify(concurrencyFromEnv('t', 'T_CONCURRENCY', '2')));`,
       value === undefined ? {} : { T_CONCURRENCY: value },
@@ -227,7 +233,7 @@ describe('concurrencyFromEnv: a worker count from the environment', () => {
 });
 
 describe('jobsFromEnv: how many units a pooled ratchet runs at once', () => {
-  const read = (value?: string) =>
+  const read = (value?: string): EnvRun =>
     runWithEnv(`console.error(jobsFromEnv('t', 'T_JOBS', 2));`, value === undefined ? {} : { T_JOBS: value });
 
   it.each([
@@ -347,7 +353,7 @@ describe('requireFreshWorkspaceDists: package programs read their workspace sibl
       file(`packages/${name}/dist/package.json`, built);
     }
   };
-  const check = () => runWithEnv(`requireFreshWorkspaceDists('t');`);
+  const check = (): EnvRun => runWithEnv(`requireFreshWorkspaceDists('t');`);
 
   it('passes in an app (no packages/), and when every dist/ is newer than its source', () => {
     expect(check().status).toBe(0);
