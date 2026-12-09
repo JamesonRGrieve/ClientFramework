@@ -8,7 +8,10 @@ import { fail, finding, ratchet, runJsonReport } from '../packages/zephyrex/gate
 import { SOURCE_ROOTS } from './source-roots.mjs';
 
 const globs = SOURCE_ROOTS.map((root) => `"${root}/**/*.{css,scss,sass}"`).join(' ');
-const results = runJsonReport('css', `./node_modules/.bin/stylelint ${globs} --formatter json --allow-empty-input --output-file {out}`);
+const results = runJsonReport(
+  'css',
+  `./node_modules/.bin/stylelint ${globs} --formatter json --allow-empty-input --output-file {out}`,
+);
 const warnings = results.flatMap((file) =>
   (file.warnings ?? []).map((warning) => ({
     severity: warning.severity,
@@ -17,7 +20,10 @@ const warnings = results.flatMap((file) =>
 );
 const errors = warnings.filter((warning) => warning.severity === 'error').map((warning) => warning.line);
 if (errors.length > 0) {
-  fail('css', [`FAIL: stylelint reported ${errors.length} error(s). Errors are not allowed.`, ...errors.map((line) => `  ${line}`)]);
+  fail('css', [
+    `FAIL: stylelint reported ${errors.length} error(s). Errors are not allowed.`,
+    ...errors.map((line) => `  ${line}`),
+  ]);
 }
 ratchet({
   name: 'css',

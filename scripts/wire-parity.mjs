@@ -86,16 +86,22 @@ function typesOf(schema, seen = new Set()) {
 
 /** The enum values a schema allows, or null when it is not an enum. */
 function enumOf(schema, seen = new Set()) {
-  if (!schema) return null;
+  if (!schema) {
+    return null;
+  }
   if (schema.$ref) {
     const name = refName(schema.$ref);
     return seen.has(name) ? null : enumOf(components[name], new Set([...seen, name]));
   }
-  if (Array.isArray(schema.enum)) return schema.enum.filter((v) => v !== null);
+  if (Array.isArray(schema.enum)) {
+    return schema.enum.filter((v) => v !== null);
+  }
   for (const key of ['anyOf', 'oneOf']) {
     if (Array.isArray(schema[key])) {
       const all = schema[key].map((s) => enumOf(s, seen)).filter((e) => e !== null);
-      if (all.length > 0) return all.flat();
+      if (all.length > 0) {
+        return all.flat();
+      }
     }
   }
   return null;
@@ -119,7 +125,9 @@ const skipped = [];
 const packageFiles = [];
 for (const pkg of readdirSync(join(root, 'packages')).sort()) {
   const dist = join(root, 'packages', pkg, 'dist');
-  if (pkg === 'zephyrex' || !statSync(join(root, 'packages', pkg)).isDirectory()) continue;
+  if (pkg === 'zephyrex' || !statSync(join(root, 'packages', pkg)).isDirectory()) {
+    continue;
+  }
   try {
     packageFiles.push(...walk(dist).map((file) => ({ pkg, file })));
   } catch {
@@ -145,10 +153,14 @@ for (const { pkg, file, mod, error } of loaded) {
     (m) => m[1],
   );
   for (const name of declared) {
-    if (!(name in mod)) skipped.push({ pkg, file: relative(root, file), name });
+    if (!(name in mod)) {
+      skipped.push({ pkg, file: relative(root, file), name });
+    }
   }
   for (const [name, value] of Object.entries(mod)) {
-    if (!isZodObject(value)) continue;
+    if (!isZodObject(value)) {
+      continue;
+    }
     let json;
     try {
       json = z.toJSONSchema(value, { io: 'output', unrepresentable: 'any' });
@@ -171,8 +183,11 @@ function refsIn(node, out) {
     }
   } else if (node !== null && typeof node === 'object') {
     for (const [key, value] of Object.entries(node)) {
-      if (key === '$ref' && typeof value === 'string') out.add(refName(value));
-      else refsIn(value, out);
+      if (key === '$ref' && typeof value === 'string') {
+        out.add(refName(value));
+      } else {
+        refsIn(value, out);
+      }
     }
   }
   return out;
@@ -206,8 +221,12 @@ function bestMatch(client) {
   const key = `${client.pkg}/${client.name}`;
   if (key in pins) {
     const name = pins[key];
-    if (name === null) return { pinned: true, server: null, score: 0, coverage: 0 };
-    if (!(name in components)) return { pinned: true, server: null, missing: name, score: 0, coverage: 0 };
+    if (name === null) {
+      return { pinned: true, server: null, score: 0, coverage: 0 };
+    }
+    if (!(name in components)) {
+      return { pinned: true, server: null, missing: name, score: 0, coverage: 0 };
+    }
     const server = { name, schema: components[name] ?? {}, props: Object.keys(components[name]?.properties ?? {}) };
     const shared = props.filter((p) => server.props.includes(p)).length;
     return { pinned: true, server, score: 1, coverage: shared / props.length };
@@ -215,12 +234,16 @@ function bestMatch(client) {
   let best = null;
   for (const server of serverObjects) {
     const shared = props.filter((p) => server.props.includes(p)).length;
-    if (shared === 0) continue;
+    if (shared === 0) {
+      continue;
+    }
     const union = new Set([...props, ...server.props]).size;
     const hint = server.name.toLowerCase().includes(base(client.name)) ? 0.2 : 0;
     const output = /-Input$/.test(server.name) ? -0.05 : 0;
     const score = shared / props.length + 0.1 * (shared / union) + hint + output;
-    if (best === null || score > best.score) best = { server, score, coverage: shared / props.length };
+    if (best === null || score > best.score) {
+      best = { server, score, coverage: shared / props.length };
+    }
   }
   return best;
 }
@@ -270,10 +293,12 @@ for (const client of clients) {
     if (e1 !== null && e2 !== null) {
       const onlyServer = e2.filter((v) => !e1.includes(v));
       const onlyClient = e1.filter((v) => !e2.includes(v));
-      if (onlyServer.length > 0)
+      if (onlyServer.length > 0) {
         rows.push({ field, kind: 'enum', detail: `server values the client rejects: ${onlyServer.join(', ')}` });
-      if (onlyClient.length > 0)
+      }
+      if (onlyClient.length > 0) {
         rows.push({ field, kind: 'enum-extra', detail: `client values the server never sends: ${onlyClient.join(', ')}` });
+      }
     }
   }
   const unread = Object.keys(server.properties ?? {}).filter((p) => !(p in props));
@@ -309,7 +334,9 @@ console.log(
 console.log('## Findings\n');
 console.log(line(['Package', 'Schema', 'Server component', 'Field', 'Kind', 'Detail']));
 console.log(line(['---', '---', '---', '---', '---', '---']));
-for (const f of findings) console.log(line([f.pkg, `${f.file}#${f.schema}`, f.server, f.field, f.kind, f.detail]));
+for (const f of findings) {
+  console.log(line([f.pkg, `${f.file}#${f.schema}`, f.server, f.field, f.kind, f.detail]));
+}
 console.log('\n## Unmatched client schemas (no server component shares 60% of their fields)\n');
 console.log(line(['Package', 'Schema', 'Best candidate', 'Coverage']));
 console.log(line(['---', '---', '---', '---']));
@@ -332,8 +359,12 @@ for (const r of report.filter((x) => !x.unmatched)) {
 console.log(`\n## Not checked: zod schemas declared but not exported (${String(skipped.length)})\n`);
 console.log(line(['Package', 'File', 'Schema']));
 console.log(line(['---', '---', '---']));
-for (const s of skipped) console.log(line([s.pkg, s.file, s.name]));
+for (const s of skipped) {
+  console.log(line([s.pkg, s.file, s.name]));
+}
 if (importErrors.length > 0) {
   console.log('\n## Import problems\n');
-  for (const e of importErrors) console.log(`- ${e.pkg} ${e.file}: ${e.error}`);
+  for (const e of importErrors) {
+    console.log(`- ${e.pkg} ${e.file}: ${e.error}`);
+  }
 }

@@ -36,8 +36,12 @@ function walk(dir, out) {
     return;
   }
   for (const name of entries) {
-    if (name.startsWith('.')) continue;
-    if (SKIP_DIRS.has(name)) continue;
+    if (name.startsWith('.')) {
+      continue;
+    }
+    if (SKIP_DIRS.has(name)) {
+      continue;
+    }
     const p = join(dir, name);
     let st;
     try {
@@ -45,13 +49,18 @@ function walk(dir, out) {
     } catch {
       continue;
     }
-    if (st.isDirectory()) walk(p, out);
-    else out.push(p);
+    if (st.isDirectory()) {
+      walk(p, out);
+    } else {
+      out.push(p);
+    }
   }
 }
 
 const allFiles = [];
-for (const r of ROOTS) walk(r, allFiles);
+for (const r of ROOTS) {
+  walk(r, allFiles);
+}
 
 const perFile = {};
 let total = 0;
@@ -72,13 +81,15 @@ for (const path of allFiles) {
   } else {
     continue;
   }
-  if (count > 0) perFile[path] = count;
+  if (count > 0) {
+    perFile[path] = count;
+  }
   total += count;
 }
 
 writeFileSync(
   COVERAGE,
-  JSON.stringify({ generatedAt: new Date().toISOString(), perFile, totalImportant: total }, null, 2) + '\n',
+  `${JSON.stringify({ generatedAt: new Date().toISOString(), perFile, totalImportant: total }, null, 2)}\n`,
 );
 
 ratchet({

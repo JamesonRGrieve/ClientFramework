@@ -309,7 +309,9 @@ const FINDINGS_SHOWN = 100;
  * @param {Array<string | undefined>} regressed  the keys (or categories) that got worse
  */
 function findingLines(findings, regressed) {
-  if (findings === undefined) return [];
+  if (findings === undefined) {
+    return [];
+  }
   const lists = Array.isArray(findings)
     ? [['', findings]]
     : regressed.filter((key) => key !== undefined && findings[key]?.length > 0).map((key) => [key, findings[key]]);

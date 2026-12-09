@@ -21,5 +21,6 @@ ratchet({
   current,
   what: 'animation usages',
   findings: Object.entries(perFile).map(([file, count]) => `${file}: ${count} animation usage(s)`),
-  advice: 'Prefer Tailwind v4 @theme tokens or tailwindcss-animate utilities over hand-rolled keyframes. See .animation-coverage.json.',
+  advice:
+    'Prefer Tailwind v4 @theme tokens or tailwindcss-animate utilities over hand-rolled keyframes. See .animation-coverage.json.',
 });

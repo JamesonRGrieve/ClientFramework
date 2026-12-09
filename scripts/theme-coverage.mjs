@@ -34,10 +34,14 @@ const EXCLUDED_DIRS = new Set([
 ]);
 
 function walk(dir, out = []) {
-  if (!existsSync(dir)) return out;
+  if (!existsSync(dir)) {
+    return out;
+  }
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
-      if (EXCLUDED_DIRS.has(entry.name)) continue;
+      if (EXCLUDED_DIRS.has(entry.name)) {
+        continue;
+      }
       walk(join(dir, entry.name), out);
     } else if (entry.isFile()) {
       const name = entry.name;
@@ -81,8 +85,12 @@ export function countLiterals(raw) {
   for (const m of text.matchAll(SPACING_RE)) {
     const n = parseFloat(m[1]);
     const unit = m[2];
-    if (unit === 'px' && n === 1) continue; // 1px borders are conventional
-    if (n === 0) continue;
+    if (unit === 'px' && n === 1) {
+      continue;
+    } // 1px borders are conventional
+    if (n === 0) {
+      continue;
+    }
     spacing++;
   }
   return { colors, spacing };
@@ -91,7 +99,9 @@ export function countLiterals(raw) {
 function main() {
   const SCAN_DIRS = [...SOURCE_ROOTS, 'app'].filter((d) => existsSync(d));
   const sources = [];
-  for (const d of SCAN_DIRS) walk(d, sources);
+  for (const d of SCAN_DIRS) {
+    walk(d, sources);
+  }
   sources.sort();
 
   let colors = 0;
@@ -101,7 +111,9 @@ function main() {
     const { colors: c, spacing: s } = countLiterals(readFileSync(path, 'utf8'));
     colors += c;
     spacing += s;
-    if (c || s) perFile[relative(process.cwd(), path)] = { colors: c, spacing: s };
+    if (c || s) {
+      perFile[relative(process.cwd(), path)] = { colors: c, spacing: s };
+    }
   }
 
   const report = {
@@ -112,7 +124,7 @@ function main() {
     perFile,
   };
 
-  writeFileSync('.theme-coverage.json', JSON.stringify(report, null, 2) + '\n');
+  writeFileSync('.theme-coverage.json', `${JSON.stringify(report, null, 2)}\n`);
   console.log(`colors=${colors} spacing=${spacing}`);
 }
 

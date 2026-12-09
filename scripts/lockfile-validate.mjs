@@ -65,7 +65,9 @@ for (const rawLine of lock.split('\n')) {
 
 if (violations.length) {
   console.error('[lockfile-validate] FAIL:');
-  for (const v of violations) console.error('  ' + v);
+  for (const v of violations) {
+    console.error(`  ${v}`);
+  }
   process.exit(1);
 }
 
