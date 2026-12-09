@@ -336,7 +336,6 @@ export function TimeInput({
               </span>
             )}
             {part === 'period' && <span aria-hidden='true' className='w-1' />}
-            {/* biome-ignore lint/a11y/useSemanticElements: a segmented time needs one WAI-ARIA spinbutton per part; a native number input cannot show the empty dashes, the padded minutes or the am/pm part. */}
             <span
               ref={(element) => {
                 refs.current[part] = element;
