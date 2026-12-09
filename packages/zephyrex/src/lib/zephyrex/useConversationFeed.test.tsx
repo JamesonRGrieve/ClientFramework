@@ -32,6 +32,15 @@ const readsOf = (path: string): number =>
 
 const read = async (client: ZephyrexClient, path: string, params?: Record<string, string>) => client.get(path, params);
 
+/** Each read's count since the reads loaded. */
+const counts = (): Record<string, number> =>
+  Object.fromEntries(
+    [OWN_LIST, OTHER_LIST, ONE_MESSAGE, THREAD, OWN_CONVERSATION, PARTICIPANTS, OTHER_CONVERSATION].map((path) => [
+      path,
+      readsOf(path) - 1,
+    ]),
+  );
+
 /** The feed for c1, beside reads of each kind it may make stale, all loaded once. */
 async function feedWithReads(onFrame?: (frame: ConversationFrame) => void) {
   const hook = renderHook(
@@ -53,15 +62,6 @@ async function feedWithReads(onFrame?: (frame: ConversationFrame) => void) {
   });
   return hook;
 }
-
-/** Each read's count since the reads loaded. */
-const counts = (): Record<string, number> =>
-  Object.fromEntries(
-    [OWN_LIST, OTHER_LIST, ONE_MESSAGE, THREAD, OWN_CONVERSATION, PARTICIPANTS, OTHER_CONVERSATION].map((path) => [
-      path,
-      readsOf(path) - 1,
-    ]),
-  );
 
 function serve(conversation: () => Response = () => HttpResponse.json({ conversation: { id: CONVERSATION } })): void {
   const recording = recordingFetch([http.get(`*${OWN_CONVERSATION}`, conversation)]);

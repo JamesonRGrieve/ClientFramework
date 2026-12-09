@@ -2,6 +2,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { z } from 'zod';
+import type { JsonValue } from './client';
 import { useClient, useMayAsk } from './hooks';
 import { devWarning } from '@/lib/log';
 
@@ -19,7 +21,7 @@ export type EventStreamStatus = 'off' | 'connecting' | 'live' | 'retrying' | 'en
 /** One data frame: its event name ('message' when the server named none) and its JSON. */
 export interface EventFrame {
   event: string;
-  data: unknown;
+  data: JsonValue;
 }
 
 /** What `onRefused` answers: open the stream again after a wait, or stop for good. */
@@ -46,11 +48,12 @@ export interface EventStreamOptions {
 }
 
 /** Hands each frame on; answering 'end' closes the stream for good (a final frame such as `revoked`). */
-export type FrameHandler = (frame: EventFrame) => unknown;
+export type FrameHandler = (frame: EventFrame) => 'end' | undefined;
 
 const MESSAGE_EVENT = 'message';
 const EVENT_SEPARATOR = '\n';
 const FRAME_END = 'end';
+const FrameJsonSchema = z.json();
 
 /** The wait before the `attempt`-th retry in a row (0 first). */
 const retryDelay = (attempt: number): number => Math.min(STREAM_RETRY_MS * 2 ** attempt, STREAM_RETRY_MAX_MS);
@@ -120,9 +123,9 @@ class StreamFollower {
     if (this.stopped || !(message instanceof MessageEvent) || typeof message.data !== 'string') {
       return;
     }
-    let data: unknown;
+    let data: JsonValue;
     try {
-      data = JSON.parse(message.data);
+      data = FrameJsonSchema.parse(JSON.parse(message.data));
     } catch {
       devWarning(`A ${event} frame on ${this.url} was not JSON, and was skipped.`);
       return;
@@ -186,10 +189,10 @@ export function useEventStream(
       return undefined;
     }
     const follower = new StreamFollower(url, eventNames.split(EVENT_SEPARATOR), {
-      frame: (frame) => frameRef.current(frame),
-      reconnect: () => reconnectRef.current?.(),
-      refused: async () => (await refusedRef.current?.()) ?? 'retry',
-      show: (status) => setState({ url, status }),
+      frame: (frame): 'end' | undefined => frameRef.current(frame),
+      reconnect: (): void => reconnectRef.current?.(),
+      refused: async (): Promise<RefusalVerdict> => (await refusedRef.current?.()) ?? 'retry',
+      show: (status): void => setState({ url, status }),
     });
     follower.open();
     return (): void => follower.stop();
