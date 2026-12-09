@@ -5,7 +5,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { z } from 'zod';
 import { useApi } from '../../hooks/api/useApi';
-import { useHealth } from '../../hooks/api/useHealth';
+import { useLiveness } from '../../hooks/api/useHealth';
 import {
   useMayAsk,
   useNotifications,
@@ -102,7 +102,7 @@ describe('a signed-out page', () => {
 
   it('still asks a route marked public', async () => {
     renderHook(() => useList('/v1/catalogue', 'items', Row, { public: true }), { wrapper: TestWrapper });
-    renderHook(() => useHealth(), { wrapper: TestWrapper });
+    renderHook(() => useLiveness(), { wrapper: TestWrapper });
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   });
 

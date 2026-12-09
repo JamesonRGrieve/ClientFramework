@@ -119,6 +119,67 @@ describe('useTeamManagement', () => {
   });
 });
 
+describe('useTeamMembers for a team the caller cannot see (404)', () => {
+  const HTTP_NOT_FOUND = 404;
+  const HTTP_SERVER_ERROR = 500;
+  const MEMBERS_PATH = `${SERVER}/v1/team/${TEAM}/user`;
+
+  /** The user as ME, the roles, and the team's members answering `status`. Returns the URLs asked. */
+  function membersAnswering(status: number): string[] {
+    const asked: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: URL | string) => {
+        const url = String(input);
+        asked.push(url);
+        if (url === `${SERVER}/v1/user`) {
+          return Promise.resolve(json({ user: { id: ME, email: MY_EMAIL } }));
+        }
+        if (url === MEMBERS_PATH) {
+          return Promise.resolve(json({ detail: 'Not found' }, status));
+        }
+        return Promise.resolve(json({ roles: ROLES, pagination: { has_more: false } }));
+      }),
+    );
+    return asked;
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('answers a 404 as null, settled, with no error: no membership, so no admin', async () => {
+    const asked = membersAnswering(HTTP_NOT_FOUND);
+    const { result } = renderHook(
+      () => {
+        const { members, admin, ownRoleId } = useTeamAccess(TEAM);
+        return { data: members.data, error: members.error, admin, ownRoleId };
+      },
+      { wrapper },
+    );
+    await waitFor(() => {
+      expect(result.current.data).toBeNull();
+    });
+    expect(result.current).toEqual({ data: null, error: undefined, admin: false, ownRoleId: undefined });
+    expect(asked.filter((url) => url === MEMBERS_PATH)).toHaveLength(1);
+  });
+
+  it('keeps any other failure as the error', async () => {
+    membersAnswering(HTTP_SERVER_ERROR);
+    const { result } = renderHook(
+      () => {
+        const { members } = useTeamAccess(TEAM);
+        return { data: members.data, error: members.error };
+      },
+      { wrapper },
+    );
+    await waitFor(() => {
+      expect(result.current.error).toMatchObject({ status: HTTP_SERVER_ERROR });
+    });
+    expect(result.current.data).toBeUndefined();
+  });
+});
+
 describe('useTeammates', () => {
   const OTHER_TEAM = 't2';
   const seat = (teamId: string, user: Record<string, string>): object => ({

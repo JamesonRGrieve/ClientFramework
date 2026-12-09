@@ -10,6 +10,7 @@ import * as zephyrex from './index';
 
 const EXPORTS = [
   'accountsEnabled',
+  'AccountSwitchedError',
   'activeTeamId',
   'ADMIN_ROLE_ID',
   'ApiError',
@@ -72,6 +73,8 @@ const EXPORTS = [
   'shownTime',
   'SIGNED_OUT_MESSAGE',
   'StaleWriteError',
+  'StepUpCancelledError',
+  'StepUpProvider',
   'StepUpRequiredError',
   'SUPERADMIN_ROLE_ID',
   'SYSTEM_TEAM_ID',
@@ -81,6 +84,7 @@ const EXPORTS = [
   'useAppDrawer',
   'useClient',
   'useDraft',
+  'useStepUp',
   'useEditBase',
   'useEntitlement',
   'useExtensionsProblem',
@@ -103,6 +107,7 @@ const EXPORTS = [
   'useProviders',
   'useProviderSettingCatalogue',
   'useRateLimit',
+  'useRead',
   'useRetryCountdown',
   'useRole',
   'useRootProviderStatus',
