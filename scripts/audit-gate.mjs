@@ -100,26 +100,56 @@ export function unexplainedIgnores(yaml) {
   return missing;
 }
 
+/**
+ * Print a heading, then each line indented under it.
+ *
+ * @param {string} heading
+ * @param {string[]} lines
+ */
+function printBlock(heading, lines) {
+  console.error(heading);
+  for (const line of lines) {
+    console.error(`  ${line}`);
+  }
+}
+
+/**
+ * Report an audit that gave no report, and return the exit status: 1 when an ignore lacks its reason,
+ * else 0 under AUDIT_WARN_ONLY=1 and 2 without it.
+ *
+ * @param {import('node:child_process').SpawnSyncReturns<string>} audit
+ * @param {boolean} hasUnexplained
+ * @returns {number}
+ */
+function reportUnreadable(audit, hasUnexplained) {
+  const why = (audit.error?.message ?? `${audit.stderr}${audit.stdout}`).trim().split('\n').slice(0, 5);
+  const warnOnly = process.env.AUDIT_WARN_ONLY === '1';
+  printBlock(`[audit-gate] ${warnOnly ? 'WARN' : 'FAIL'}: pnpm audit gave no report (exit ${audit.status ?? audit.signal}):`, why);
+  if (hasUnexplained) {
+    return 1;
+  }
+  return warnOnly ? 0 : 2;
+}
+
 function main() {
   const workspace = resolve(process.cwd(), 'pnpm-workspace.yaml');
   const unexplained = existsSync(workspace) ? unexplainedIgnores(readFileSync(workspace, 'utf8')) : [];
   const audit = spawnSync('pnpm', ['audit', '--prod', '--json'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const gated = audit.error === undefined ? gatedAdvisories(audit.stdout) : null;
   if (unexplained.length > 0) {
-    console.error('[audit-gate] FAIL: every auditConfig.ignoreGhsas entry needs a reason comment:');
-    for (const line of unexplained) console.error(`  pnpm-workspace.yaml:${line}`);
+    printBlock(
+      '[audit-gate] FAIL: every auditConfig.ignoreGhsas entry needs a reason comment:',
+      unexplained.map((line) => `pnpm-workspace.yaml:${line}`),
+    );
   }
   if (gated === null) {
-    const why = (audit.error?.message ?? `${audit.stderr}${audit.stdout}`).trim().split('\n').slice(0, 5);
-    const lead = process.env.AUDIT_WARN_ONLY === '1' ? 'WARN' : 'FAIL';
-    console.error(`[audit-gate] ${lead}: pnpm audit gave no report (exit ${audit.status ?? audit.signal}):`);
-    for (const line of why) console.error(`  ${line}`);
-    process.exit(unexplained.length > 0 ? 1 : lead === 'WARN' ? 0 : 2);
+    process.exit(reportUnreadable(audit, unexplained.length > 0));
   }
   if (gated.length > 0) {
-    console.error(`[audit-gate] FAIL: ${gated.length} high or critical advisory(s) in production dependencies:`);
-    for (const line of gated) console.error(`  ${line}`);
-    console.error('  Upgrade or override the package; accept one only in auditConfig.ignoreGhsas, with its reason.');
+    printBlock(`[audit-gate] FAIL: ${gated.length} high or critical advisory(s) in production dependencies:`, [
+      ...gated,
+      'Upgrade or override the package; accept one only in auditConfig.ignoreGhsas, with its reason.',
+    ]);
   }
   if (gated.length > 0 || unexplained.length > 0) {
     process.exit(1);
