@@ -169,7 +169,8 @@ export function ServiceProvidersPage(): ReactElement {
   };
 
   const turn = (enabled: boolean): void => {
-    const [first, ...rest] = chosen;
+    // at(0), not destructuring: an empty selection is possible whatever the index-access setting.
+    const first = chosen.at(0);
     if (first === undefined) {
       return;
     }
@@ -177,7 +178,7 @@ export function ServiceProvidersPage(): ReactElement {
     setProblem(null);
     void (async (): Promise<void> => {
       try {
-        await setServiceProvidersEnabled(client, [first, ...rest], enabled);
+        await setServiceProvidersEnabled(client, [first, ...chosen.slice(1)], enabled);
         setSelected(new Set());
       } catch (error) {
         setProblem(error instanceof StaleWriteError ? CHANGED_ANY : samlProblem(error, 'Nothing was changed.'));

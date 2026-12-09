@@ -1,14 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  emptySamlStore,
-  OLD_CRM_ID,
-  PAYROLL_ID,
-  providerOf,
-  samlFixture,
-  WIKI_ID,
-} from './saml.mocks';
+import { emptySamlStore, OLD_CRM_ID, PAYROLL_ID, providerOf, samlFixture, WIKI_ID } from './saml.mocks';
 import { CHANGED_ANY, ServiceProvidersPage } from './ServiceProvidersPage';
 import { renderSaml } from './testing.mocks';
 

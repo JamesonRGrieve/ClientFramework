@@ -7,6 +7,7 @@ import { EMPTY_FIELDS, fieldsOf } from './samlProviderApi';
 import { ServiceProviderForm } from './ServiceProviderForm';
 
 const SAVE = { name: 'Save' };
+const ENTITY_ID = 'https://board.example.com/saml';
 
 describe('ServiceProviderForm', () => {
   it('sends the registration as typed, trimmed, ACS URLs one a line and the fields to release', async () => {
@@ -14,7 +15,7 @@ describe('ServiceProviderForm', () => {
     const onSave = vi.fn().mockResolvedValue(null);
     const view = render(<ServiceProviderForm initial={EMPTY_FIELDS} label='New' submitLabel='Save' onSave={onSave} />);
     await user.type(view.getByLabelText('Name'), ' Board ');
-    await user.type(view.getByLabelText('Entity ID'), 'https://board.example.com/saml');
+    await user.type(view.getByLabelText('Entity ID'), ENTITY_ID);
     await user.type(view.getByLabelText('ACS URLs (one a line)'), 'https://board.example.com/acs{Enter}{Enter}');
     await user.click(view.getByRole('checkbox', { name: 'Email address (mail)' }));
     await user.selectOptions(view.getByLabelText('Name the user by'), 'email');
@@ -22,7 +23,7 @@ describe('ServiceProviderForm', () => {
     expect(onSave).toHaveBeenCalledWith({
       ...EMPTY_FIELDS,
       name: 'Board',
-      entity_id: 'https://board.example.com/saml',
+      entity_id: ENTITY_ID,
       acs_urls: ['https://board.example.com/acs'],
       name_id_format: 'email',
       released_attributes: ['email'],
@@ -34,7 +35,7 @@ describe('ServiceProviderForm', () => {
     const onSave = vi.fn();
     const view = render(<ServiceProviderForm initial={EMPTY_FIELDS} label='New' submitLabel='Save' onSave={onSave} />);
     await user.type(view.getByLabelText('Name'), 'Board');
-    await user.type(view.getByLabelText('Entity ID'), 'https://board.example.com/saml');
+    await user.type(view.getByLabelText('Entity ID'), ENTITY_ID);
     await user.type(view.getByLabelText('ACS URLs (one a line)'), 'http://board.example.com/acs');
     await user.click(view.getByRole('button', SAVE));
     expect(view.getByRole('alert')).toHaveTextContent('must use https');

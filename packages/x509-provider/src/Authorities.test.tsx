@@ -8,6 +8,7 @@ import { emptyX509Store, FORBIDDEN_DETAIL, TEST_CERTIFICATE, TEST_KEY, x509Fixtu
 
 const GENERATE = 'Generate a CA';
 const NAME = 'Name';
+const COMMON_NAME = 'Common name';
 
 describe('Authorities', () => {
   afterEach(() => {
@@ -38,7 +39,7 @@ describe('Authorities', () => {
     await user.click(view.getByRole('button', { name: GENERATE }));
     const form = view.getByRole('form', { name: GENERATE });
     await user.type(within(form).getByLabelText(NAME), 'Lab CA');
-    await user.type(within(form).getByLabelText('Common name'), 'Lab');
+    await user.type(within(form).getByLabelText(COMMON_NAME), 'Lab');
     await user.selectOptions(within(form).getByLabelText('Key type'), 'rsa-4096');
     await user.click(within(form).getByRole('button', { name: 'Generate' }));
     expect(await view.findByText('Lab CA is ready. Its key stays on the server.')).toBeInTheDocument();
@@ -52,7 +53,7 @@ describe('Authorities', () => {
     await user.click(view.getByRole('button', { name: GENERATE }));
     const form = view.getByRole('form', { name: GENERATE });
     await user.type(within(form).getByLabelText(NAME), 'Lab CA');
-    await user.type(within(form).getByLabelText('Common name'), 'Lab');
+    await user.type(within(form).getByLabelText(COMMON_NAME), 'Lab');
     await user.clear(within(form).getByLabelText('Days valid'));
     await user.type(within(form).getByLabelText('Days valid'), '0');
     await user.click(within(form).getByRole('button', { name: 'Generate' }));
@@ -82,7 +83,7 @@ describe('Authorities', () => {
     await user.click(await view.findByRole('button', { name: GENERATE }));
     const form = view.getByRole('form', { name: GENERATE });
     await user.type(within(form).getByLabelText(NAME), 'Mine');
-    await user.type(within(form).getByLabelText('Common name'), 'Mine');
+    await user.type(within(form).getByLabelText(COMMON_NAME), 'Mine');
     await user.click(within(form).getByRole('button', { name: 'Generate' }));
     expect(await within(form).findByRole('alert')).toHaveTextContent(FORBIDDEN_DETAIL);
   });

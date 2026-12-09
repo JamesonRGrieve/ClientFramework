@@ -108,10 +108,7 @@ export function samlHandlers(store: SamlStore): RequestHandler[] {
       }
       // One stale target refuses the batch: nothing is written.
       if (targets.some(({ target, row }) => row === undefined || target.if_match !== etagOf(row))) {
-        return HttpResponse.json(
-          { detail: 'A record changed since you loaded it.' },
-          { status: HTTP_PRECONDITION_FAILED },
-        );
+        return HttpResponse.json({ detail: 'A record changed since you loaded it.' }, { status: HTTP_PRECONDITION_FAILED });
       }
       const ids = new Set(sent.target_ids.map((target) => target.id));
       store.providers = store.providers.map((row) =>
