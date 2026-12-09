@@ -90,7 +90,6 @@ export type NewAuthority = { name: string; common_name: string; key_type: KeyTyp
 /** An existing CA brought in: its certificate and key (PEM), and the key's passphrase when it is encrypted. */
 export type ImportedAuthority = { name: string; certificate_pem: string; key_pem: string; key_passphrase?: string };
 
-const SINGLE = 'x509_issued_certificate';
 const PLURAL = 'x509_issued_certificates';
 
 const certificatePath = (id: string): string => `${CERTIFICATE_ENDPOINT}/${encodeURIComponent(id)}`;

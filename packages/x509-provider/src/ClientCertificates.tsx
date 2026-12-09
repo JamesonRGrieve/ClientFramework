@@ -257,7 +257,7 @@ export function ClientCertificates(): ReactElement {
               }}
             />
           ) : (
-            <div role='region' aria-label='New certificate' className='grid gap-3'>
+            <section aria-label='New certificate' className='grid gap-3'>
               <p className='text-sm'>
                 Issued to <span className='font-medium'>{issued.certificate.subject_dn}</span>, valid until{' '}
                 {dateOf(issued.certificate.not_after)}.
@@ -269,7 +269,7 @@ export function ClientCertificates(): ReactElement {
                   Done
                 </Button>
               </div>
-            </div>
+            </section>
           )}
         </CardContent>
       </Card>
