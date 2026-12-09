@@ -60,8 +60,9 @@ export function filesPath(provider: string, folder: string, search: string): str
 export function useCloudFiles(provider: string, folder: string, search: string): SWRResponse<CloudFile[], Error> {
   const client = useClient();
   const path = filesPath(provider, folder, search);
-  return useSWR<CloudFile[], Error>(useProtectedKey(path), async () =>
-    CloudFileListSchema.parse(await client.get(path)).files,
+  return useSWR<CloudFile[], Error>(
+    useProtectedKey(path),
+    async () => CloudFileListSchema.parse(await client.get(path)).files,
   );
 }
 

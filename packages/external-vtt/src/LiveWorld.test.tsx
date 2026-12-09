@@ -15,7 +15,10 @@ describe('LiveWorld', () => {
   beforeEach(() => {
     fake = fakeEventSource();
     vi.stubGlobal('EventSource', fake.EventSource);
-    vi.stubGlobal('fetch', vi.fn(async () => Promise.resolve(new Response('{}', { status: HTTP_OK }))));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.resolve(new Response('{}', { status: HTTP_OK }))),
+    );
   });
 
   afterEach(() => {

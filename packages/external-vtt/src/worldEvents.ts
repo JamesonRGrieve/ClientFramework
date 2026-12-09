@@ -89,7 +89,7 @@ export function useWorldEvents(
   );
 
   const handle = useCallback(
-    ({ event, data }: EventFrame): unknown => {
+    ({ event, data }: EventFrame): 'end' | undefined => {
       if (event === REVOKED_EVENT) {
         return 'end';
       }

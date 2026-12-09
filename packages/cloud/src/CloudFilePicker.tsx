@@ -79,7 +79,7 @@ export function CloudFilePicker({
     setReadRefusal(null);
   };
 
-  const find = (event: SyntheticEvent<HTMLFormElement>): void => {
+  const submitSearch = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
     setSearch(draft.trim());
   };
@@ -101,7 +101,7 @@ export function CloudFilePicker({
 
   return (
     <div className='grid gap-3'>
-      <form role='search' className='flex flex-wrap items-end gap-2' onSubmit={find}>
+      <form role='search' className='flex flex-wrap items-end gap-2' onSubmit={submitSearch}>
         <div className='grid gap-1'>
           <Label htmlFor={searchId}>Search {serviceName}</Label>
           <Input

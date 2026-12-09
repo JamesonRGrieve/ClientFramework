@@ -4,25 +4,21 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_AUTH_PATH, MANAGE_PAGE } from 'zephyrex';
 import { testConfig } from 'zephyrex/testing';
-import {
-  cloudFixture,
-  NO_SCOPE_DETAIL,
-  PACKING_CONTENT,
-  PACKING_ID,
-  RECAP_CONTENT,
-  type StoredFile,
-} from './cloud.mocks';
+import { cloudFixture, NO_SCOPE_DETAIL, PACKING_CONTENT, PACKING_ID, RECAP_CONTENT, type StoredFile } from './cloud.mocks';
 import { CloudFilePicker } from './CloudFilePicker';
 import { renderCloud } from './testing.mocks';
 
 const HTTP_BAD_GATEWAY = 502;
 const CONNECTED = `${testConfig.auth?.authPath ?? DEFAULT_AUTH_PATH}${MANAGE_PAGE}#manage-connected-accounts`;
 const TOP = 'Files in Google Drive';
+const FOLDER = 'Campaign notes folder';
+const PACKING = 'Packing list.txt';
+const RECAP = 'Session 12 recap';
 
 const listedNames = async (view: ReturnType<typeof renderCloud>, list: string): Promise<string[]> =>
   within(await view.findByRole('list', { name: list }))
     .getAllByRole('button')
-    .map((button) => button.textContent ?? '');
+    .map((button) => button.textContent);
 
 describe('CloudFilePicker', () => {
   afterEach(() => {
@@ -31,10 +27,10 @@ describe('CloudFilePicker', () => {
 
   it('lists the Drive’s readable files, folders first, and opens a folder and goes back', async () => {
     const view = renderCloud(<CloudFilePicker onPick={vi.fn()} />);
-    expect(await listedNames(view, TOP)).toEqual(['Campaign notes folder', 'Packing list.txt', 'Session 12 recap']);
+    expect(await listedNames(view, TOP)).toEqual([FOLDER, PACKING, RECAP]);
     const user = userEvent.setup();
-    await user.click(view.getByRole('button', { name: 'Campaign notes folder' }));
-    expect(await listedNames(view, 'Files in Campaign notes')).toEqual(['Session 12 recap']);
+    await user.click(view.getByRole('button', { name: FOLDER }));
+    expect(await listedNames(view, 'Files in Campaign notes')).toEqual([RECAP]);
     const folders = view.getByRole('navigation', { name: 'Folders' });
     expect(within(folders).getByText('Campaign notes')).toHaveAttribute('aria-current', 'location');
     await user.click(within(folders).getByRole('button', { name: 'Google Drive' }));
@@ -49,7 +45,7 @@ describe('CloudFilePicker', () => {
     await user.type(search, 'packing');
     await user.click(view.getByRole('button', { name: 'Search' }));
     expect(await view.findByRole('button', { name: 'Clear search' })).toBeInTheDocument();
-    expect(await listedNames(view, TOP)).toEqual(['Packing list.txt']);
+    expect(await listedNames(view, TOP)).toEqual([PACKING]);
     await user.click(view.getByRole('button', { name: 'Clear search' }));
     expect(await listedNames(view, TOP)).toHaveLength(3);
     expect(search).toHaveValue('');
@@ -67,12 +63,12 @@ describe('CloudFilePicker', () => {
     const onPick = vi.fn();
     const view = renderCloud(<CloudFilePicker onPick={onPick} />);
     const user = userEvent.setup();
-    await user.click(await view.findByRole('button', { name: 'Packing list.txt' }));
+    await user.click(await view.findByRole('button', { name: PACKING }));
     await vi.waitFor(() => {
       expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ path: PACKING_ID, content: PACKING_CONTENT }));
     });
-    await user.click(view.getByRole('button', { name: 'Campaign notes folder' }));
-    await user.click(await view.findByRole('button', { name: 'Session 12 recap' }));
+    await user.click(view.getByRole('button', { name: FOLDER }));
+    await user.click(await view.findByRole('button', { name: RECAP }));
     await vi.waitFor(() => {
       expect(onPick).toHaveBeenLastCalledWith(expect.objectContaining({ content: RECAP_CONTENT }));
     });
@@ -80,17 +76,17 @@ describe('CloudFilePicker', () => {
 
   it('asks a user who never linked Google to connect Drive, with the way to Connected Accounts', async () => {
     const view = renderCloud(<CloudFilePicker onPick={vi.fn()} />, { ...cloudFixture(), link: 'never' });
-    const alert = await view.findByRole('alert');
-    expect(alert).toHaveTextContent('Connect Google Drive to your account first.');
-    expect(within(alert).getByRole('link', { name: 'Connect Google Drive' })).toHaveAttribute('href', CONNECTED);
+    const notice = await view.findByRole('alert');
+    expect(notice).toHaveTextContent('Connect Google Drive to your account first.');
+    expect(within(notice).getByRole('link', { name: 'Connect Google Drive' })).toHaveAttribute('href', CONNECTED);
     expect(view.queryByRole('list', { name: TOP })).not.toBeInTheDocument();
   });
 
   it('asks a user whose sign-in cannot read Drive to sign in again', async () => {
     const view = renderCloud(<CloudFilePicker onPick={vi.fn()} />, { ...cloudFixture(), link: 'no-scope' });
-    const alert = await view.findByRole('alert');
-    expect(alert).toHaveTextContent(NO_SCOPE_DETAIL);
-    expect(within(alert).getByRole('link', { name: 'Sign in to Google Drive again' })).toHaveAttribute('href', CONNECTED);
+    const notice = await view.findByRole('alert');
+    expect(notice).toHaveTextContent(NO_SCOPE_DETAIL);
+    expect(within(notice).getByRole('link', { name: 'Sign in to Google Drive again' })).toHaveAttribute('href', CONNECTED);
   });
 
   it('says Drive did not answer, with a way to try again', async () => {

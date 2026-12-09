@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // @vitest-environment jsdom
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, type RenderHookResult, renderHook, waitFor } from '@testing-library/react';
 import useSWR from 'swr';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { useClient } from 'zephyrex';
 import { fakeEventSource, TestWrapper as wrapper, testConfig } from 'zephyrex/testing';
-import { keyNames, useWorldEvents, type VttNotice, worldStreamPath } from './worldEvents';
+import { keyNames, useWorldEvents, type VttNotice, type WorldEvents, worldStreamPath } from './worldEvents';
 
 const HTTP_OK = 200;
 const BASE = testConfig.server.baseUrl;
@@ -16,9 +16,20 @@ const ELSEWHERE = 'fvtt:another-world:Actor.abc123';
 
 let fake: ReturnType<typeof fakeEventSource>;
 
+type Read = Mock<() => Promise<string>>;
+
+interface Following {
+  view: RenderHookResult<WorldEvents & { actor?: string; other?: string; elsewhere?: string }, unknown>;
+  reads: { actor: Read; other: Read; elsewhere: Read };
+}
+
 /** The hook, beside three cached reads: one naming ACTOR, one naming another actor of the world, one in another world. */
-function following(options: Parameters<typeof useWorldEvents>[1] = {}) {
-  const reads = { actor: vi.fn(async () => 'a'), other: vi.fn(async () => 'o'), elsewhere: vi.fn(async () => 'e') };
+function following(options: Parameters<typeof useWorldEvents>[1] = {}): Following {
+  const reads = {
+    actor: vi.fn(async () => Promise.resolve('a')),
+    other: vi.fn(async () => Promise.resolve('o')),
+    elsewhere: vi.fn(async () => Promise.resolve('e')),
+  };
   const view = renderHook(
     () => {
       const client = useClient();
@@ -65,7 +76,10 @@ describe('useWorldEvents', () => {
   beforeEach(() => {
     fake = fakeEventSource();
     vi.stubGlobal('EventSource', fake.EventSource);
-    vi.stubGlobal('fetch', vi.fn(async () => Promise.resolve(new Response('{}', { status: HTTP_OK }))));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.resolve(new Response('{}', { status: HTTP_OK }))),
+    );
   });
 
   afterEach(() => {
