@@ -130,7 +130,7 @@ function TotpEnrolment({
           id='mfa-enrol-code'
           label='Code from the app'
           submitLabel='Turn on'
-          onSubmit={onVerify}
+          onSubmit={async (readCode) => onVerify(readCode())}
           onCancel={onCancel}
         />
       </div>
