@@ -13,8 +13,8 @@ const HTTP_UNPROCESSABLE = 422;
 const HTTP_TOO_MANY = 429;
 const HTTP_BAD_GATEWAY = 502;
 
-export const FOLDER_MIME_TYPE = 'application/vnd.google-apps.folder';
-export const GOOGLE_DOC_MIME_TYPE = 'application/vnd.google-apps.document';
+const FOLDER_MIME_TYPE = 'application/vnd.google-apps.folder';
+const GOOGLE_DOC_MIME_TYPE = 'application/vnd.google-apps.document';
 export const CAMPAIGN_FOLDER_ID = 'fld-campaign';
 export const RECAP_ID = 'doc-recap';
 export const PACKING_ID = 'txt-packing';
