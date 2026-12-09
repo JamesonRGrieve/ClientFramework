@@ -41,7 +41,7 @@ export interface ConversationFeed {
 
 /** A cache key's path and query, or null for a key that isn't a URL on this API. */
 function keyParts(key: string | null, base: string): { path: string; query: URLSearchParams } | null {
-  if (key === null || !key.startsWith(base)) {
+  if (!key?.startsWith(base)) {
     return null;
   }
   const [path = '', query = ''] = key.slice(base.length).split('?', 2);
