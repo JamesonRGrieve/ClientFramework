@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import useSWR, { type SWRResponse } from 'swr';
+import type { SWRResponse } from 'swr';
 import { z } from 'zod';
-import { useClient, useProtectedKey } from './hooks';
+import { useRead } from './hooks';
 
 export const SDK_LIST_PATH = '/v1/sdk';
 
@@ -25,9 +25,5 @@ const SdkListSchema = z.object({ sdks: z.array(SdkSchema) });
 
 /** The client SDKs this server has generated, for any signed-in user; an SDK not yet generated isn't listed. */
 export function useSdks(): SWRResponse<Sdk[], Error> {
-  const client = useClient();
-  return useSWR<Sdk[], Error>(
-    useProtectedKey(SDK_LIST_PATH),
-    async () => SdkListSchema.parse(await client.get(SDK_LIST_PATH)).sdks,
-  );
+  return useRead(SDK_LIST_PATH, async (client, path) => SdkListSchema.parse(await client.get(path)).sdks);
 }

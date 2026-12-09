@@ -16,6 +16,7 @@ import {
   useNotifications,
   useRole,
   useSelectedTeam,
+  useTeam,
   useTeams,
   useUser,
 } from './hooks';
@@ -196,6 +197,83 @@ describe('useTeams', () => {
   });
 });
 
+
+describe('a team the caller cannot see (404)', () => {
+  const HTTP_NOT_FOUND = 404;
+  const HTTP_SERVER_ERROR = 500;
+  const TEAM_PATH = '/v1/team/t1';
+  const alpha = { id: 't1', name: 'Alpha', description: null };
+
+  beforeEach(signIn);
+  afterEach(signOut);
+
+  /** The user as ME; the team and its members answer `status` (200 serves them). Returns the paths asked. */
+  function teamAnswering(status: number): string[] {
+    const asked: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        const path = url.replace(BASE, '').split('?')[0] ?? '';
+        asked.push(path);
+        if (path === '/v1/user') {
+          return Promise.resolve(new Response(JSON.stringify({ user: ME }), { status: HTTP_OK }));
+        }
+        const served = path.endsWith('/user') ? members(ADMIN_ROLE_ID) : { team: alpha };
+        const body = status === HTTP_OK ? served : { detail: 'Not found' };
+        return Promise.resolve(new Response(JSON.stringify(body), { status }));
+      }),
+    );
+    return asked;
+  }
+
+  it('useTeam reads the team', async () => {
+    teamAnswering(HTTP_OK);
+    const { result } = renderHook(() => useTeam('t1').data, { wrapper: TestWrapper });
+    await waitFor(() => {
+      expect(result.current).toEqual(alpha);
+    });
+  });
+
+  it('useTeam answers a 404 as null: settled, with no error, and asked once', async () => {
+    const asked = teamAnswering(HTTP_NOT_FOUND);
+    const { result } = renderHook(
+      () => {
+        const { data, error } = useTeam('t1');
+        return { data, error };
+      },
+      { wrapper: TestWrapper },
+    );
+    await waitFor(() => {
+      expect(result.current.data).toBeNull();
+    });
+    expect(result.current.error).toBeUndefined();
+    expect(asked.filter((path) => path === TEAM_PATH)).toHaveLength(1);
+  });
+
+  it('useTeam keeps any other failure as the error', async () => {
+    teamAnswering(HTTP_SERVER_ERROR);
+    const { result } = renderHook(
+      () => {
+        const { data, error } = useTeam('t1');
+        return { data, error };
+      },
+      { wrapper: TestWrapper },
+    );
+    await waitFor(() => {
+      expect(result.current.error).toMatchObject({ status: HTTP_SERVER_ERROR });
+    });
+    expect(result.current.data).toBeUndefined();
+  });
+
+  it('useRole has no role in a team that answers 404', async () => {
+    const asked = teamAnswering(HTTP_NOT_FOUND);
+    const { result } = renderHook(() => useRole('t1'), { wrapper: TestWrapper });
+    await waitFor(() => {
+      expect(asked).toContain(`${TEAM_PATH}/user`);
+    });
+    expect(result.current).toEqual({ isAdmin: false, isSuperAdmin: false, isRoot: false, roleId: null });
+  });
+});
 const older = { id: 'n1', title: 'Welcome', content: 'Hi', created_at: '2026-09-01T00:00:00Z' };
 const newer = {
   id: 'n2',

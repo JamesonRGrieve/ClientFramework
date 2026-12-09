@@ -57,7 +57,8 @@ describe('useFileUpload', () => {
     await act(async () => {
       expect(await result.current.upload(file)).toBeNull();
     });
-    expect(result.current.error?.message).toMatch(/^Upload failed: 500/);
+    // The server's reason, as ZephyrexClient reads a refusal.
+    expect(result.current.error).toMatchObject({ status: HTTP_SERVER_ERROR, message: 'boom' });
     expect(result.current.uploading).toBe(false);
   });
 

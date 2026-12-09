@@ -21,7 +21,7 @@ jobs:
     with:
       tools-ref: d91b690a63a761d4c1a5d40138766a228302d531
       # package.json names no packageManager; this is the pnpm the commit gate runs.
-      pnpm-version: '11.1.1'
+      pnpm-version: '12.26.0'
     permissions:
       contents: write
       id-token: write

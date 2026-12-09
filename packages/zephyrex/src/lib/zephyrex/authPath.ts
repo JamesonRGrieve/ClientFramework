@@ -8,6 +8,12 @@ export const DEFAULT_AUTH_PATH = '/user';
 /** The account page, under the auth path. */
 export const MANAGE_PAGE = '/manage';
 
+/**
+ * The account page's Teams card, as a link's fragment: `${authPath}${MANAGE_PAGE}#${YOUR_TEAMS_ANCHOR}`
+ * (an invitation to a team you're already in links there). The card takes focus once the teams load.
+ */
+export const YOUR_TEAMS_ANCHOR = 'your-teams';
+
 /** Whether the app has accounts: on unless `auth.enabled` is `false`. */
 export const accountsEnabled = (config: Pick<ZephyrexConfig, 'auth'>): boolean => config.auth?.enabled !== false;
 

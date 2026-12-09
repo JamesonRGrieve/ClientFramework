@@ -5,10 +5,13 @@ export { ZephyrexApp } from './ZephyrexApp';
 export { ZephyrexProvider, useZephyrexConfig } from './ZephyrexProvider';
 export { ZephyrexRouter } from './ZephyrexRouter';
 export { createMiddleware, NONCE_HEADER } from './createMiddleware';
-export { accountsEnabled, DEFAULT_AUTH_PATH, MANAGE_PAGE } from './authPath';
+export { accountsEnabled, DEFAULT_AUTH_PATH, MANAGE_PAGE, YOUR_TEAMS_ANCHOR } from './authPath';
 export type { CspAdditions, CspDirective } from './contentSecurityPolicy';
 export { securityConfig, type ResolvedSecurity, type SecurityConfig } from './securityConfig';
 export { publicEnv } from './publicEnv';
+
+// Text
+export { echoes, echoRatio, trigrams, words } from '../text/echo';
 
 // API Client
 export {
@@ -25,6 +28,9 @@ export {
 // A 401 that asks for a recent sign-in, from either client (see StepUpRequiredError).
 export { isStepUpRequired, StepUpRequiredError } from '../api/stepUp';
 export type { SignInMethods } from '../api/stepUp';
+// Signing in again for a guarded action, mounted by ZephyrexApp: guard an action that may ask for it.
+export { AccountSwitchedError, StepUpCancelledError, StepUpProvider, useStepUp } from '@zephyrex/auth';
+export type { StepUp, StepUpMethods } from '@zephyrex/auth';
 export type {
   ZephyrexClientConfig,
   IntegrityCode,
@@ -43,6 +49,7 @@ export {
   useHasSession,
   useMayAsk,
   useProtectedKey,
+  useRead,
   useUser,
   useRole,
   useTeams,
@@ -56,7 +63,7 @@ export {
   ADMIN_ROLE_ID,
   SUPERADMIN_ROLE_ID,
 } from './hooks';
-export type { User, Role, Team, TeamMembership, ServerExtension, Provider, Notification } from './hooks';
+export type { User, Role, Team, TeamMembership, ServerExtension, Provider, Notification, UseReadOptions } from './hooks';
 export type { RoleGate, RoleFlags } from './roleGate';
 export { activeTeamId, setActiveTeam } from './cookies';
 
