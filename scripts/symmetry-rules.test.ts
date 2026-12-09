@@ -47,7 +47,7 @@ describe('runtimeFree: a source with nothing of its own to run', () => {
     'export interface Slot { node: ReactNode; schema: ZodType }',
     'declare global { interface Window { zephyrex?: Slot } }',
     'declare const BUILD_ID: string;',
-    "export type { Slot as PageSlot };",
+    'export type { Slot as PageSlot };',
   ].join('\n');
 
   it('reads a barrel, re-exports and imports only', () => {
