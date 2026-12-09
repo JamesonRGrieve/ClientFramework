@@ -669,7 +669,8 @@ config.push(
     // their imports of TypeScript source stay extensionless.
     files: ['scripts/**/*.test.ts'],
     rules: {
-      'import/extensions': ['warn', 'never', { mjs: 'always', checkTypeImports: false }],
+      // With checkTypeImports set, the plugin reads per-extension settings only under `pattern`.
+      'import/extensions': ['warn', 'never', { pattern: { mjs: 'always' }, checkTypeImports: false }],
     },
   },
 );

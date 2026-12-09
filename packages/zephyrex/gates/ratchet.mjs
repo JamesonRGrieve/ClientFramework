@@ -422,6 +422,19 @@ export function ratchet({
   process.exit(0);
 }
 
+/** The baseline's strict categories, joined by every category whose count is now 0 (`newlyStrict`). */
+function graduateCategories(prior, priorCounts, counts) {
+  const strict = new Set(Array.isArray(prior?.strict) ? prior.strict : []);
+  const newlyStrict = [];
+  for (const category of new Set([...Object.keys(counts), ...Object.keys(priorCounts)])) {
+    if ((counts[category] ?? 0) === 0 && !strict.has(category)) {
+      strict.add(category);
+      newlyStrict.push(category);
+    }
+  }
+  return { strict, newlyStrict };
+}
+
 /** The categories, neither strict nor let through as new, whose count rose above the baseline's. */
 const regressedCategories = ({ counts, priorCounts, strict, passing }) =>
   Object.keys(counts)
@@ -459,14 +472,7 @@ export function categoryRatchet({
   const hint = `pnpm ${script ?? `${name}:ratchet`}:update`;
   const prior = existsSync(path) ? readBaseline(name, path) : undefined;
   const priorCounts = prior?.[countsKey] ?? {};
-  const strict = new Set(Array.isArray(prior?.strict) ? prior.strict : []);
-  const newlyStrict = [];
-  for (const category of new Set([...Object.keys(counts), ...Object.keys(priorCounts)])) {
-    if ((counts[category] ?? 0) === 0 && !strict.has(category)) {
-      strict.add(category);
-      newlyStrict.push(category);
-    }
-  }
+  const { strict, newlyStrict } = graduateCategories(prior, priorCounts, counts);
 
   const broken = [...strict].sort().filter((category) => (counts[category] ?? 0) > 0);
   if (broken.length > 0) {
