@@ -22,7 +22,7 @@ export function SecretOnce({
   const ids = { client: useId(), secret: useId() };
   const [copied, setCopied] = useState(false);
   return (
-    <div role='region' aria-label='New credentials' className='grid gap-3 rounded-md border border-primary p-4'>
+    <section aria-label='New credentials' className='grid gap-3 rounded-md border border-primary p-4'>
       <div className='grid gap-1'>
         <Label htmlFor={ids.client}>Client ID</Label>
         <Input id={ids.client} readOnly value={clientId} className='font-mono' />
@@ -53,6 +53,6 @@ export function SecretOnce({
           Done
         </Button>
       </div>
-    </div>
+    </section>
   );
 }
