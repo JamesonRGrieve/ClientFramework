@@ -44,9 +44,7 @@ describe('the mock oauth_provider client server', () => {
     const made = await serve(`${CLIENTS}/register`, registration('https://board.example.com/cb'));
     expect(made.status).toBe(HTTP_OK);
     expect(await made.json()).toMatchObject({ client_secret: REGISTERED_SECRET, name: 'Board' });
-    expect((await serve(`${CLIENTS}/register`, registration('http://board.example.com/cb'))).status).toBe(
-      HTTP_BAD_REQUEST,
-    );
+    expect((await serve(`${CLIENTS}/register`, registration('http://board.example.com/cb'))).status).toBe(HTTP_BAD_REQUEST);
     expect(store.registrations).toHaveLength(2);
     expect(store.clients).toHaveLength(3);
   });

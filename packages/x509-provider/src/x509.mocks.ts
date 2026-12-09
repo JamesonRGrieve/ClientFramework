@@ -102,6 +102,15 @@ export function certificateOf(store: X509Store, id: string): Certificate {
   return found;
 }
 
+/** The CA in `store` with `fingerprint`; a test asks only for one the fixture holds. */
+export function authorityOf(store: X509Store, fingerprint: string): Authority {
+  const found = store.authorities.find((row) => row.fingerprint_sha256 === fingerprint);
+  if (found === undefined) {
+    throw new Error(`No CA ${fingerprint} in the fixture`);
+  }
+  return found;
+}
+
 const IssueSchema = z.object({ csr_pem: z.string(), lifetime_days: z.number().optional() });
 const RevokeSchema = z.object({ reason: z.enum(REVOCATION_REASONS) });
 const NamedSchema = z.object({ name: z.string(), common_name: z.string().optional() });

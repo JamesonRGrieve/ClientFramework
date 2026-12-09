@@ -4,7 +4,7 @@
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
-import { type FormEvent, type ReactElement, useId, useState } from 'react';
+import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
 import { StaleWriteError, useClient } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { ListStatus } from 'zephyrex/ui/list-status';
@@ -70,7 +70,7 @@ function IssueForm({ onIssued }: { onIssued: (issued: Issued) => void }): ReactE
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const submit = (event: FormEvent): void => {
+  const submit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const wrong = pemProblem(csr, 'CERTIFICATE REQUEST', 'certificate signing request');
     const lifetime = days.trim() === '' ? undefined : Number(days);

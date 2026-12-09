@@ -15,6 +15,7 @@ import {
 } from './x509.mocks';
 
 const OLD = '2026-01-01T00:00:00';
+const CSR_FIELD = 'Certificate signing request (PEM)';
 
 describe('ClientCertificates', () => {
   afterEach(() => {
@@ -40,7 +41,7 @@ describe('ClientCertificates', () => {
     const user = userEvent.setup();
     const store = emptyX509Store();
     const view = renderX509(<ClientCertificates />, store);
-    await user.click(view.getByLabelText('Certificate signing request (PEM)'));
+    await user.click(view.getByLabelText(CSR_FIELD));
     await user.paste(TEST_CSR);
     await user.type(view.getByLabelText('Days valid (optional)'), '7');
     await user.click(view.getByRole('button', { name: 'Issue' }));
@@ -54,7 +55,7 @@ describe('ClientCertificates', () => {
     const user = userEvent.setup();
     const store = emptyX509Store();
     const view = renderX509(<ClientCertificates />, store);
-    await user.type(view.getByLabelText('Certificate signing request (PEM)'), 'not a request');
+    await user.type(view.getByLabelText(CSR_FIELD), 'not a request');
     await user.click(view.getByRole('button', { name: 'Issue' }));
     expect(await view.findByRole('alert')).toHaveTextContent('Paste the certificate signing request as PEM');
     expect(store.issuedToday).toBe(0);
@@ -63,7 +64,7 @@ describe('ClientCertificates', () => {
   it('says how many a day once the cap is reached', async () => {
     const user = userEvent.setup();
     const view = renderX509(<ClientCertificates />, { ...emptyX509Store(), issuedToday: MAX_ISSUANCES_PER_DAY });
-    await user.click(view.getByLabelText('Certificate signing request (PEM)'));
+    await user.click(view.getByLabelText(CSR_FIELD));
     await user.paste(TEST_CSR);
     await user.click(view.getByRole('button', { name: 'Issue' }));
     expect(await view.findByRole('alert')).toHaveTextContent('At most 10 certificates are issued per user per day');

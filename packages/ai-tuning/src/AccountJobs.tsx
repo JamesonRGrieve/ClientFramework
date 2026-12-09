@@ -13,9 +13,7 @@ function ProviderJobRow({ job }: { job: ProviderJob }): ReactElement {
       <span className='font-medium'>
         {job.base_model} · {statusWords(job.status)}
       </span>
-      <span className='break-all text-muted-foreground'>
-        {job.fine_tuned_model ?? job.error ?? job.provider_job_id}
-      </span>
+      <span className='break-all text-muted-foreground'>{job.fine_tuned_model ?? job.error ?? job.provider_job_id}</span>
     </span>
   );
 }

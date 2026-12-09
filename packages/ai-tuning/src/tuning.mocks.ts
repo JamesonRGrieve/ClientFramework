@@ -51,7 +51,7 @@ export interface TuningStore {
   events: Record<string, JobEvent[]>;
   checkpoints: Record<string, JobCheckpoint[]>;
   /** The jobs on each account as the provider lists them, made here or not. */
-  accountJobs: Record<string, ProviderJob[]>;
+  accountJobs: Partial<Record<string, ProviderJob[]>>;
   mood: ProviderMood;
   /** The bodies the user submitted, as sent. */
   submitted: unknown[];

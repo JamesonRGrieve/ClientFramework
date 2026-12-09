@@ -145,7 +145,7 @@ export function authorityLinks(client: ZephyrexClient, authority: Authority): { 
   };
 }
 
-const PEM_BLOCK = /^-----BEGIN ([A-Z0-9 ]+)-----\r?\n[\s\S]+?\r?\n-----END \1-----\s*$/;
+const PEM_BLOCK = /^-{5}BEGIN ([A-Z\d ]+)-{5}\r?\n[\s\S]+?\r?\n-{5}END \1-{5}\s*$/;
 
 /** What is wrong with a PEM before it is sent, naming `what` it should be: null when nothing. */
 export function pemProblem(pem: string, kind: string, what: string): string | null {

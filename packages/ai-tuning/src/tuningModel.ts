@@ -38,8 +38,8 @@ export function draftProblem(draft: JobDraft): string | null {
   if (draft.accountId === '') {
     return 'Choose the account to train on.';
   }
-  const model = draft.baseModel.trim();
-  if (model === '' || model.length > MAX_MODEL_CHARACTERS) {
+  const baseModel = draft.baseModel.trim();
+  if (baseModel === '' || baseModel.length > MAX_MODEL_CHARACTERS) {
     return `Name the model to tune (at most ${String(MAX_MODEL_CHARACTERS)} characters).`;
   }
   if (draft.training.trim() === '') {

@@ -97,8 +97,9 @@ export function useOauthClients(): SWRResponse<OauthClient[], Error> {
 /** The scopes a client may ask for, as the server's discovery document lists them. */
 export function useSupportedScopes(): SWRResponse<string[], Error> {
   const client = useClient();
-  return useSWR<string[], Error>(useProtectedKey(DISCOVERY_ENDPOINT), async () =>
-    DiscoverySchema.parse(await client.get(DISCOVERY_ENDPOINT)).scopes_supported,
+  return useSWR<string[], Error>(
+    useProtectedKey(DISCOVERY_ENDPOINT),
+    async () => DiscoverySchema.parse(await client.get(DISCOVERY_ENDPOINT)).scopes_supported,
   );
 }
 

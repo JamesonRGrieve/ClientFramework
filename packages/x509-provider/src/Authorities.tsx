@@ -4,7 +4,7 @@
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
-import { type FormEvent, type ReactElement, useId, useState } from 'react';
+import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
 import { useClient } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { ListStatus } from 'zephyrex/ui/list-status';
@@ -18,7 +18,7 @@ import {
   generateAuthority,
   importAuthority,
   KEY_TYPES,
-  type KeyType,
+  type KeyType as CaKeyType,
   MAX_CA_LIFETIME_DAYS,
   MAX_NAME_LENGTH,
   pemProblem,
@@ -26,7 +26,7 @@ import {
   x509Problem,
 } from './x509Api';
 
-const isKeyType = (value: string): value is KeyType => KEY_TYPES.some((type) => type === value);
+const isKeyType = (value: string): value is CaKeyType => KEY_TYPES.some((type) => type === value);
 
 /** One CA: whether it is the one issuing, its validity, and where its certificate and CRL are published. */
 function AuthorityRow({ authority }: { authority: Authority }): ReactElement {
@@ -90,11 +90,11 @@ function GenerateForm({ onDone, onCancel }: { onDone: (authority: Authority) => 
   const ids = { name: useId(), cn: useId(), key: useId(), days: useId() };
   const [name, setName] = useState('');
   const [commonName, setCommonName] = useState('');
-  const [keyType, setKeyType] = useState<KeyType>(KEY_TYPES[0]);
+  const [keyType, setKeyType] = useState<CaKeyType>(KEY_TYPES[0]);
   const [days, setDays] = useState(String(DEFAULT_CA_LIFETIME_DAYS));
   const { pending, problem, setProblem, send } = useSend(onDone);
 
-  const submit = (event: FormEvent): void => {
+  const submit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const lifetime = Number(days);
     const wrong =
@@ -175,7 +175,7 @@ function ImportForm({ onDone, onCancel }: { onDone: (authority: Authority) => vo
   const [passphrase, setPassphrase] = useState('');
   const { pending, problem, setProblem, send } = useSend(onDone);
 
-  const submit = (event: FormEvent): void => {
+  const submit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const wrong =
       nameProblem(name) ??

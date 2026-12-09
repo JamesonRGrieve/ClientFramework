@@ -22,8 +22,8 @@ export function TuningJobsPage(): ReactElement {
         <CardHeader>
           <CardTitle>Fine-tuning</CardTitle>
           <CardDescription>
-            Your jobs as last read from their provider. A finished job names its tuned model: use it as an AI
-            instance’s model.
+            Your jobs as last read from their provider. A finished job names its tuned model: use it as an AI instance’s
+            model.
           </CardDescription>
         </CardHeader>
         <CardContent>

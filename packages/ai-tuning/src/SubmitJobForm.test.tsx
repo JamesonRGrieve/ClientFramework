@@ -10,6 +10,7 @@ const START = { name: 'Start the job' };
 const ACCOUNT = 'Account';
 const MODEL = 'Model to tune';
 const TRAINING = 'Training file';
+const RESEARCH = 'Research account';
 const DATASET = '{"messages":[{"role":"user","content":"Hi"},{"role":"assistant","content":"Hello"}]}\n';
 
 const dataset = (text = DATASET): File => new File([text], 'train.jsonl', { type: 'application/jsonl' });
@@ -22,10 +23,10 @@ describe('SubmitJobForm', () => {
   it('offers only the fine-tuning accounts', async () => {
     const view = renderTuning(<SubmitJobForm />);
     const account = view.getByLabelText(ACCOUNT);
-    await view.findByRole('option', { name: 'Research account' });
+    await view.findByRole('option', { name: RESEARCH });
     expect([...account.querySelectorAll('option')].map((option) => option.textContent)).toEqual([
       'Choose an account',
-      'Research account',
+      RESEARCH,
       'Shared account',
     ]);
   });
@@ -36,7 +37,7 @@ describe('SubmitJobForm', () => {
     vi.mocked(useRouter).mockReturnValue({ ...vi.mocked(useRouter)(), push });
     const user = userEvent.setup();
     const view = renderTuning(<SubmitJobForm />, store);
-    await view.findByRole('option', { name: 'Research account' });
+    await view.findByRole('option', { name: RESEARCH });
     await user.selectOptions(view.getByLabelText(ACCOUNT), ACCOUNT_ID);
     await user.type(view.getByLabelText(MODEL), 'gpt-4o-mini-2024-07-18');
     await user.upload(view.getByLabelText(TRAINING), dataset());
@@ -54,7 +55,7 @@ describe('SubmitJobForm', () => {
     const store = tuningFixture();
     const user = userEvent.setup();
     const view = renderTuning(<SubmitJobForm />, store);
-    await view.findByRole('option', { name: 'Research account' });
+    await view.findByRole('option', { name: RESEARCH });
     await user.click(view.getByRole('button', START));
     expect(await view.findByRole('alert')).toHaveTextContent('Choose the account to train on.');
     expect(store.submitted).toEqual([]);

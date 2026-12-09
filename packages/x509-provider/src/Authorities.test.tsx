@@ -6,6 +6,9 @@ import { Authorities } from './Authorities';
 import { renderX509 } from './testing.mocks';
 import { emptyX509Store, FORBIDDEN_DETAIL, TEST_CERTIFICATE, TEST_KEY, x509Fixture } from './x509.mocks';
 
+const GENERATE = 'Generate a CA';
+const NAME = 'Name';
+
 describe('Authorities', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -32,9 +35,9 @@ describe('Authorities', () => {
     const user = userEvent.setup();
     const store = emptyX509Store();
     const view = renderX509(<Authorities />, store);
-    await user.click(view.getByRole('button', { name: 'Generate a CA' }));
-    const form = view.getByRole('form', { name: 'Generate a CA' });
-    await user.type(within(form).getByLabelText('Name'), 'Lab CA');
+    await user.click(view.getByRole('button', { name: GENERATE }));
+    const form = view.getByRole('form', { name: GENERATE });
+    await user.type(within(form).getByLabelText(NAME), 'Lab CA');
     await user.type(within(form).getByLabelText('Common name'), 'Lab');
     await user.selectOptions(within(form).getByLabelText('Key type'), 'rsa-4096');
     await user.click(within(form).getByRole('button', { name: 'Generate' }));
@@ -46,9 +49,9 @@ describe('Authorities', () => {
     const user = userEvent.setup();
     const store = emptyX509Store();
     const view = renderX509(<Authorities />, store);
-    await user.click(view.getByRole('button', { name: 'Generate a CA' }));
-    const form = view.getByRole('form', { name: 'Generate a CA' });
-    await user.type(within(form).getByLabelText('Name'), 'Lab CA');
+    await user.click(view.getByRole('button', { name: GENERATE }));
+    const form = view.getByRole('form', { name: GENERATE });
+    await user.type(within(form).getByLabelText(NAME), 'Lab CA');
     await user.type(within(form).getByLabelText('Common name'), 'Lab');
     await user.clear(within(form).getByLabelText('Days valid'));
     await user.type(within(form).getByLabelText('Days valid'), '0');
@@ -63,7 +66,7 @@ describe('Authorities', () => {
     const view = renderX509(<Authorities />, store);
     await user.click(view.getByRole('button', { name: 'Import a CA' }));
     const form = view.getByRole('form', { name: 'Import a CA' });
-    await user.type(within(form).getByLabelText('Name'), 'Old CA');
+    await user.type(within(form).getByLabelText(NAME), 'Old CA');
     await user.click(within(form).getByLabelText('CA certificate (PEM)'));
     await user.paste(TEST_CERTIFICATE);
     await user.click(within(form).getByLabelText('CA private key (PEM)'));
@@ -76,9 +79,9 @@ describe('Authorities', () => {
   it('shows the server’s refusal to anyone but ROOT', async () => {
     const user = userEvent.setup();
     const view = renderX509(<Authorities />, { ...x509Fixture(), root: false });
-    await user.click(await view.findByRole('button', { name: 'Generate a CA' }));
-    const form = view.getByRole('form', { name: 'Generate a CA' });
-    await user.type(within(form).getByLabelText('Name'), 'Mine');
+    await user.click(await view.findByRole('button', { name: GENERATE }));
+    const form = view.getByRole('form', { name: GENERATE });
+    await user.type(within(form).getByLabelText(NAME), 'Mine');
     await user.type(within(form).getByLabelText('Common name'), 'Mine');
     await user.click(within(form).getByRole('button', { name: 'Generate' }));
     expect(await within(form).findByRole('alert')).toHaveTextContent(FORBIDDEN_DETAIL);

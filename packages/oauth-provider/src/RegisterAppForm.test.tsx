@@ -6,6 +6,7 @@ import { RegisterAppForm } from './RegisterAppForm';
 import { renderClients } from './testing.mocks';
 
 const REGISTER = { name: 'Register' };
+const REDIRECT_URIS = 'Redirect URIs (one a line)';
 
 describe('RegisterAppForm', () => {
   afterEach(() => {
@@ -18,7 +19,7 @@ describe('RegisterAppForm', () => {
     const onRegistered = vi.fn();
     const view = renderClients(<RegisterAppForm onRegistered={onRegistered} />, store);
     await user.type(view.getByLabelText('App name'), 'Board');
-    await user.type(view.getByLabelText('Redirect URIs (one a line)'), 'https://board.example.com/cb{Enter}{Enter}');
+    await user.type(view.getByLabelText(REDIRECT_URIS), 'https://board.example.com/cb{Enter}{Enter}');
     await user.click(await view.findByRole('checkbox', { name: /See your email address/ }));
     await user.click(view.getByRole('button', REGISTER));
     await vi.waitFor(() => {
@@ -40,7 +41,7 @@ describe('RegisterAppForm', () => {
     const user = userEvent.setup();
     const view = renderClients(<RegisterAppForm onRegistered={vi.fn()} />, store);
     await user.type(view.getByLabelText('App name'), 'Phone');
-    await user.type(view.getByLabelText('Redirect URIs (one a line)'), 'com.example.phone:/cb');
+    await user.type(view.getByLabelText(REDIRECT_URIS), 'com.example.phone:/cb');
     await user.selectOptions(view.getByLabelText('Kind'), 'native');
     expect(view.getByLabelText('Keeps a secret (server-side)')).toBeDisabled();
     await user.click(view.getByRole('button', REGISTER));
@@ -66,7 +67,7 @@ describe('RegisterAppForm', () => {
     const onRegistered = vi.fn();
     const view = renderClients(<RegisterAppForm onRegistered={onRegistered} />);
     await user.type(view.getByLabelText('App name'), 'Board');
-    await user.type(view.getByLabelText('Redirect URIs (one a line)'), 'http://board.example.com/cb');
+    await user.type(view.getByLabelText(REDIRECT_URIS), 'http://board.example.com/cb');
     await user.click(view.getByRole('button', REGISTER));
     expect(await view.findByRole('alert')).toHaveTextContent('redirect URI must use https');
     expect(onRegistered).not.toHaveBeenCalled();

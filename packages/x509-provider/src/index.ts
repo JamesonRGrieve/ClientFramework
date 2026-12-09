@@ -29,12 +29,4 @@ export {
   X509_ENDPOINT,
   x509Problem,
 } from './x509Api';
-export type {
-  Authority,
-  Certificate,
-  ImportedAuthority,
-  Issued,
-  KeyType,
-  NewAuthority,
-  RevocationReason,
-} from './x509Api';
+export type { Authority, Certificate, ImportedAuthority, Issued, KeyType, NewAuthority, RevocationReason } from './x509Api';

@@ -4,6 +4,7 @@ import { ApiError, RateLimitError, StaleWriteError, ZephyrexClient } from 'zephy
 import { testConfig } from 'zephyrex/testing';
 import { fetchFrom } from 'zephyrex/testing/msw';
 import {
+  authorityOf,
   certificateOf,
   FORBIDDEN_DETAIL,
   ISSUING_CA_FINGERPRINT,
@@ -107,10 +108,7 @@ describe('x509Api', () => {
 
   it('links a CA’s certificate and revocation list by its fingerprint', () => {
     const client = new ZephyrexClient({ baseUrl: testConfig.server.baseUrl });
-    const issuing = x509Fixture().authorities[0];
-    if (issuing === undefined) {
-      throw new Error('The fixture has an issuing CA');
-    }
+    const issuing = authorityOf(x509Fixture(), ISSUING_CA_FINGERPRINT);
     const links = authorityLinks(client, issuing);
     expect(links.certificate).toBe(`${testConfig.server.baseUrl}/v1/x509_provider/ca/${ISSUING_CA_FINGERPRINT}`);
     expect(links.crl).toBe(`${testConfig.server.baseUrl}/v1/x509_provider/crl/${ISSUING_CA_FINGERPRINT}`);

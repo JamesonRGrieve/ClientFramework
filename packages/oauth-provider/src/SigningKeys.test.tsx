@@ -22,7 +22,11 @@ describe('SigningKeys', () => {
     await user.click(view.getByRole('button', ROTATE));
     await user.click(view.getByRole('button', { name: 'Rotate the keys' }));
     const keys = await view.findByRole('list', { name: 'Signing keys' });
-    expect(within(keys).getAllByRole('listitem').map((item) => item.textContent)).toEqual(ROTATED_KIDS);
+    expect(
+      within(keys)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(ROTATED_KIDS);
   });
 
   it('says plainly when the server refuses anyone but the operator', async () => {

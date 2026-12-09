@@ -14,6 +14,9 @@ import {
 import { OauthApps } from './OauthApps';
 import { renderClients } from './testing.mocks';
 
+const SECRET = 'Client secret';
+const DELETE_PHONE_APP = 'Delete Phone App';
+
 describe('OauthApps', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -39,10 +42,10 @@ describe('OauthApps', () => {
     await user.type(await view.findByLabelText('App name'), 'Board');
     await user.type(view.getByLabelText('Redirect URIs (one a line)'), 'https://board.example.com/cb');
     await user.click(view.getByRole('button', { name: 'Register' }));
-    expect(await view.findByLabelText('Client secret')).toHaveValue(REGISTERED_SECRET);
+    expect(await view.findByLabelText(SECRET)).toHaveValue(REGISTERED_SECRET);
     expect(await view.findByRole('button', { name: 'Delete Board' })).toBeInTheDocument();
     await user.click(view.getByRole('button', { name: 'Done' }));
-    expect(view.queryByLabelText('Client secret')).toBeNull();
+    expect(view.queryByLabelText(SECRET)).toBeNull();
     expect(view.getByRole('form', { name: 'Register an app' })).toBeInTheDocument();
   });
 
@@ -51,7 +54,7 @@ describe('OauthApps', () => {
     const user = userEvent.setup();
     const view = renderClients(<OauthApps />, store);
     await user.click(await view.findByRole('button', { name: 'New secret for Notes App' }));
-    expect(await view.findByLabelText('Client secret')).toHaveValue(ROTATED_SECRET);
+    expect(await view.findByLabelText(SECRET)).toHaveValue(ROTATED_SECRET);
     expect(store.secretsRotated).toBe(1);
   });
 
@@ -69,13 +72,13 @@ describe('OauthApps', () => {
     const store = clientsFixture();
     const user = userEvent.setup();
     const view = renderClients(<OauthApps />, store);
-    await user.click(await view.findByRole('button', { name: 'Delete Phone App' }));
+    await user.click(await view.findByRole('button', { name: DELETE_PHONE_APP }));
     await user.click(view.getByRole('button', { name: 'Keep it' }));
     expect(store.clients).toHaveLength(2);
-    await user.click(view.getByRole('button', { name: 'Delete Phone App' }));
+    await user.click(view.getByRole('button', { name: DELETE_PHONE_APP }));
     await user.click(view.getByRole('button', { name: 'Delete the app' }));
     await vi.waitFor(() => {
-      expect(view.queryByRole('button', { name: 'Delete Phone App' })).toBeNull();
+      expect(view.queryByRole('button', { name: DELETE_PHONE_APP })).toBeNull();
     });
     expect(store.clients.map((row) => row.id)).not.toContain(NATIVE_APP_ID);
   });
