@@ -171,8 +171,18 @@ export function CloudFilePicker({
                 onClick={() => (file.is_folder ? open(trail.length, file) : choose(file))}
               >
                 {file.name}
-                {file.is_folder && <span className='text-muted-foreground'> folder</span>}
-                {reading === file.path && <span className='text-muted-foreground'> (reading)</span>}
+                {file.is_folder && (
+                  <>
+                    {' '}
+                    <span className='text-muted-foreground'>folder</span>
+                  </>
+                )}
+                {reading === file.path && (
+                  <>
+                    {' '}
+                    <span className='text-muted-foreground'>(reading)</span>
+                  </>
+                )}
               </Button>
             </li>
           ))}

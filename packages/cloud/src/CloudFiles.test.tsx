@@ -3,6 +3,7 @@ import { within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cloudFixture } from './cloud.mocks';
+import { GOOGLE_DRIVE_NAME } from './cloudApi';
 import { CloudFiles } from './CloudFiles';
 import { renderCloud } from './testing.mocks';
 
@@ -24,6 +25,7 @@ describe('CloudFiles', () => {
   it('opens nothing until a file is chosen, and passes a refusal through', async () => {
     const view = renderCloud(<CloudFiles />, { ...cloudFixture(), link: 'never' });
     expect(await view.findByRole('link', { name: 'Connect Google Drive' })).toBeInTheDocument();
-    expect(view.queryByRole('region')).not.toBeInTheDocument();
+    // An opened file shows under a heading of its name; the shell's notices region is always there, so no region test.
+    expect(view.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([GOOGLE_DRIVE_NAME]);
   });
 });
