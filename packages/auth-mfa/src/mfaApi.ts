@@ -29,6 +29,15 @@ export type TotpProvisioning = z.infer<typeof TotpProvisioningSchema>;
 const VerifiedSchema = z.object({ verified: z.boolean() });
 const RecoveryCodesSchema = z.array(z.string());
 
+/** The server's refusal of a code it doesn't take, including one it has already taken once (it refuses a replay). */
+export const INVALID_CODE = 'Invalid MFA code';
+
+/**
+ * Said when signing in again used up the code from the app: the step-up's second factor is checked
+ * first, so the code typed before it is spent and the server refuses it.
+ */
+export const SIGNED_IN_AGAIN = 'You signed in again: enter a new code to finish.';
+
 const methodPath = (id: string, action: string): string => `${MFA_ENDPOINT}/${encodeURIComponent(id)}/${action}`;
 
 /** The signed-in user's second factors: enrol, verify, replace recovery codes, turn off or remove. */

@@ -2,6 +2,7 @@
 import { act, fireEvent, render, within } from '@testing-library/react';
 import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
+import { YOUR_TEAMS_ANCHOR } from '../../../authPath';
 import { Manage } from './Manage';
 import { detectTimezone } from './profileModel';
 import { withSession } from '@/testing/session';
@@ -48,6 +49,7 @@ describe('Manage', () => {
   afterEach(() => {
     signOut();
     vi.unstubAllGlobals();
+    window.location.hash = '';
   });
 
   it("shows the user's profile, password, extension sections and teams", async () => {
@@ -173,6 +175,25 @@ describe('Manage', () => {
     expect(view.getByRole('combobox', { name: 'Timezone' })).toHaveValue('');
     expect(view.getByRole('button', { name: `Use this device’s timezone (${detectTimezone()})` })).toBeInTheDocument();
     expect(fetchMock.mock.calls.filter(([, init]) => (init?.method ?? 'GET') !== 'GET')).toEqual([]);
+  });
+
+  it('gives the Teams card the id other pages link to, and focuses it when the link names it', async () => {
+    // Exported from zephyrex for other packages' links (/user/manage#your-teams): its value is API.
+    expect(YOUR_TEAMS_ANCHOR).toBe('your-teams');
+    serve(ACCOUNT);
+    window.location.hash = '#your-teams';
+    const view = render(
+      <TestWrapper>
+        <Manage heading='Your account' />
+      </TestWrapper>,
+    );
+    const teams = await view.findByRole('list', { name: YOUR_TEAMS });
+    // An invitation to a team you're already in links here.
+    const card = view.container.querySelector('#your-teams');
+    expect(card).toContainElement(teams);
+    expect(card).toHaveAttribute('tabindex', '-1');
+    // It loads after the browser's own jump to the hash, so the page focuses it once it is there.
+    expect(card).toHaveFocus();
   });
 
   it('says the teams could not be loaded, rather than leaving them out as if there were none', async () => {

@@ -7,7 +7,7 @@ import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, type SyntheticEvent, useCallback, useId, useState } from 'react';
-import { GuardedConflict, StaleWriteError, useClient, useGuardedSave, useList, writeProblem } from 'zephyrex';
+import { GuardedConflict, StaleWriteError, useClient, useGuardedSave, useList, useStepUp, writeProblem } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { CopyButton } from 'zephyrex/ui/copy-button';
 import { z } from 'zod';
@@ -122,6 +122,7 @@ export function ApiKeys(): ReactElement {
   const nameId = useId();
   const expiryId = useId();
   const client = useClient();
+  const { guard } = useStepUp();
   const keys = useList(API_KEYS_ENDPOINT, 'api_keys', ApiKeySchema);
   const [name, setName] = useState('');
   const [expiry, setExpiry] = useState('');
@@ -149,14 +150,9 @@ export function ApiKeys(): ReactElement {
     void (async (): Promise<void> => {
       try {
         const expiresAt = expiryFromDate(expiry);
-        setIssued(
-          IssuedKeySchema.parse(
-            await client.post(`${API_KEYS_ENDPOINT}/issue`, {
-              name: name.trim(),
-              ...(expiresAt === undefined ? {} : { expires_at: expiresAt }),
-            }),
-          ),
-        );
+        const body = { name: name.trim(), ...(expiresAt === undefined ? {} : { expires_at: expiresAt }) };
+        // Issuing needs a recent sign-in: an older one signs in again in a dialog, then issues once more.
+        setIssued(IssuedKeySchema.parse(await guard(async () => client.post(`${API_KEYS_ENDPOINT}/issue`, body))));
         setName('');
         setExpiry('');
         setProblem(null);

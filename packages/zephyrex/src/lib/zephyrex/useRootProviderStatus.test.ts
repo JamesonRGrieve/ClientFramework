@@ -72,6 +72,42 @@ describe('useRootProviderStatus', () => {
     );
   });
 
+  it('reads a provider that is not configured, and fails loudly on a status it does not know', async () => {
+    const entry = (status: string): object => ({
+      provider: 'aws_secrets_manager',
+      extension: 'secret_vault',
+      configured: false,
+      settings: [],
+      health: { status, detail: '' },
+    });
+    const serveHealth = (status: string): void => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: string) =>
+          Promise.resolve(
+            new Response(JSON.stringify(url.includes(ROOT_PROVIDER_STATUS_PATH) ? { providers: [entry(status)] } : {}), {
+              status: HTTP_OK,
+            }),
+          ),
+        ),
+      );
+    };
+
+    serveHealth('not_configured');
+    const known = renderHook(() => useRootProviderStatus({ health: true }), { wrapper: TestWrapper });
+    await waitFor(() => {
+      expect(known.result.current.data?.providers[0]?.health?.status).toBe('not_configured');
+    });
+    known.unmount();
+
+    serveHealth('paused');
+    const unknown = renderHook(() => useRootProviderStatus({ extension: 'other', health: true }), { wrapper: TestWrapper });
+    await waitFor(() => {
+      expect(unknown.result.current.error).toBeDefined();
+    });
+    expect(unknown.result.current.data).toBeUndefined();
+  });
+
   it('surfaces the server’s refusal as a 403 ApiError', async () => {
     vi.stubGlobal(
       'fetch',

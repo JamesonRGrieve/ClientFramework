@@ -22,6 +22,8 @@ const ProviderSettingSpecSchema = z.object({
   field: optionalText,
   /** The value spans lines (a PEM key, a certificate, a JSON blob). */
   multiline: z.boolean().optional(),
+  /** The provider works without it: unset, it is not missing and never leaves the provider unconfigured. */
+  optional: z.boolean().optional(),
 });
 export type ProviderSettingSpec = z.infer<typeof ProviderSettingSpecSchema>;
 

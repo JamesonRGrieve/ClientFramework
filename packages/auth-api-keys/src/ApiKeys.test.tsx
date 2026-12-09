@@ -2,11 +2,14 @@
 import { render, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { StepUpCancelledError, StepUpProvider } from 'zephyrex';
 import { TestWrapper, testConfig } from 'zephyrex/testing';
 import { API_KEYS_ENDPOINT, type ApiKey, ApiKeys, expiryFromDate, STALE_KEY } from './ApiKeys';
 
-const ENDPOINT = `${testConfig.server.baseUrl}${API_KEYS_ENDPOINT}`;
+const SERVER = testConfig.server.baseUrl;
+const ENDPOINT = `${SERVER}${API_KEYS_ENDPOINT}`;
 const HTTP_OK = 200;
+const HTTP_UNAUTHORIZED = 401;
 const HTTP_NO_CONTENT = 204;
 const HTTP_PRECONDITION_FAILED = 412;
 const HTTP_UNPROCESSABLE = 422;
@@ -16,11 +19,23 @@ const json = (body: object, status = HTTP_OK): Response => new Response(JSON.str
 const isExtensionList = (input: RequestInfo | URL): boolean =>
   (input instanceof Request ? input.url : input.toString()).endsWith('/v1/extension');
 const NO_EXTENSIONS = { extensions: [] };
+const ISSUE_KEY = 'Issue key';
+const KEY_NAME = 'Key name';
+const ISSUED = 'zx_raw_key_3';
+const SIGN_IN_AGAIN = { name: 'Sign in again' };
 
+/** The server's answer when issuing needs a more recent sign-in than the session's (server 332afc3c). */
+const STEP_UP_REFUSAL = {
+  detail: { code: 'step_up_required', message: 'Issuing a key needs a recent sign-in.', max_age_seconds: 900 },
+};
+
+// The step-up dialog signs in again with a password; ZephyrexApp mounts its own provider once zephyrex does.
 const renderKeys = (): ReturnType<typeof render> =>
   render(
     <TestWrapper>
-      <ApiKeys />
+      <StepUpProvider methods={{ password: true, passkey: false, oauthProviders: [] }}>
+        <ApiKeys />
+      </StepUpProvider>
     </TestWrapper>,
   );
 
@@ -34,8 +49,13 @@ describe('expiryFromDate', () => {
 describe('ApiKeys', () => {
   let keys: ApiKey[];
   let calls: { url: string; init: RequestInit | undefined }[];
+  /** Whether the session's sign-in is older than issuing a key allows, until the user signs in again. */
+  let signedInLongAgo: boolean;
+  const issues = (): (RequestInit | undefined)[] =>
+    calls.filter(({ url }) => url === `${ENDPOINT}/issue`).map(({ init }) => init);
 
   beforeEach(() => {
+    signedInLongAgo = false;
     keys = [
       { id: 'k1', name: 'CI', created_at: '2026-09-01T00:00:00Z', last_used_at: null, expires_at: null },
       { id: 'k2', name: 'Old', created_at: '2026-08-01T00:00:00Z', is_revoked: true },
@@ -48,9 +68,20 @@ describe('ApiKeys', () => {
         if (isExtensionList(url)) {
           return Promise.resolve(json(NO_EXTENSIONS));
         }
+        if (url === `${SERVER}/v1/user`) {
+          // The step-up dialog's read of who is signed in.
+          return Promise.resolve(json({ user: { id: 'u1', email: 'me@example.com' } }));
+        }
+        if (url === `${SERVER}/v1/user/reauthenticate`) {
+          signedInLongAgo = false;
+          return Promise.resolve(json({ token: 'renewed' }));
+        }
         if (url === `${ENDPOINT}/issue`) {
+          if (signedInLongAgo) {
+            return Promise.resolve(json(STEP_UP_REFUSAL, HTTP_UNAUTHORIZED));
+          }
           keys = [...keys, { id: 'k3', name: 'Deploy', created_at: '2026-09-30T00:00:00Z' }];
-          return Promise.resolve(json({ id: 'k3', name: 'Deploy', key: 'zx_raw_key_3' }));
+          return Promise.resolve(json({ id: 'k3', name: 'Deploy', key: ISSUED }));
         }
         if (url === `${ENDPOINT}/rotate`) {
           // As the server (5b8ffdbd): an If-Match names the key as read; a stale one replaces nothing.
@@ -88,12 +119,12 @@ describe('ApiKeys', () => {
   it('issues a key and shows it once', async () => {
     const user = userEvent.setup();
     const view = renderKeys();
-    await user.type(await view.findByLabelText('Key name'), 'Deploy');
-    await user.click(view.getByRole('button', { name: 'Issue key' }));
-    expect(await view.findByText('zx_raw_key_3')).toBeInTheDocument();
+    await user.type(await view.findByLabelText(KEY_NAME), 'Deploy');
+    await user.click(view.getByRole('button', { name: ISSUE_KEY }));
+    expect(await view.findByText(ISSUED)).toBeInTheDocument();
     expect(calls.find(({ url }) => url === `${ENDPOINT}/issue`)?.init?.body).toBe('{"name":"Deploy"}');
     await user.click(view.getByRole('button', { name: 'Done' }));
-    expect(view.queryByText('zx_raw_key_3')).toBeNull();
+    expect(view.queryByText(ISSUED)).toBeNull();
     expect(await view.findByText('Deploy')).toBeInTheDocument();
   });
 
@@ -103,16 +134,43 @@ describe('ApiKeys', () => {
     const writeText = vi.fn(async () => Promise.resolve());
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     const view = renderKeys();
-    await user.type(await view.findByLabelText('Key name'), 'Deploy');
-    await user.click(view.getByRole('button', { name: 'Issue key' }));
+    await user.type(await view.findByLabelText(KEY_NAME), 'Deploy');
+    await user.click(view.getByRole('button', { name: ISSUE_KEY }));
     await user.click(await view.findByRole('button', { name: 'Copy key' }));
-    expect(writeText).toHaveBeenCalledWith('zx_raw_key_3');
+    expect(writeText).toHaveBeenCalledWith(ISSUED);
+  });
+
+  it('signs in again when issuing needs a recent sign-in, then issues the key once more', async () => {
+    signedInLongAgo = true;
+    const user = userEvent.setup();
+    const view = renderKeys();
+    await user.type(await view.findByLabelText(KEY_NAME), 'Deploy');
+    await user.click(view.getByRole('button', { name: ISSUE_KEY }));
+    const dialog = await view.findByRole('dialog', SIGN_IN_AGAIN);
+    await within(dialog).findByText('Signed in as me@example.com');
+    await user.type(within(dialog).getByLabelText('Password'), 'secret');
+    await user.click(within(dialog).getByRole('button', SIGN_IN_AGAIN));
+    expect(await view.findByText(ISSUED)).toBeInTheDocument();
+    expect(issues().map((init) => init?.body)).toEqual(['{"name":"Deploy"}', '{"name":"Deploy"}']);
+  });
+
+  it('issues nothing when the user closes the sign-in, and says so', async () => {
+    signedInLongAgo = true;
+    const user = userEvent.setup();
+    const view = renderKeys();
+    await user.type(await view.findByLabelText(KEY_NAME), 'Deploy');
+    await user.click(view.getByRole('button', { name: ISSUE_KEY }));
+    await view.findByRole('dialog', SIGN_IN_AGAIN);
+    await user.keyboard('{Escape}');
+    expect(await view.findByRole('alert')).toHaveTextContent(new StepUpCancelledError().message);
+    expect(issues()).toHaveLength(1);
+    expect(view.queryByText(ISSUED)).toBeNull();
   });
 
   it('asks for a name before issuing', async () => {
     const user = userEvent.setup();
     const view = renderKeys();
-    await user.click(await view.findByRole('button', { name: 'Issue key' }));
+    await user.click(await view.findByRole('button', { name: ISSUE_KEY }));
     expect(await view.findByRole('alert')).toHaveTextContent('Name the key');
     expect(calls.some(({ url }) => url.endsWith('/issue'))).toBe(false);
   });
@@ -149,8 +207,8 @@ describe('ApiKeys', () => {
     );
     const user = userEvent.setup();
     const view = renderKeys();
-    await user.type(await view.findByLabelText('Key name'), 'Deploy');
-    await user.click(view.getByRole('button', { name: 'Issue key' }));
+    await user.type(await view.findByLabelText(KEY_NAME), 'Deploy');
+    await user.click(view.getByRole('button', { name: ISSUE_KEY }));
     expect(await view.findByRole('alert')).toHaveTextContent('API key limit reached');
   });
 
