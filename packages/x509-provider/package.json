@@ -1,0 +1,66 @@
+{
+  "name": "@zephyrex/x509-provider",
+  "version": "0.0.1-alpha.1",
+  "description": "Zephyrex certificate authority: client certificates issued from a CSR, and the administrator’s CAs.",
+  "author": "Jameson R Grieve",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JamesonRGrieve/ClientFramework.git",
+    "directory": "packages/x509-provider"
+  },
+  "bugs": {
+    "url": "https://github.com/JamesonRGrieve/ClientFramework/issues"
+  },
+  "keywords": [
+    "zephyrex",
+    "x509",
+    "react",
+    "nextjs"
+  ],
+  "scripts": {
+    "compile": "node ../../scripts/compile-package.mjs",
+    "verify:dist": "node ../../scripts/verify-dist.mjs",
+    "prepack": "pnpm compile && pnpm verify:dist"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "peerDependencies": {
+    "@jgrieve/forms": "^0.0.1-alpha.1",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "swr": "^2.5.1",
+    "zephyrex": "workspace:^",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@jgrieve/forms": "^0.0.1-alpha.1",
+    "@storybook/nextjs": "^11.0.3",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.14",
+    "msw": "^3.0.10",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "swr": "^2.5.1",
+    "vitest": "^5.1.2",
+    "zephyrex": "workspace:^",
+    "zod": "^4.6.7"
+  },
+  "dependenciesMeta": {
+    "@jgrieve/forms": {
+      "injected": true
+    }
+  }
+}

@@ -8,6 +8,7 @@ describe('zephyrex/testing', () => {
       [
         'STORY_CONFIG',
         'TestWrapper',
+        'fakeEventSource',
         'ZephyrexStoryRoot',
         'fakeXhr',
         'loaded',

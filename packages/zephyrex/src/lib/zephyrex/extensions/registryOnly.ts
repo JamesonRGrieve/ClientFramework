@@ -63,7 +63,8 @@ export const giftsExtension = entry(
   'A private list of gift ideas for the people in your life, with links to the shop',
 );
 // Live sync: one person's own windows and devices on a named channel (a teleprompter driven from a
-// phone). No client package yet: Zephyreader carries its own LiveChannel (Framework Candidates).
+// phone). No client package: zephyrex's useLiveSync joins a channel, and Zephyreader's own LiveChannel
+// can move onto it.
 export const liveSyncExtension = entry(
   'live_sync',
   'Live sync',

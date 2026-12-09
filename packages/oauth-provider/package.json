@@ -55,6 +55,7 @@
     "msw": "^3.0.10",
     "next": "^16.5.1",
     "react": "^19.3.1",
+    "storybook": "^11.0.3",
     "swr": "^2.5.1",
     "vitest": "^5.1.2",
     "zephyrex": "workspace:^",
