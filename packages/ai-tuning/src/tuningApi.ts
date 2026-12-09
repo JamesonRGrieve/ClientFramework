@@ -130,7 +130,7 @@ export type NewTuningJob = {
   seed?: number;
 };
 
-export const jobPath = (id: string): string => `${TUNING_JOB_ENDPOINT}/${encodeURIComponent(id)}`;
+const jobPath = (id: string): string => `${TUNING_JOB_ENDPOINT}/${encodeURIComponent(id)}`;
 const pageParams = (after: string | null, limit: number): Record<string, string> => ({
   ...(after === null ? {} : { after }),
   limit: String(limit),
