@@ -9,7 +9,9 @@
 //
 // A pins file settles schemas the matcher would pair wrongly: "<package>/<SchemaName>" names the
 // server component to compare with, or null when the route's response has no declared model (the
-// schema is then listed as pinned, with no findings).
+// schema is then listed as pinned, with no findings). A pin to a component this OpenAPI document
+// lacks (the server's response model not landed yet) is listed once as "pinned, not in this
+// OpenAPI" and skipped: compared with an empty schema, every field would read as client-only.
 //
 // Usage (from anywhere, plain Node 24):
 //   node wire-parity.mjs <openapi.json> <job root> <out.json> [pins.json] > report.md
@@ -166,6 +168,7 @@ function bestMatch(client) {
   if (key in pins) {
     const name = pins[key];
     if (name === null) return { pinned: true, server: null, score: 0, coverage: 0 };
+    if (!(name in components)) return { pinned: true, server: null, missing: name, score: 0, coverage: 0 };
     const server = { name, schema: components[name] ?? {}, props: Object.keys(components[name]?.properties ?? {}) };
     const shared = props.filter((p) => server.props.includes(p)).length;
     return { pinned: true, server, score: 1, coverage: shared / props.length };
@@ -189,6 +192,10 @@ for (const client of clients) {
   const match = bestMatch(client);
   const props = client.json.properties ?? {};
   const clientRequired = new Set(client.json.required ?? []);
+  if (match?.missing !== undefined) {
+    report.push({ ...client, match: match.missing, coverage: 0, pinned: 'pinned, not in this OpenAPI', unmatched: true });
+    continue;
+  }
   if (match?.pinned && match.server === null) {
     report.push({ ...client, match: null, coverage: 0, pinned: 'no response model', unmatched: true });
     continue;
@@ -266,7 +273,12 @@ console.log('\n## Unmatched client schemas (no server component shares 60% of th
 console.log(line(['Package', 'Schema', 'Best candidate', 'Coverage']));
 console.log(line(['---', '---', '---', '---']));
 for (const r of report.filter((x) => x.unmatched)) {
-  const candidate = r.pinned ? `(pinned: ${r.pinned})` : (r.match ?? '-');
+  const candidate =
+    r.pinned === 'pinned, not in this OpenAPI'
+      ? `${r.match} (${r.pinned})`
+      : r.pinned
+        ? `(pinned: ${r.pinned})`
+        : (r.match ?? '-');
   console.log(line([r.pkg, `${r.file}#${r.name}`, candidate, r.coverage.toFixed(2)]));
 }
 console.log('\n## Matches (for review: a wrong match makes its findings noise)\n');
