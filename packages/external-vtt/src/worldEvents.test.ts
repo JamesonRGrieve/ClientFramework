@@ -18,8 +18,11 @@ let fake: ReturnType<typeof fakeEventSource>;
 
 type Read = Mock<() => Promise<string>>;
 
+/** What the hook gives, beside the three reads it is rendered with. */
+type Watched = WorldEvents & { actor: string | undefined; other: string | undefined; elsewhere: string | undefined };
+
 interface Following {
-  view: RenderHookResult<WorldEvents & { actor?: string; other?: string; elsewhere?: string }, unknown>;
+  view: RenderHookResult<Watched, unknown>;
   reads: { actor: Read; other: Read; elsewhere: Read };
 }
 

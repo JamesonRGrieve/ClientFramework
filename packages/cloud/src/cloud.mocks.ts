@@ -106,7 +106,7 @@ export function cloudHandlers(store: CloudStore): RequestHandler[] {
       if (search.length > MAX_SEARCH_LENGTH) {
         return refused(HTTP_UNPROCESSABLE, `search may be at most ${String(MAX_SEARCH_LENGTH)} characters`);
       }
-      const shut = gate(store, params.provider);
+      const shut = gate(store, params['provider']);
       if (shut !== null) {
         return shut;
       }
@@ -122,7 +122,7 @@ export function cloudHandlers(store: CloudStore): RequestHandler[] {
       return HttpResponse.json({ files });
     }),
     http.get(`*${CLOUD_ENDPOINT}/:provider/file`, ({ request, params }) => {
-      const shut = gate(store, params.provider);
+      const shut = gate(store, params['provider']);
       if (shut !== null) {
         return shut;
       }

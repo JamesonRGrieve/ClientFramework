@@ -101,34 +101,36 @@ export function CloudFilePicker({
 
   return (
     <div className='grid gap-3'>
-      <form role='search' className='flex flex-wrap items-end gap-2' onSubmit={submitSearch}>
-        <div className='grid gap-1'>
-          <Label htmlFor={searchId}>Search {serviceName}</Label>
-          <Input
-            id={searchId}
-            type='search'
-            maxLength={MAX_SEARCH_LENGTH}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-          />
-        </div>
-        <Button type='submit' size='sm'>
-          Search
-        </Button>
-        {search !== '' && (
-          <Button
-            type='button'
-            size='sm'
-            variant='outline'
-            onClick={() => {
-              setDraft('');
-              setSearch('');
-            }}
-          >
-            Clear search
+      <search>
+        <form className='flex flex-wrap items-end gap-2' onSubmit={submitSearch}>
+          <div className='grid gap-1'>
+            <Label htmlFor={searchId}>Search {serviceName}</Label>
+            <Input
+              id={searchId}
+              type='search'
+              maxLength={MAX_SEARCH_LENGTH}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+          </div>
+          <Button type='submit' size='sm'>
+            Search
           </Button>
-        )}
-      </form>
+          {search !== '' && (
+            <Button
+              type='button'
+              size='sm'
+              variant='outline'
+              onClick={() => {
+                setDraft('');
+                setSearch('');
+              }}
+            >
+              Clear search
+            </Button>
+          )}
+        </form>
+      </search>
 
       <nav aria-label='Folders'>
         <ol className='flex flex-wrap gap-1 text-sm'>
