@@ -190,7 +190,7 @@ const MOVES: Partial<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1, '
 const DIGIT = /^\d$/u;
 
 const FIELD =
-  'flex h-(--control-h) w-full items-center rounded-md border border-input bg-background px-3 py-(--control-py) text-sm ring-offset-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 data-invalid:border-destructive';
+  'flex h-(--control-h) w-full min-w-0 items-center rounded-md border border-input bg-background px-3 py-(--control-py) text-sm ring-offset-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 data-invalid:border-destructive';
 const PART =
   'rounded-sm px-0.5 tabular-nums outline-hidden focus:bg-accent focus:text-accent-foreground aria-disabled:pointer-events-none';
 const EMPTY = '--';
@@ -318,8 +318,7 @@ export function TimeInput({
   };
 
   return (
-    <div
-      role='group'
+    <fieldset
       aria-labelledby={labelledBy}
       aria-label={labelledBy === undefined ? label : undefined}
       aria-disabled={disabled || undefined}
@@ -337,6 +336,7 @@ export function TimeInput({
               </span>
             )}
             {part === 'period' && <span aria-hidden='true' className='w-1' />}
+            {/* biome-ignore lint/a11y/useSemanticElements: a segmented time needs one WAI-ARIA spinbutton per part; a native number input cannot show the empty dashes, the padded minutes or the am/pm part. */}
             <span
               ref={(element) => {
                 refs.current[part] = element;
@@ -362,6 +362,6 @@ export function TimeInput({
           </span>
         );
       })}
-    </div>
+    </fieldset>
   );
 }
