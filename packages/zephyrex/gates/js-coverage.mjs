@@ -30,7 +30,9 @@ function walk(dir, acc = []) {
     const p = join(dir, entry);
     const st = statSync(p);
     if (st.isDirectory()) {
-      if (SKIP_DIRS.has(entry)) continue;
+      if (SKIP_DIRS.has(entry)) {
+        continue;
+      }
       walk(p, acc);
     } else {
       acc.push(p);

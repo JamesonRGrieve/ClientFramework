@@ -27,6 +27,7 @@ import security from 'eslint-plugin-security';
 import sonarjs from 'eslint-plugin-sonarjs';
 import storybook from 'eslint-plugin-storybook';
 import unusedImports from 'eslint-plugin-unused-imports';
+import globals from 'globals';
 
 // These plugins have no ESLint 10 release yet; the official compat shim restores the
 // context APIs (getFilename, getScope, ...) their rules still call.
@@ -40,6 +41,9 @@ const SOURCE_FILES = ['**/*.{js,jsx,mjs,ts,tsx,mts,cts}'];
 
 // Application and library code: the template app's src and each package's.
 const CODE_FILES = ['src/**/*.ts', 'src/**/*.tsx', 'packages/*/src/**/*.ts', 'packages/*/src/**/*.tsx'];
+
+// Node build scripts and the ratchets: scripts/, and packages/zephyrex/gates, which ships to apps.
+const NODE_FILES = ['scripts/**/*.{mjs,mts}', 'packages/zephyrex/gates/**/*.mjs'];
 
 // eslintrc merged an entry that sets only a severity into an earlier entry with options, keeping
 // the options (ESLint still does so across flat config objects); a spread replaces the entry
@@ -107,7 +111,7 @@ const presetRules = mergeRules(
   reactPluginLegacy.configs.recommended.rules,
 );
 
-export default [
+const config = [
   {
     ignores: [
       '**/.next/**',
@@ -120,10 +124,6 @@ export default [
       'docs/**',
       'public/**',
       'app/**',
-      'scripts/**',
-      // The ratchet scripts, moved from scripts/ into the core package so apps run them too: the same
-      // Node build scripts, outside the TypeScript project, ignored as scripts/ always was.
-      'packages/zephyrex/gates/**',
       '.storybook/**',
       'next-env.d.ts',
       'next.config.js',
@@ -138,6 +138,8 @@ export default [
   },
   {
     files: SOURCE_FILES,
+    // The Node scripts get their own block at the end: no React, no browser, no TypeScript program.
+    ignores: NODE_FILES,
     languageOptions: {
       parser: tsParser,
       parserOptions: {
@@ -624,3 +626,64 @@ export default [
     },
   },
 ];
+
+// The Node scripts are linted untyped: a TypeScript program for build scripts would cost more than
+// the type-aware rules would catch there. They take the source block's plugins and rules without the
+// React, jsx-a11y and Next ones; disable-type-checked then turns off every rule that needs types.
+const WEB_PLUGIN = /^(react|react-hooks|jsx-a11y|@next\/next)$/;
+const pluginOf = (ruleId) => (ruleId.includes('/') ? ruleId.slice(0, ruleId.lastIndexOf('/')) : '');
+const sourceBlock = config.find((block) => block.files === SOURCE_FILES);
+config.push({
+  files: NODE_FILES,
+  languageOptions: {
+    parser: tsParser,
+    parserOptions: { projectService: false },
+    sourceType: 'module',
+    globals: globals.node,
+  },
+  plugins: Object.fromEntries(Object.entries(sourceBlock.plugins).filter(([name]) => !WEB_PLUGIN.test(name))),
+  settings: sourceBlock.settings,
+  rules: mergeRules(
+    Object.fromEntries(Object.entries(sourceBlock.rules).filter(([id]) => !WEB_PLUGIN.test(pluginOf(id)))),
+    tsPlugin.configs['flat/disable-type-checked'].rules,
+    {
+      // Node's ESM loader resolves a relative import only by its full file name.
+      'import/extensions': ['warn', 'ignorePackages'],
+      // A scripts/ ratchet is a one-line shim that runs the gates/ module it imports.
+      'import/no-unassigned-import': ['warn', { allow: ['**/packages/zephyrex/gates/*.mjs'] }],
+    },
+  ),
+});
+
+config.push(
+  {
+    // Plain JavaScript can't carry a type annotation; the .mts scripts keep these rules.
+    files: ['**/*.mjs'],
+    rules: {
+      '@typescript-eslint/explicit-function-return-type': 'off',
+      '@typescript-eslint/explicit-module-boundary-types': 'off',
+    },
+  },
+  {
+    // The scripts' own tests import the .mjs modules they test by file name, as Node needs;
+    // their imports of TypeScript source stay extensionless.
+    files: ['scripts/**/*.test.ts'],
+    rules: {
+      // With checkTypeImports set, the plugin reads per-extension settings only under `pattern`.
+      'import/extensions': ['warn', 'never', { pattern: { mjs: 'always' }, checkTypeImports: false }],
+    },
+  },
+  {
+    // The build scripts, the ratchets and their tests read and write paths built from the repo
+    // tree or the script's own temp dir, never from input; and the commands a ratchet runs come
+    // from that ratchet's own constants. Both rules guard against input these files never take,
+    // so they are off here and stay on everywhere else (Zephyrex Client, 2026-12-09).
+    files: [...NODE_FILES, 'scripts/**/*.test.ts'],
+    rules: {
+      'security/detect-non-literal-fs-filename': 'off',
+      'security/detect-child-process': 'off',
+    },
+  },
+);
+
+export default config;

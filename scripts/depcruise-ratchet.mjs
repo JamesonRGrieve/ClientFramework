@@ -16,17 +16,17 @@ const report = parseJson(
   }),
 );
 const byRule = {};
-const record = (rules, source, what) => {
-  for (const rule of rules ?? []) {
+const record = (moduleRules, source, what) => {
+  for (const rule of moduleRules ?? []) {
     if (rule?.name) {
-      (byRule[rule.name] ??= []).push(finding(source, undefined, what));
+      byRule[rule.name] = [...(byRule[rule.name] ?? []), finding(source, undefined, what)];
     }
   }
 };
-for (const module of report.modules ?? []) {
-  record(module.rules, module.source, 'the module itself');
-  for (const dependency of module.dependencies ?? []) {
-    record(dependency.rules, module.source, `imports ${dependency.resolved ?? dependency.module}`);
+for (const cruised of report.modules ?? []) {
+  record(cruised.rules, cruised.source, 'the module itself');
+  for (const dependency of cruised.dependencies ?? []) {
+    record(dependency.rules, cruised.source, `imports ${dependency.resolved ?? dependency.module}`);
   }
 }
 const rules = Object.keys(byRule).sort();

@@ -28,7 +28,8 @@ import {
   runToolAsync,
 } from '../packages/zephyrex/gates/ratchet.mjs';
 
-requireFreshWorkspaceDists('type-coverage');
+const NAME = 'type-coverage';
+requireFreshWorkspaceDists(NAME);
 
 const programs = [
   ...globSync('packages/*/tsconfig.json')
@@ -42,11 +43,11 @@ const programs = [
 // lists every untyped position (without it type-coverage prints only the
 // totals). The output runs to megabytes: the core's 256 MiB buffer holds it, and it reaches the
 // log only through a failure's list.
-const measured = await runPool(programs, jobsFromEnv('type-coverage', 'TYPE_COVERAGE_JOBS', 2), async (program) => {
+const measured = await runPool(programs, jobsFromEnv(NAME, 'TYPE_COVERAGE_JOBS', 2), async (program) => {
   const printed = await runToolAsync(`./node_modules/.bin/type-coverage --strict --detail -p ${program}`, { stderr: false });
   const match = /\((\d+)\s*\/\s*(\d+)\)\s+[\d.]+%/.exec(printed);
   if (match === null) {
-    fail('type-coverage', [`could not parse type-coverage output for ${program}:`, printed], 2);
+    fail(NAME, [`could not parse type-coverage output for ${program}:`, printed], 2);
   }
   // Each position typed `any`, as type-coverage prints it: `path:line:column: name`.
   const untyped = printed.split('\n').filter((line) => /^\S.*:\d+:\d+: /.test(line));
@@ -56,16 +57,16 @@ const measured = await runPool(programs, jobsFromEnv('type-coverage', 'TYPE_COVE
 for (const { tsconfig, covered, total } of measured) {
   console.log(`[type-coverage-ratchet] ${tsconfig}: ${covered} / ${total}`);
 }
-const covered = measured.reduce((sum, program) => sum + program.covered, 0);
-const total = measured.reduce((sum, program) => sum + program.total, 0);
-const untyped = measured.flatMap((program) => program.untyped);
+const coveredSum = measured.reduce((sum, program) => sum + program.covered, 0);
+const totalSum = measured.reduce((sum, program) => sum + program.total, 0);
+const untypedAll = measured.flatMap((program) => program.untyped);
 ratchet({
-  name: 'type-coverage',
+  name: NAME,
   baseline: '.type-coverage-baseline',
-  current: { covered, total, percent: Math.floor((covered / total) * 10_000) / 100 },
+  current: { covered: coveredSum, total: totalSum, percent: Math.floor((coveredSum / totalSum) * 10_000) / 100 },
   keys: ['covered'],
   higherIsBetter: true,
   ceiling: (current) => current.covered === current.total,
   what: 'typed positions',
-  findings: { covered: untyped },
+  findings: { covered: untypedAll },
 });

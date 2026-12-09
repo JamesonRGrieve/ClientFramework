@@ -8,27 +8,32 @@
 // here, .storybook/ for the Storybook preview); and `@/components/...` from such a test reaches
 // zephyrex's, as tsconfig.json's paths do, since the template has no src/components.
 import { describe, expect, it } from 'vitest';
-import { TooltipProvider as atTooltipProvider } from '@/components/ui/tooltip';
 import { useBrowserValue } from 'zephyrex/hooks/useBrowserValue';
 import log from 'zephyrex/log';
 import { runtimePublicEnv } from 'zephyrex/publicEnv';
 import { TooltipProvider } from 'zephyrex/ui/tooltip';
 import { cn } from 'zephyrex/utils';
-import { TooltipProvider as sourceTooltipProvider } from '../packages/zephyrex/src/components/ui/tooltip';
-import { useBrowserValue as sourceUseBrowserValue } from '../packages/zephyrex/src/hooks/useBrowserValue';
-import sourceLog from '../packages/zephyrex/src/lib/log';
-import { runtimePublicEnv as sourceRuntimePublicEnv } from '../packages/zephyrex/src/lib/zephyrex/publicEnv';
-import { cn as sourceCn } from '../packages/zephyrex/src/lib/utils';
+
+// The source side loads by path at run time. Static imports of both names would read, to the
+// import plugin's resolver, as one module imported twice, which is exactly what this test proves.
+const [sourceTooltip, atTooltip, sourceHooks, sourceLog, sourceEnv, sourceUtils] = await Promise.all([
+  import('../packages/zephyrex/src/components/ui/tooltip'),
+  import('@/components/ui/tooltip'),
+  import('../packages/zephyrex/src/hooks/useBrowserValue'),
+  import('../packages/zephyrex/src/lib/log'),
+  import('../packages/zephyrex/src/lib/zephyrex/publicEnv'),
+  import('../packages/zephyrex/src/lib/utils'),
+]);
 
 describe('zephyrex resolves to its source under test', () => {
   it.each([
-    ['zephyrex/utils', cn, sourceCn],
-    ['zephyrex/log', log, sourceLog],
-    ['zephyrex/publicEnv', runtimePublicEnv, sourceRuntimePublicEnv],
-    ['zephyrex/hooks/* (a wildcard export)', useBrowserValue, sourceUseBrowserValue],
-    ['zephyrex/ui/tooltip (its own @/lib/utils)', TooltipProvider, sourceTooltipProvider],
-    ['@/components/ui/tooltip from a template-project test', atTooltipProvider, sourceTooltipProvider],
-  ])('%s', (_specifier, fromPackage: unknown, fromSource: unknown) => {
+    ['zephyrex/utils', cn, sourceUtils.cn],
+    ['zephyrex/log', log, sourceLog.default],
+    ['zephyrex/publicEnv', runtimePublicEnv, sourceEnv.runtimePublicEnv],
+    ['zephyrex/hooks/* (a wildcard export)', useBrowserValue, sourceHooks.useBrowserValue],
+    ['zephyrex/ui/tooltip (its own @/lib/utils)', TooltipProvider, sourceTooltip.TooltipProvider],
+    ['@/components/ui/tooltip from a template-project test', atTooltip.TooltipProvider, sourceTooltip.TooltipProvider],
+  ])('%s', (_specifier, fromPackage: object, fromSource: object) => {
     expect(typeof fromSource).toBe('function');
     expect(fromPackage).toBe(fromSource);
   });
