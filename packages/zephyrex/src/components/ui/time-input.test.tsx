@@ -10,6 +10,7 @@ const HOURS = 'Hours';
 const MINUTES = 'Minutes';
 const PERIOD = 'AM or PM';
 const LABEL = 'Starts at';
+const VALUETEXT = 'aria-valuetext';
 
 /** A TimeInput holding its own value, so typing moves through the parts as it does on a page. */
 function Held({ initial = '', onChange, ...props }: Partial<TimeInputProps> & { initial?: string }): React.JSX.Element {
@@ -59,14 +60,14 @@ describe('TimeInput', () => {
     expect(part(MINUTES)).toHaveTextContent('05');
     expect(part(PERIOD)).toHaveTextContent('pm');
     for (const name of [HOURS, MINUTES, PERIOD]) {
-      expect(part(name)).toHaveAttribute('aria-valuetext', '2:05 pm');
+      expect(part(name)).toHaveAttribute(VALUETEXT, '2:05 pm');
     }
   });
 
   it('shows the 24-hour clock with no am or pm part', () => {
     render(<Held initial={AFTERNOON} />);
     expect(part(HOURS)).toHaveTextContent('14');
-    expect(part(HOURS)).toHaveAttribute('aria-valuetext', AFTERNOON);
+    expect(part(HOURS)).toHaveAttribute(VALUETEXT, AFTERNOON);
     expect(screen.queryByRole('spinbutton', { name: PERIOD })).toBeNull();
   });
 
@@ -118,17 +119,17 @@ describe('TimeInput', () => {
     await userEvent.click(part(MINUTES));
     await userEvent.keyboard('{Backspace}');
     expect(onChange).toHaveBeenLastCalledWith('');
-    expect(part(MINUTES)).toHaveAttribute('aria-valuetext', 'empty');
+    expect(part(MINUTES)).toHaveAttribute(VALUETEXT, 'empty');
     await userEvent.keyboard('{End}');
     expect(onChange).toHaveBeenLastCalledWith('14:59');
   });
 
   it('follows a new value from outside, and a change of clock', () => {
-    const { rerender } = render(<TimeInput label={LABEL} value='08:15' onChange={() => {}} />);
+    const { rerender } = render(<TimeInput label={LABEL} value='08:15' onChange={vi.fn()} />);
     expect(part(HOURS)).toHaveTextContent('08');
-    rerender(<TimeInput label={LABEL} value='20:15' onChange={() => {}} />);
+    rerender(<TimeInput label={LABEL} value='20:15' onChange={vi.fn()} />);
     expect(part(HOURS)).toHaveTextContent('20');
-    rerender(<TimeInput label={LABEL} value='20:15' onChange={() => {}} hour12 />);
+    rerender(<TimeInput label={LABEL} value='20:15' onChange={vi.fn()} hour12 />);
     expect(part(HOURS)).toHaveTextContent('8');
     expect(part(PERIOD)).toHaveTextContent('pm');
   });

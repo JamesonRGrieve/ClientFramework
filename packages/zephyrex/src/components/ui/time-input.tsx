@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import { type KeyboardEvent, type ReactElement, useRef, useState } from 'react';
+import { type KeyboardEvent as ReactKeyboardEvent, type ReactElement, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 
 /** A time of day: hour 0 to 23 and minute 0 to 59. */
@@ -16,10 +16,6 @@ const HALF_DAY = 12;
 const MINUTES = 60;
 const PAD = 2;
 const TENS = 10;
-/** A first digit above this can't start a two-digit hour (24-hour: 3 to 9; 12-hour: 2 to 9). */
-const FIRST_HOUR_DIGIT_MAX = { h24: 2, h12: 1 } as const;
-/** A first minute digit above 5 can't start a two-digit minute. */
-const FIRST_MINUTE_DIGIT_MAX = 5;
 
 const pad = (value: number): string => String(value).padStart(PAD, '0');
 
@@ -51,9 +47,7 @@ export function timeText(value: string | null | undefined, hour12 = false): stri
   if (time === null) {
     return '';
   }
-  return hour12
-    ? `${twelve(time.hour)}:${pad(time.minute)} ${time.hour < HALF_DAY ? 'am' : 'pm'}`
-    : formatTime(time);
+  return hour12 ? `${twelve(time.hour)}:${pad(time.minute)} ${time.hour < HALF_DAY ? 'am' : 'pm'}` : formatTime(time);
 }
 
 type Period = 'am' | 'pm';
@@ -114,8 +108,89 @@ function stepMinute(minute: number, up: boolean, step: number): number {
   return below < 0 ? Math.floor((MINUTES - 1) / step) * step : below;
 }
 
+/** What one typed digit does to a part: its new value (null keeps the old) and whether the part is now full. */
+interface Typed {
+  value: number | null;
+  full: boolean;
+}
+
+/**
+ * A digit typed into a part whose values run from `min` to `max`, after `first` (the digit already
+ * waiting there, if any). A second digit, or a first that no second could follow (a 3 in the hours
+ * of the 24-hour clock), fills the part.
+ */
+function typeInto(first: number | null, digit: number, min: number, max: number): Typed {
+  const fits = (candidate: number): boolean => candidate >= min && candidate <= max;
+  if (first === null) {
+    return { value: fits(digit) ? digit : null, full: digit * TENS > max };
+  }
+  const both = first * TENS + digit;
+  if (fits(both)) {
+    return { value: both, full: true };
+  }
+  return { value: fits(digit) ? digit : null, full: true };
+}
+
+/** The limits the keys move a part within. */
+interface Limits {
+  minHour: number;
+  maxHour: number;
+  lastMinute: number;
+  step: number;
+}
+
+/** The half of the day a key gives, or undefined for a key that doesn't set it. */
+function periodFor(key: string, period: Period | null): Period | undefined {
+  switch (key) {
+    case 'Home':
+    case 'a':
+    case 'A':
+      return 'am';
+    case 'End':
+    case 'p':
+    case 'P':
+      return 'pm';
+    case 'ArrowUp':
+    case 'ArrowDown':
+      return period === 'am' ? 'pm' : 'am';
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * A part's value after a key that sets or steps it: Backspace or Delete clears it, Home and End go to
+ * its ends, Up and Down step it (an empty part going to its first value up and its last down). Undefined
+ * for any other key.
+ */
+function keyedValue(key: string, part: Part, draft: Draft, limits: Limits): Draft[Part] | undefined {
+  if (key === 'Backspace' || key === 'Delete') {
+    return null;
+  }
+  if (part === 'period') {
+    return periodFor(key, draft.period);
+  }
+  const [min, max] = part === 'hour' ? [limits.minHour, limits.maxHour] : [0, limits.lastMinute];
+  const now = draft[part];
+  if (key === 'Home' || key === 'End') {
+    return key === 'Home' ? min : max;
+  }
+  if (key !== 'ArrowUp' && key !== 'ArrowDown') {
+    return undefined;
+  }
+  const up = key === 'ArrowUp';
+  if (now === null) {
+    return up ? min : max;
+  }
+  return part === 'hour' ? wrapStep(now, up, min, max) : stepMinute(now, up, limits.step);
+}
+
+/** Keys that move between parts, and which way. */
+const MOVES: Partial<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1, ':': 1 };
+const DIGIT = /^\d$/u;
+
 const FIELD =
-  'flex h-(--control-h) w-full items-center rounded-md border border-input bg-background px-3 py-(--control-py) text-sm ring-offset-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-invalid:border-destructive';
+  'flex h-(--control-h) w-full items-center rounded-md border border-input bg-background px-3 py-(--control-py) text-sm ring-offset-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 data-invalid:border-destructive';
 const PART =
   'rounded-sm px-0.5 tabular-nums outline-hidden focus:bg-accent focus:text-accent-foreground aria-disabled:pointer-events-none';
 const EMPTY = '--';
@@ -184,100 +259,49 @@ export function TimeInput({
     }
   };
   const focusBeside = (part: Part, offset: number): void => {
-    const next = parts[parts.indexOf(part) + offset];
+    const index = parts.indexOf(part) + offset;
+    const next = index >= 0 ? parts.at(index) : undefined;
     if (next !== undefined) {
       refs.current[next]?.focus();
     }
   };
 
   const [minHour, maxHour] = hourRange(hour12);
-  const lastMinute = Math.floor((MINUTES - 1) / step) * step;
-
-  // An empty part steps to its first value going up and its last going down.
-  const stepPart = (part: Part, up: boolean): void => {
-    if (part === 'hour') {
-      const end = up ? minHour : maxHour;
-      commit({ ...draft, hour: draft.hour === null ? end : wrapStep(draft.hour, up, minHour, maxHour) });
-    } else if (part === 'minute') {
-      const end = up ? 0 : lastMinute;
-      commit({ ...draft, minute: draft.minute === null ? end : stepMinute(draft.minute, up, step) });
-    } else {
-      commit({ ...draft, period: draft.period === 'am' ? 'pm' : 'am' });
-    }
-  };
+  const limits: Limits = { minHour, maxHour, lastMinute: Math.floor((MINUTES - 1) / step) * step, step };
 
   const typeDigit = (part: 'hour' | 'minute', digit: number): void => {
     const first = typed.current?.part === part ? typed.current.digit : null;
-    typed.current = null;
-    if (part === 'hour') {
-      const firstMax = hour12 ? FIRST_HOUR_DIGIT_MAX.h12 : FIRST_HOUR_DIGIT_MAX.h24;
-      if (first !== null) {
-        const both = first * TENS + digit;
-        const hour = both >= minHour && both <= maxHour ? both : digit;
-        commit({ ...draft, hour: hour >= minHour && hour <= maxHour ? hour : draft.hour });
-        focusBeside(part, 1);
-      } else if (digit > firstMax) {
-        commit({ ...draft, hour: digit });
-        focusBeside(part, 1);
-      } else {
-        typed.current = { part, digit };
-        // A 0 on the 12-hour clock is no hour yet: it waits for the second digit.
-        if (digit >= minHour) {
-          commit({ ...draft, hour: digit });
-        }
-      }
-      return;
+    const [min, max] = part === 'hour' ? [minHour, maxHour] : [0, MINUTES - 1];
+    const { value: typedValue, full } = typeInto(first, digit, min, max);
+    // A first digit waits for a second (a 0 on the 12-hour clock is no hour yet, so it only waits).
+    typed.current = full ? null : { part, digit };
+    if (typedValue !== null) {
+      commit({ ...draft, [part]: typedValue });
     }
-    if (first !== null) {
-      commit({ ...draft, minute: first * TENS + digit });
+    if (full) {
       focusBeside(part, 1);
-    } else if (digit > FIRST_MINUTE_DIGIT_MAX) {
-      commit({ ...draft, minute: digit });
-      focusBeside(part, 1);
-    } else {
-      typed.current = { part, digit };
-      commit({ ...draft, minute: digit });
     }
   };
 
-  const onKeyDown = (part: Part) => (event: KeyboardEvent<HTMLSpanElement>): void => {
+  const onKeyDown = (part: Part, event: ReactKeyboardEvent<HTMLSpanElement>): void => {
     if (disabled) {
       return;
     }
     const { key } = event;
-    let handled = true;
-    if (key === 'ArrowUp' || key === 'ArrowDown') {
-      typed.current = null;
-      stepPart(part, key === 'ArrowUp');
-    } else if (key === 'ArrowLeft' || key === 'ArrowRight') {
-      typed.current = null;
-      focusBeside(part, key === 'ArrowRight' ? 1 : -1);
-    } else if (key === 'Home' || key === 'End') {
-      typed.current = null;
-      const atEnd = key === 'End';
-      if (part === 'hour') {
-        commit({ ...draft, hour: atEnd ? maxHour : minHour });
-      } else if (part === 'minute') {
-        commit({ ...draft, minute: atEnd ? lastMinute : 0 });
-      } else {
-        commit({ ...draft, period: atEnd ? 'pm' : 'am' });
-      }
-    } else if (key === 'Backspace' || key === 'Delete') {
-      typed.current = null;
-      commit({ ...draft, [part]: null });
-    } else if (part === 'period' && (key === 'a' || key === 'A' || key === 'p' || key === 'P')) {
-      commit({ ...draft, period: key.toLowerCase() === 'a' ? 'am' : 'pm' });
-    } else if (part !== 'period' && /^\d$/u.test(key)) {
+    const keyed = keyedValue(key, part, draft, limits);
+    const move = MOVES[key];
+    if (part !== 'period' && DIGIT.test(key)) {
       typeDigit(part, Number(key));
-    } else if (key === ':' && part === 'hour') {
+    } else if (keyed !== undefined) {
       typed.current = null;
-      focusBeside(part, 1);
+      commit({ ...draft, [part]: keyed });
+    } else if (move !== undefined) {
+      typed.current = null;
+      focusBeside(part, move);
     } else {
-      handled = false;
+      return;
     }
-    if (handled) {
-      event.preventDefault();
-    }
+    event.preventDefault();
   };
 
   const whole = timeText(storedOf(draft, hour12), hour12);
@@ -299,7 +323,7 @@ export function TimeInput({
       aria-labelledby={labelledBy}
       aria-label={labelledBy === undefined ? label : undefined}
       aria-disabled={disabled || undefined}
-      aria-invalid={invalid || undefined}
+      data-invalid={invalid || undefined}
       className={cn(FIELD, className)}
     >
       {parts.map((part, index) => {
@@ -328,7 +352,7 @@ export function TimeInput({
               aria-required={required || undefined}
               aria-invalid={invalid || undefined}
               className={cn(PART, empty && 'text-muted-foreground', index === 0 && '-ml-0.5')}
-              onKeyDown={onKeyDown(part)}
+              onKeyDown={(event) => onKeyDown(part, event)}
               onBlur={() => {
                 typed.current = null;
               }}
