@@ -148,7 +148,7 @@ export type TeamMembership = z.infer<typeof TeamMembershipSchema>;
  * A predicate for the read's own catch, not a wrapper around the request: a wrapper would settle the
  * read a step later than the reads beside it, and the page would commit twice for one load.
  */
-export function isNotFound(error: unknown): boolean {
+export function isNotFound<E>(error: E): error is E & ApiError {
   return error instanceof ApiError && error.status === HTTP_STATUS.NOT_FOUND;
 }
 
