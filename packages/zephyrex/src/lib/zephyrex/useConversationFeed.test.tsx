@@ -3,6 +3,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ZephyrexClient } from './client';
 import { useRead } from './hooks';
 import { type ConversationFrame, useConversationFeed } from './useConversationFeed';
 import { type FakeEventSource, fakeEventSource } from '@/testing/fakeEventSource';
