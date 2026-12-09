@@ -4,13 +4,18 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { TestWrapper, withoutSession } from 'zephyrex/testing';
+import { useOauthClients, useSupportedScopes } from './clientsApi';
 import { usePendingAuthorization } from './oauthProviderApi';
 
 const HTTP_OK = 200;
 /** Long enough for any request a hook would send to have been sent. */
 const SETTLE_MS = 100;
 /** Every read the package makes, as its pages call it. */
-const READS: [string, () => object][] = [['usePendingAuthorization', (): object => usePendingAuthorization('r1')]];
+const READS: [string, () => object][] = [
+  ['usePendingAuthorization', (): object => usePendingAuthorization('r1')],
+  ['useOauthClients', (): object => useOauthClients()],
+  ['useSupportedScopes', (): object => useSupportedScopes()],
+];
 
 describe('a signed-out page', () => {
   let fetchMock: Mock<typeof fetch>;
