@@ -18,7 +18,7 @@ const HTTP_BAD_REQUEST = 400;
 const HTTP_FORBIDDEN = 403;
 
 export const FIXTURE_VERSION = '2026-11-02T09:00:00.000001';
-export const OWNER_ID = 'user-ada';
+const OWNER_ID = 'user-ada';
 export const WEB_APP_ID = 'oc-notes';
 export const NATIVE_APP_ID = 'oc-phone';
 export const WEB_CLIENT_ID = 'zxc_notes';
@@ -35,7 +35,7 @@ const RegistrationSchema = z.object({
   application_type: z.string(),
   allowed_scopes: z.array(z.string()),
 });
-export type SentRegistration = z.infer<typeof RegistrationSchema>;
+type SentRegistration = z.infer<typeof RegistrationSchema>;
 
 export interface ClientsStore {
   clients: OauthClient[];

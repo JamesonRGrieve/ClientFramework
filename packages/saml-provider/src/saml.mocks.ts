@@ -19,7 +19,7 @@ export const PAYROLL_ID = 'sp-payroll';
 export const OLD_CRM_ID = 'sp-old-crm';
 export const WIKI_ENTITY_ID = 'https://wiki.example.com/saml';
 export const FORBIDDEN_DETAIL = 'SAML service providers are managed by the administrator';
-export const TEST_CERTIFICATE = '-----BEGIN CERTIFICATE-----\nMIIBfixture\n-----END CERTIFICATE-----';
+const TEST_CERTIFICATE = '-----BEGIN CERTIFICATE-----\nMIIBfixture\n-----END CERTIFICATE-----';
 
 export interface SamlStore {
   providers: ServiceProvider[];

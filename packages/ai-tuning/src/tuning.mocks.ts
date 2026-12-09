@@ -25,7 +25,7 @@ const HTTP_BAD_GATEWAY = 502;
 /** When the fixture's rows were recorded: their version until a test or story changes one. */
 export const FIXTURE_VERSION = '2026-11-02T09:00:00.000001';
 const ME_ID = 'u-me';
-export const TUNING_PROVIDER_ID = 'prv-tuning';
+const TUNING_PROVIDER_ID = 'prv-tuning';
 export const ACCOUNT_ID = 'inst-research';
 /** An account the user can see but not spend: submitting on it, or listing its jobs, is refused. */
 export const READ_ONLY_ACCOUNT_ID = 'inst-shared';
@@ -44,7 +44,7 @@ const LATE_LOSS = 0.21;
 const EARLY_LOSS = 0.43;
 
 /** How the provider answers the next call that reaches it. */
-export type ProviderMood = 'ok' | 'limited' | 'key-refused' | 'down';
+type ProviderMood = 'ok' | 'limited' | 'key-refused' | 'down';
 
 export interface TuningStore {
   jobs: TuningJob[];
@@ -150,7 +150,7 @@ export function jobOf(store: TuningStore, id: string): TuningJob {
 }
 
 /** The provider instances and providers the shell reads, with one fine-tuning account the user may spend. */
-export const ACCOUNTS = {
+const ACCOUNTS = {
   providers: [
     { id: TUNING_PROVIDER_ID, name: 'openai_fine_tuning', friendly_name: 'OpenAI fine-tuning' },
     { id: 'prv-chat', name: 'openai', friendly_name: 'OpenAI' },
