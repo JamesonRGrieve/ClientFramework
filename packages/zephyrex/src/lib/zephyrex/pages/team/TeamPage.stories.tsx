@@ -10,6 +10,10 @@ import { SidebarProvider } from '@/components/ui/sidebar';
 
 const ME = 'u-me';
 const TEAM = 't-alpha';
+/** Ada's team, as the server answers it. */
+const ALPHA = { id: TEAM, name: 'Analytical Engines', description: 'Babbage’s machines' };
+/** The heading for a team the viewer can't see, and the server's detail for it. */
+const NOT_FOUND = 'Team not found';
 /** A role as GET /v1/role returns it: a parent role or none, global or a team's own. */
 interface Role {
   id: string;
@@ -33,18 +37,14 @@ const member = (id: string, email: string, role: Role) => ({
 /** Ada's team, with `members` on it. */
 const team = (members: ReturnType<typeof member>[]): HttpHandler[] => [
   http.get('*/v1/user', () => HttpResponse.json({ user: { id: ME, email: 'ada@example.com' } })),
-  http.get('*/v1/team', () =>
-    HttpResponse.json({ teams: [{ id: TEAM, name: 'Analytical Engines', description: 'Babbage’s machines' }] }),
-  ),
+  http.get('*/v1/team', () => HttpResponse.json({ teams: [ALPHA] })),
   http.get(`*/v1/team/${TEAM}/user`, () => HttpResponse.json({ user_teams: members })),
   http.get('*/v1/role', () => HttpResponse.json({ roles: [USER_ROLE, ADMIN_ROLE], pagination: { has_more: false } })),
-  http.get(`*/v1/team/${TEAM}`, () =>
-    HttpResponse.json({ team: { id: TEAM, name: 'Analytical Engines', description: 'Babbage’s machines' } }),
-  ),
+  http.get(`*/v1/team/${TEAM}`, () => HttpResponse.json({ team: ALPHA })),
 ];
 
 /** The route's team as the server answers it for someone who can't see it: 404, members too. */
-const notFound = (): Response => HttpResponse.json({ detail: 'Team not found' }, { status: 404 });
+const notFound = (): Response => HttpResponse.json({ detail: NOT_FOUND }, { status: 404 });
 const unseen: HttpHandler[] = [http.get(`*/v1/team/${TEAM}`, notFound), http.get(`*/v1/team/${TEAM}/user`, notFound)];
 
 /** The context sidebar the shell shows beside the page: TeamPage puts the team switcher there. */
@@ -151,7 +151,7 @@ export const NotFound: Story = {
   parameters: { msw: { handlers: [...unseen, ...team([])] } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByRole('heading', { level: 1, name: 'Team not found' })).toBeInTheDocument();
+    await expect(await canvas.findByRole('heading', { level: 1, name: NOT_FOUND })).toBeInTheDocument();
     await expect(canvas.getByText('It may have been removed, or you’re not a member.')).toBeInTheDocument();
     await expect(canvas.getByRole('link', { name: 'Back to your teams' })).toHaveAttribute(
       'href',
@@ -174,6 +174,6 @@ export const TeamError: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText('This team could not be loaded.')).toBeInTheDocument();
-    await expect(canvas.queryByRole('heading', { name: 'Team not found' })).toBeNull();
+    await expect(canvas.queryByRole('heading', { name: NOT_FOUND })).toBeNull();
   },
 };
