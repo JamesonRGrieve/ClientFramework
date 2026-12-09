@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import useSWR, { type SWRResponse } from 'swr';
+import type { SWRResponse } from 'swr';
 import { z } from 'zod';
-import { useClient, useProtectedKey } from './hooks';
+import { useRead } from './hooks';
 
 export const ROOT_PROVIDER_STATUS_PATH = '/v1/provider/root/status';
 
@@ -13,12 +13,18 @@ const RootProviderSettingSchema = z.object({
   secret: z.boolean(),
   set: z.boolean(),
   value: z.string().nullable(),
+  /** The provider works without it: unset, it is not missing. Absent from servers before 332afc3c. */
+  optional: z.boolean().optional(),
 });
 export type RootProviderSetting = z.infer<typeof RootProviderSettingSchema>;
 
-/** A provider's own health check, or the base one (required settings present) when it has none. */
+/**
+ * A provider's own health check, or the base one (required settings present) when it has none. `not_configured` is a
+ * provider the environment hasn't set up at all: not a fault, so it is neither degraded nor down. Any other status
+ * fails the parse, so a status the client doesn't know yet shows as a load error rather than as healthy.
+ */
 const ProviderHealthSchema = z.object({
-  status: z.enum(['ok', 'degraded', 'down']),
+  status: z.enum(['ok', 'degraded', 'down', 'not_configured']),
   detail: z.string(),
 });
 export type ProviderHealth = z.infer<typeof ProviderHealthSchema>;
@@ -55,9 +61,9 @@ export function rootProviderStatusQuery({ extension, health }: RootProviderStatu
 export function useRootProviderStatus(
   options: RootProviderStatusOptions = {},
 ): SWRResponse<RootProviderStatusResponse, Error> {
-  const client = useClient();
-  const query = rootProviderStatusQuery(options);
-  return useSWR<RootProviderStatusResponse, Error>(useProtectedKey(ROOT_PROVIDER_STATUS_PATH, query), async () =>
-    RootProviderStatusResponseSchema.parse(await client.get(ROOT_PROVIDER_STATUS_PATH, query)),
+  return useRead(
+    ROOT_PROVIDER_STATUS_PATH,
+    async (client, path, params) => RootProviderStatusResponseSchema.parse(await client.get(path, params)),
+    { params: rootProviderStatusQuery(options) },
   );
 }

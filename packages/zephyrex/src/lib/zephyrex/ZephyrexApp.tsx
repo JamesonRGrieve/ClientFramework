@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import { AuthServerProvider } from '@zephyrex/auth';
+import { AuthServerProvider, StepUpProvider, type StepUpMethods } from '@zephyrex/auth';
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from 'react';
 import { SWRConfig } from 'swr';
 import { configureApiClient } from '../api/client';
@@ -103,9 +103,22 @@ function SessionScope({ children }: { children: ReactNode }): ReactNode {
 
 /** A config without extensions: one array, so the management tabs aren't recomputed each render. */
 const NO_EXTENSIONS: ZephyrexClientExtension[] = [];
+const NO_PROVIDERS: readonly string[] = [];
+
+/**
+ * The ways in a guarded action may ask the user to sign in again by, until the server names the
+ * account's own: the ways the app signs people in (as its sign-in pages read them).
+ */
+function useStepUpMethods({ auth }: ZephyrexConfig, extensions: readonly ZephyrexClientExtension[]): StepUpMethods {
+  const password = auth?.authModes?.basic ?? true;
+  const passkey = extensions.some((extension) => extension.authModes?.passkey === true);
+  const oauthProviders = auth?.oauthProviders ?? NO_PROVIDERS;
+  return useMemo(() => ({ password, passkey, oauthProviders }), [password, passkey, oauthProviders]);
+}
 
 export function ZephyrexApp({ config, children }: { config: ZephyrexConfig; children: ReactNode }) {
   const extensions = config.extensions ?? NO_EXTENSIONS;
+  const stepUpMethods = useStepUpMethods(config, extensions);
   // Configured during render, before any child's first request, so every call uses the app's API base.
   useMemo(() => configureApiClient({ baseUrl: config.server.baseUrl }), [config.server.baseUrl]);
   // The person's density onto <html>, for an app whose layout doesn't already set it from the cookie.
@@ -116,20 +129,24 @@ export function ZephyrexApp({ config, children }: { config: ZephyrexConfig; chil
     // management tabs ask for the extensions), and a session switch resets what they hold as well.
     <SessionScope>
       <AuthServerProvider baseUrl={config.server.baseUrl}>
-        <ZephyrexProvider config={config}>
-          <ManagementTabProvider extensions={extensions}>
-            <TooltipProvider>
-              <SidebarContentProvider>
-                <SidebarProvider>
-                  <AppDrawerProvider>
-                    <RateLimitBoundary>{children}</RateLimitBoundary>
-                  </AppDrawerProvider>
-                  <Toaster />
-                </SidebarProvider>
-              </SidebarContentProvider>
-            </TooltipProvider>
-          </ManagementTabProvider>
-        </ZephyrexProvider>
+        {/* An action guarded with useStepUp that the server refuses for want of a recent sign-in asks
+            the same account to sign in again here, and is sent once more; the session stands. */}
+        <StepUpProvider methods={stepUpMethods}>
+          <ZephyrexProvider config={config}>
+            <ManagementTabProvider extensions={extensions}>
+              <TooltipProvider>
+                <SidebarContentProvider>
+                  <SidebarProvider>
+                    <AppDrawerProvider>
+                      <RateLimitBoundary>{children}</RateLimitBoundary>
+                    </AppDrawerProvider>
+                    <Toaster />
+                  </SidebarProvider>
+                </SidebarContentProvider>
+              </TooltipProvider>
+            </ManagementTabProvider>
+          </ZephyrexProvider>
+        </StepUpProvider>
       </AuthServerProvider>
     </SessionScope>
   );

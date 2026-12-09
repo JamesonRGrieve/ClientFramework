@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import useSWR, { type SWRResponse } from 'swr';
+import type { SWRResponse } from 'swr';
 import { z } from 'zod';
-import { useClient, useProtectedKey, useServerExtensions } from './hooks';
+import { useRead, useServerExtensions } from './hooks';
 
 /** The server's entitlements extension: the signed-in user's plan. */
 export const ENTITLEMENT_PATH = '/v1/entitlement';
@@ -47,15 +47,13 @@ const ENTITLEMENTS_EXTENSION = 'entitlements';
  * plans do not apply passes `enabled: false`.
  */
 export function useEntitlement({ enabled = true }: { enabled?: boolean } = {}): SWRResponse<Entitlement, Error> {
-  const client = useClient();
-  const planned = useProtectedKey(ENTITLEMENT_PATH);
   const extensions = useServerExtensions();
   const listed = extensions.data;
   const sellsNoPlans =
     listed !== undefined && listed.length > 0 && !listed.some((extension) => extension.name === ENTITLEMENTS_EXTENSION);
   // The list is coming: wait for it rather than ask a server that may sell no plans.
   const waiting = listed === undefined && extensions.error === undefined;
-  return useSWR<Entitlement, Error>(!enabled || waiting || sellsNoPlans ? null : planned, async () =>
-    EntitlementSchema.parse(await client.get(ENTITLEMENT_PATH)),
-  );
+  return useRead(ENTITLEMENT_PATH, async (client, path) => EntitlementSchema.parse(await client.get(path)), {
+    enabled: enabled && !waiting && !sellsNoPlans,
+  });
 }

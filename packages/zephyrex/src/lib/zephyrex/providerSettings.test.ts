@@ -86,6 +86,23 @@ describe('useProviderSettingCatalogue', () => {
     expect(fetchMock).toHaveBeenCalledWith(`${testConfig.server.baseUrl}/v1/provider/p1/settings`, expect.anything());
   });
 
+  it('keeps the optional mark the server declares (332afc3c on), and reads a catalogue without it', async () => {
+    const topic = { key: 'topic_arn', description: null, env: null, default: null, write_only: false, field: null };
+    const declared = [{ ...topic, multiline: false, optional: true }, ...SNS];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async () =>
+        Promise.resolve(new Response(JSON.stringify({ provider_id: 'p1', settings: declared }), { status: HTTP_OK })),
+      ),
+    );
+    const { result } = renderHook(() => useProviderSettingCatalogue('p1').data, { wrapper: TestWrapper });
+    await waitFor(() => {
+      expect(result.current).toEqual(declared);
+    });
+    expect(result.current?.[0]?.optional).toBe(true);
+    expect(result.current?.[1]?.optional).toBeUndefined();
+  });
+
   it('asks nothing before a provider is chosen', () => {
     const fetchMock = vi.fn<typeof fetch>(async () => Promise.resolve(new Response('{}', { status: HTTP_OK })));
     vi.stubGlobal('fetch', fetchMock);

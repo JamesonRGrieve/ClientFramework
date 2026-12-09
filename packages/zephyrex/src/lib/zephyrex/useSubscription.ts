@@ -62,9 +62,21 @@ export function socketTarget(baseUrl: string, graphqlPath: string | undefined, o
 
 const pageOrigin = (): string => window.location.origin;
 
+/** A GraphQL error as the server formats it; only its message is read. */
+const GraphQLErrorSchema = z.looseObject({ message: z.string() });
+
+/**
+ * A graphql-transport-ws frame: `next` carries an execution result (data, errors or both), `error`
+ * carries the operation's errors as a list.
+ */
 const FrameSchema = z.looseObject({
   type: z.string().optional(),
-  payload: z.looseObject({ data: z.json().optional(), message: z.string().optional() }).nullish(),
+  payload: z
+    .union([
+      z.looseObject({ data: z.json().optional(), errors: z.array(GraphQLErrorSchema).optional() }),
+      z.array(GraphQLErrorSchema),
+    ])
+    .nullish(),
 });
 type Frame = z.infer<typeof FrameSchema>;
 
@@ -78,17 +90,39 @@ function readFrame(text: string): Frame | null {
   }
 }
 
+/** The first error a frame reports: an `error` frame's list, or a `next` result's `errors`. */
+function frameError(frame: Frame): string | null {
+  const errors = Array.isArray(frame.payload) ? frame.payload : (frame.payload?.errors ?? []);
+  return errors[0]?.message ?? (frame.type === 'error' ? 'Subscription error' : null);
+}
+
+/** The data a `next` result carries, if any. */
+function frameData(frame: Frame): JsonValue | null {
+  return Array.isArray(frame.payload) ? null : (frame.payload?.data ?? null);
+}
+
+const NORMAL_CLOSURE = 1000;
+
+/** What one socket has delivered, tagged with the subscription it belongs to. */
+interface Delivered<T> {
+  socket: string;
+  data: T | null;
+  error: Error | null;
+  connected: boolean;
+}
+
 /**
- * A GraphQL subscription over the session's socket. The socket opens once per URL, query and
- * variables (compared by value, so inline objects are fine) and is not reopened when the caller's
- * callbacks change: the latest `onData`/`onError` are always the ones called.
+ * A GraphQL subscription over the session's socket (graphql-transport-ws). The socket opens once
+ * per URL, query and variables (compared by value, so inline objects are fine) and is not reopened
+ * when the caller's callbacks change: the latest `onData`/`onError` are always the ones called.
+ *
+ * What a socket delivered belongs to it: a new query, new variables or a new URL start again from
+ * no data and no error. `connected` means the server acknowledged the connection. An error frame,
+ * a result with errors and a close the hook didn't ask for (the server's 4401 Unauthorized or 4403
+ * Forbidden, a dropped connection) are reported through `error` and `onError`.
  */
 export function useSubscription<T = JsonValue>(options: SubscriptionOptions): SubscriptionState<T> {
   const { config } = useZephyrexConfig();
-  const [data, setData] = useState<T | null>(null);
-  const [socketError, setSocketError] = useState<Error | null>(null);
-  const [connected, setConnected] = useState(false);
-
   const { query, variables, onData, onError, enabled = true } = options;
   const handlers = useRef({ onData, onError });
   useEffect(() => {
@@ -103,6 +137,10 @@ export function useSubscription<T = JsonValue>(options: SubscriptionOptions): Su
   );
   const configError = enabled ? (target?.error ?? null) : null;
   const url = target?.url ?? null;
+  // Which subscription a socket serves: what it delivered is shown only while that one is wanted.
+  const socket = enabled && url !== null ? `${url}\n${query}\n${variablesKey}` : null;
+  const [delivered, setDelivered] = useState<Delivered<T> | null>(null);
+  const current = socket !== null && delivered?.socket === socket ? delivered : null;
 
   useEffect(() => {
     if (configError !== null) {
@@ -111,38 +149,58 @@ export function useSubscription<T = JsonValue>(options: SubscriptionOptions): Su
   }, [configError]);
 
   useEffect(() => {
-    if (!enabled || url === null) {
+    if (socket === null || url === null) {
       return undefined;
     }
 
     // The browser sends the session cookie with the upgrade request; nothing is put in the payload.
     const ws = new WebSocket(url, 'graphql-transport-ws');
+    const update = (change: Partial<Omit<Delivered<T>, 'socket'>>): void => {
+      setDelivered((prev) => ({
+        ...(prev?.socket === socket ? prev : { data: null, error: null, connected: false }),
+        ...change,
+        socket,
+      }));
+    };
+    let failed = false;
     const fail = (err: Error): void => {
-      setSocketError(err);
+      failed = true;
+      update({ error: err });
       handlers.current.onError?.(err);
     };
 
     ws.onopen = (): void => {
-      setConnected(true);
       ws.send(JSON.stringify({ type: 'connection_init', payload: {} }));
-      ws.send(
-        JSON.stringify({
-          id: '1',
-          type: 'subscribe',
-          payload: { query, variables: z.json().parse(JSON.parse(variablesKey)) },
-        }),
-      );
     };
 
     ws.onmessage = (event: MessageEvent): void => {
       // A binary frame reads as no JSON, and is ignored.
-      const message = readFrame(String(event.data));
-      if (message?.type === 'next' && message.payload?.data !== undefined && message.payload.data !== null) {
-        setData(message.payload.data as T);
-        handlers.current.onData?.(message.payload.data);
+      const frame = readFrame(String(event.data));
+      if (frame === null) {
+        return;
       }
-      if (message?.type === 'error') {
-        fail(new Error(message.payload?.message ?? 'Subscription error'));
+      if (frame.type === 'connection_ack') {
+        // The protocol subscribes only once the server has acknowledged the connection.
+        update({ connected: true });
+        ws.send(
+          JSON.stringify({
+            id: '1',
+            type: 'subscribe',
+            payload: { query, variables: z.json().parse(JSON.parse(variablesKey)) },
+          }),
+        );
+      } else if (frame.type === 'ping') {
+        ws.send(JSON.stringify({ type: 'pong' }));
+      } else if (frame.type === 'next' || frame.type === 'error') {
+        const data = frameData(frame);
+        if (data !== null) {
+          update({ data: data as T });
+          handlers.current.onData?.(data);
+        }
+        const message = frameError(frame);
+        if (message !== null) {
+          fail(new Error(message));
+        }
       }
     };
 
@@ -150,8 +208,12 @@ export function useSubscription<T = JsonValue>(options: SubscriptionOptions): Su
       fail(new Error('WebSocket connection failed'));
     };
 
-    ws.onclose = (): void => {
-      setConnected(false);
+    ws.onclose = (event: CloseEvent): void => {
+      update({ connected: false });
+      // A failed connection fires `error` then `close`: one report is enough.
+      if (!failed && event.code !== NORMAL_CLOSURE) {
+        fail(new Error(`The subscription socket closed: ${event.reason === '' ? `code ${event.code}` : event.reason}`));
+      }
     };
 
     return (): void => {
@@ -161,9 +223,12 @@ export function useSubscription<T = JsonValue>(options: SubscriptionOptions): Su
       ws.onerror = null;
       ws.onclose = null;
       ws.close();
-      setConnected(false);
     };
-  }, [url, query, variablesKey, enabled]);
+  }, [socket, url, query, variablesKey]);
 
-  return { data, error: configError ?? socketError, connected };
+  return {
+    data: current?.data ?? null,
+    error: configError ?? current?.error ?? null,
+    connected: current?.connected ?? false,
+  };
 }

@@ -24,11 +24,32 @@ function reprocess(processed: Segment[], rule: SplitRule, type: BlockType): Segm
     return [value];
   });
 }
+/**
+ * `text` split at each `delimiter` not escaped with a backslash; an escaped one stays in its section,
+ * backslash included. Read left to right, so `\` before the delimiter always escapes the delimiter that
+ * starts right after it. No placeholder character stands in for an escape, so any text survives as it
+ * was (a placeholder of '´' used to turn every literal '´' into an escaped fence).
+ */
 function splitUnEscaped(text: string, delimiter: string): string[] {
-  return text
-    .replaceAll(`\\${delimiter}`, '´')
-    .split(delimiter)
-    .map((section) => section.replaceAll('´', `\\${delimiter}`));
+  const escaped = `\\${delimiter}`;
+  const sections: string[] = [];
+  let section = '';
+  let i = 0;
+  while (i < text.length) {
+    if (text.startsWith(escaped, i)) {
+      section += escaped;
+      i += escaped.length;
+    } else if (text.startsWith(delimiter, i)) {
+      sections.push(section);
+      section = '';
+      i += delimiter.length;
+    } else {
+      section += text.charAt(i);
+      i += 1;
+    }
+  }
+  sections.push(section);
+  return sections;
 }
 export default function textToMarkdown(text: string): Segment[] {
   // Only fenced code blocks split the text; inline code stays in its paragraph.

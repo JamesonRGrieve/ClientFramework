@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs';
 import { http, HttpResponse } from 'msw';
 import { expect, within } from 'storybook/test';
 import { type Entitlement, ENTITLEMENT_PATH } from '../useEntitlement';
-import { withZephyrexApi } from '../../../testing/storyRoot';
+import { withSignedIn, withZephyrexApi } from '../../../testing/storyRoot';
 import { RequireFeature } from './RequireFeature';
 
 const plan = (features: string[]): Entitlement => ({
@@ -16,14 +16,20 @@ const plan = (features: string[]): Entitlement => ({
 });
 
 const serving = (entitlement: Entitlement) => ({
-  msw: { handlers: [http.get(`*${ENTITLEMENT_PATH}`, () => HttpResponse.json(entitlement))] },
+  msw: {
+    handlers: [
+      http.get('*/v1/extension', () => HttpResponse.json({ extensions: [{ id: 'e-entitlements', name: 'entitlements' }] })),
+      http.get(`*${ENTITLEMENT_PATH}`, () => HttpResponse.json(entitlement)),
+    ],
+  },
 });
 
 const meta: Meta<typeof RequireFeature> = {
   title: 'zephyrex/RequireFeature',
   component: RequireFeature,
   tags: ['autodocs'],
-  decorators: [withZephyrexApi],
+  // Signed in: the plan is read only under a session, once the server lists its entitlements extension.
+  decorators: [withZephyrexApi, withSignedIn],
   args: {
     feature: 'calendar_sync',
     title: 'Calendar sync',

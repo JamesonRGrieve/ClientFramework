@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import useSWR, { type SWRResponse } from 'swr';
+import type { SWRResponse } from 'swr';
 import { z } from 'zod';
-import { useClient, useProtectedKey } from './hooks';
+import { useRead } from './hooks';
 import type { ProviderInstanceSetting } from './useProviderInstances';
 
 const optionalText = z.string().nullable().optional();
@@ -22,6 +22,8 @@ const ProviderSettingSpecSchema = z.object({
   field: optionalText,
   /** The value spans lines (a PEM key, a certificate, a JSON blob). */
   multiline: z.boolean().optional(),
+  /** The provider works without it: unset, it is not missing and never leaves the provider unconfigured. */
+  optional: z.boolean().optional(),
 });
 export type ProviderSettingSpec = z.infer<typeof ProviderSettingSpecSchema>;
 
@@ -31,10 +33,9 @@ const cataloguePath = (providerId: string): string => `/v1/provider/${encodeURIC
 
 /** The settings `providerId` reads; empty for a provider that declares none. */
 export function useProviderSettingCatalogue(providerId: string | null): SWRResponse<ProviderSettingSpec[], Error> {
-  const client = useClient();
-  return useSWR<ProviderSettingSpec[], Error>(
-    useProtectedKey(providerId === null ? null : cataloguePath(providerId)),
-    async () => CatalogueSchema.parse(await client.get(cataloguePath(providerId ?? ''))).settings,
+  return useRead(
+    providerId === null ? null : cataloguePath(providerId),
+    async (client, path) => CatalogueSchema.parse(await client.get(path)).settings,
   );
 }
 

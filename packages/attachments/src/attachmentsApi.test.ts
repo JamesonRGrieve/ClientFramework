@@ -74,7 +74,7 @@ describe('a record’s attachments', () => {
     await act(async () => {
       expect(await view.result.current.actions.attachFile(picture('x.png'), 'gallery')).toBeNull();
     });
-    expect(view.result.current.actions.upload.error?.message).toMatch(/^Upload failed: 500/);
+    expect(view.result.current.actions.upload.error?.message).toBe('boom');
     await act(async () => {
       await view.result.current.actions.remove(kept);
     });
