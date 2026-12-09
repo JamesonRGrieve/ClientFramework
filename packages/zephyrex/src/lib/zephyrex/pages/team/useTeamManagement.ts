@@ -4,7 +4,7 @@
 import { useCallback } from 'react';
 import useSWR, { type SWRResponse } from 'swr';
 import { z } from 'zod';
-import { orNotFound, type Team, TeamSchema, useClient, useRead, useTeams, useUser } from '../../hooks';
+import { isNotFound, type Team, TeamSchema, useClient, useRead, useTeams, useUser } from '../../hooks';
 import { type GuardedSave, useGuardedSave } from '../../useGuardedSave';
 import {
   invitableRoles,
@@ -30,8 +30,14 @@ const ROLES_PATH = '/v1/role';
  */
 export function useTeamMembers(teamId: string | undefined): SWRResponse<Membership[] | null, Error> {
   return useRead(teamId === undefined || teamId === '' ? null : membersPath(teamId), async (client, path) => {
-    const answer = await orNotFound(client.get(path));
-    return answer === null ? null : MembershipsResponseSchema.parse(answer).user_teams;
+    try {
+      return MembershipsResponseSchema.parse(await client.get(path)).user_teams;
+    } catch (error) {
+      if (isNotFound(error)) {
+        return null;
+      }
+      throw error;
+    }
   });
 }
 
