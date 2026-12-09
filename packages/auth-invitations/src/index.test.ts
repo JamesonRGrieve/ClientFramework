@@ -7,7 +7,9 @@ describe('@zephyrex/auth-invitations', () => {
     expect(Object.keys(published).sort()).toEqual(
       [
         'ALL_ALREADY_INVITED',
+        'INVITATION_ANSWER_ENDPOINT',
         'InviteForm',
+        'LINK_EXPIRED',
         'PendingInvitations',
         'TeamInvitations',
         'USER_INVITATIONS_ENDPOINT',

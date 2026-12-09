@@ -7,6 +7,7 @@ import { Button } from '@jgrieve/forms/components/ui/button';
 import { type ReactElement, useState } from 'react';
 import { GuardedConflict, writeProblem } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
+import { InvitationLink } from './InvitationLink';
 import type { InvitationAnswer, PendingInvitation } from './invitationsModel';
 import { useUserInvitations } from './useUserInvitations';
 
@@ -87,6 +88,7 @@ export function PendingInvitations(): ReactElement {
         <CardDescription>Teams that have invited you to join.</CardDescription>
       </CardHeader>
       <CardContent>
+        <InvitationLink onSettled={invitations.mutate} />
         {invitations.error !== undefined && (
           <LoadProblem what='your invitations' error={invitations.error} onRetry={invitations.mutate} />
         )}
