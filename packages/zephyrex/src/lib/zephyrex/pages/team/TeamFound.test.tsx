@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { render, waitFor } from '@testing-library/react';
+import type { ComponentType, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TeamFound } from './TeamFound';
 import { withSession } from '@/testing/session';
@@ -17,6 +18,9 @@ const MEMBERS_PATH = `${TEAM_PATH}/user`;
 
 const json = (body: object, status = HTTP_OK): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+/** The server's 404 for a team the caller can't see. */
+const unseen = (): Response => json({ detail: NOT_FOUND }, HTTP_NOT_FOUND);
 
 let signOut: () => void = () => undefined;
 /** What GET /v1/team/{ALPHA} answers; while `held` is set, it waits on it first. */
@@ -44,6 +48,10 @@ beforeEach(() => {
       if (url === `${SERVER}/v1/user`) {
         return json({ user: { id: 'u-me', email: 'me@example.com' } });
       }
+      // The app's own reads answer as the server does, so the only alert is the one under test.
+      if (url === `${SERVER}/v1/extension`) {
+        return json({ extensions: [] });
+      }
       return json({});
     }),
   );
@@ -53,12 +61,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const renderFound = (teamId: string | undefined, wrapper = TestWrapper): ReturnType<typeof render> =>
+const renderFound = (
+  teamId: string | undefined,
+  Wrapper: ComponentType<{ children: ReactNode }> = TestWrapper,
+): ReturnType<typeof render> =>
   render(
-    <TeamFound teamId={teamId}>
-      <p>{PAGE}</p>
-    </TeamFound>,
-    { wrapper },
+    <Wrapper>
+      <TeamFound teamId={teamId}>
+        <p>{PAGE}</p>
+      </TeamFound>
+    </Wrapper>,
   );
 
 const teamReads = (): number => calls.filter((url) => url === TEAM_PATH).length;
@@ -94,7 +106,7 @@ describe('TeamFound', () => {
   });
 
   it("says Team not found on the server's 404, with a way back to your teams, and asks only once", async () => {
-    answer = () => json({ detail: 'Team not found' }, HTTP_NOT_FOUND);
+    answer = unseen;
     const view = renderFound(ALPHA);
     expect(await view.findByRole('heading', { level: 1, name: NOT_FOUND })).toBeInTheDocument();
     expect(view.getByText('It may have been removed, or you’re not a member.')).toBeInTheDocument();
@@ -107,7 +119,7 @@ describe('TeamFound', () => {
   });
 
   it("links back to your teams under the app's own auth path", async () => {
-    answer = () => json({ detail: 'Team not found' }, HTTP_NOT_FOUND);
+    answer = unseen;
     const view = renderFound(ALPHA, wrapperWith({ auth: { authPath: '/account' } }));
     expect(await view.findByRole('link', { name: 'Back to your teams' })).toHaveAttribute(
       'href',

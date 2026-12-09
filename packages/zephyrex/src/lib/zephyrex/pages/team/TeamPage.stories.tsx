@@ -44,10 +44,8 @@ const team = (members: ReturnType<typeof member>[]): HttpHandler[] => [
 ];
 
 /** The route's team as the server answers it for someone who can't see it: 404, members too. */
-const unseen: HttpHandler[] = [
-  http.get(`*/v1/team/${TEAM}`, () => HttpResponse.json({ detail: 'Team not found' }, { status: 404 })),
-  http.get(`*/v1/team/${TEAM}/user`, () => HttpResponse.json({ detail: 'Team not found' }, { status: 404 })),
-];
+const notFound = (): Response => HttpResponse.json({ detail: 'Team not found' }, { status: 404 });
+const unseen: HttpHandler[] = [http.get(`*/v1/team/${TEAM}`, notFound), http.get(`*/v1/team/${TEAM}/user`, notFound)];
 
 /** The context sidebar the shell shows beside the page: TeamPage puts the team switcher there. */
 function ContextSidebar(): ReactElement {
