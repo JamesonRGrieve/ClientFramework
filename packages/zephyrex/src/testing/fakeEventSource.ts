@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An EventSource stand-in for stream tests: install it with `vi.stubGlobal('EventSource', fake.EventSource)`.
 
+import type { JsonBody } from '../lib/zephyrex/client';
+
 const CONNECTING = 0;
 const OPEN = 1;
 const CLOSED = 2;
@@ -14,7 +16,7 @@ export interface FakeStream extends EventTarget {
   /** The server accepted it: `open` fires, as on every (re)connect. */
   open: () => void;
   /** One data frame: `data` as a line of JSON, under `event` ('message' when the server names none). */
-  frame: (data: unknown, event?: string) => void;
+  frame: (data: JsonBody, event?: string) => void;
   /** A frame whose data isn't JSON. */
   raw: (data: string, event?: string) => void;
   /** The connection dropped, or the server ended it: the browser opens it again by itself. */
@@ -61,7 +63,7 @@ export function fakeEventSource(): FakeEventSource {
       this.readyState = OPEN;
       this.dispatchEvent(new Event('open'));
     }
-    frame(data: unknown, event = 'message'): void {
+    frame(data: JsonBody, event = 'message'): void {
       this.raw(JSON.stringify(data), event);
     }
     raw(data: string, event = 'message'): void {

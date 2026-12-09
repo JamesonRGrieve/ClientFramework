@@ -7,11 +7,12 @@ import { z } from 'zod';
 import { HTTP_STATUS } from '../api/httpStatus';
 import { ApiError } from './client';
 import { useClient } from './hooks';
-import { type EventStreamStatus, type RefusalVerdict, useEventStream } from './useEventStream';
+import { type EventFrame, type EventStreamStatus, type RefusalVerdict, useEventStream } from './useEventStream';
 
 const CONVERSATION_PATH = '/v1/conversation';
 const MESSAGE_PATH = '/v1/message';
 const THREAD = /^\/v1\/message\/[^/]+\/thread$/;
+const CONVERSATION_DELETED = 'conversation.deleted';
 
 /**
  * One conversation feed frame: what changed, never its content. `type` is `message.created`,
@@ -39,8 +40,8 @@ export interface ConversationFeed {
 }
 
 /** A cache key's path and query, or null for a key that isn't a URL on this API. */
-function keyParts(key: unknown, base: string): { path: string; query: URLSearchParams } | null {
-  if (typeof key !== 'string' || !key.startsWith(base)) {
+function keyParts(key: string | null, base: string): { path: string; query: URLSearchParams } | null {
+  if (key === null || !key.startsWith(base)) {
     return null;
   }
   const [path = '', query = ''] = key.slice(base.length).split('?', 2);
@@ -64,7 +65,7 @@ function staleReads(conversationId: string, frame: ConversationFrame | null): St
     const message = `${MESSAGE_PATH}/${frame.id}`;
     return (path, query) => path === message || messages(path, query);
   }
-  if (frame.type === 'participant.removed' || frame.type === 'conversation.deleted') {
+  if (frame.type === 'participant.removed' || frame.type === CONVERSATION_DELETED) {
     return (path) => ofConversation(path);
   }
   return () => false;
@@ -94,7 +95,7 @@ export function useConversationFeed(
       const base = client.url('');
       const stale = staleReads(conversationId, frame);
       void mutate((key) => {
-        const parts = keyParts(key, base);
+        const parts = keyParts(typeof key === 'string' ? key : null, base);
         return parts !== null && stale(parts.path, parts.query);
       });
     },
@@ -102,14 +103,14 @@ export function useConversationFeed(
   );
 
   const handle = useCallback(
-    ({ data }: { data: unknown }): unknown => {
+    ({ data }: EventFrame): 'end' | undefined => {
       const frame = ConversationFrameSchema.safeParse(data);
       if (!frame.success) {
         return undefined;
       }
       refresh(frame.data);
       onFrame?.(frame.data);
-      return frame.data.type === 'conversation.deleted' && frame.data.id === conversationId ? 'end' : undefined;
+      return frame.data.type === CONVERSATION_DELETED && frame.data.id === conversationId ? 'end' : undefined;
     },
     [conversationId, onFrame, refresh],
   );
@@ -126,7 +127,7 @@ export function useConversationFeed(
     } catch (error) {
       if (error instanceof ApiError && error.status === HTTP_STATUS.NOT_FOUND) {
         // Gone, or no longer the user's: its own reads learn so too.
-        refresh({ type: 'conversation.deleted', id: conversationId });
+        refresh({ type: CONVERSATION_DELETED, id: conversationId });
         return 'end';
       }
       return 'retry';

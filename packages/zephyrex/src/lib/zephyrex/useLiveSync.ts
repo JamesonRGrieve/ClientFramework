@@ -5,12 +5,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { z } from 'zod';
 import type { JsonBody } from './client';
 import { useClient, useRead } from './hooks';
-import { type EventStreamStatus, useEventStream } from './useEventStream';
+import { type EventFrame, type EventStreamStatus, useEventStream } from './useEventStream';
 import { devWarning } from '@/lib/log';
 
 const LIVE_PATH = '/v1/live';
 /** What the server takes as a channel or a client id. */
-const LIVE_NAME = /^[A-Za-z0-9_-]{1,64}$/;
+const LIVE_NAME = /^[\w-]{1,64}$/;
 /** The longest device label the server keeps. */
 export const LIVE_LABEL_MAX = 120;
 /** Where this window keeps its client id, so a reload rejoins as the same device. */
@@ -31,7 +31,7 @@ export type LiveDevice = z.infer<typeof LiveDeviceSchema>;
 
 const DeviceListSchema = z.object({ devices: z.array(LiveDeviceSchema) });
 /** A live sync frame: `sender` is the posting client id, empty for the server's `presence`. */
-const LiveFrameSchema = z.object({ type: z.string(), sender: z.string(), data: z.unknown() });
+const LiveFrameSchema = z.object({ type: z.string(), sender: z.string(), data: z.json() });
 export type LiveMessage = z.infer<typeof LiveFrameSchema>;
 const PostedSchema = z.object({ delivered: z.number().int() });
 
@@ -112,7 +112,7 @@ export function useLiveSync(channel: string | null, { label, onMessage, enabled 
   const { mutate: setDevices } = devices;
 
   const handle = useCallback(
-    ({ data }: { data: unknown }): undefined => {
+    ({ data }: EventFrame): undefined => {
       const message = LiveFrameSchema.safeParse(data);
       if (!message.success) {
         return;

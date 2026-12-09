@@ -44,7 +44,7 @@ describe('useLiveSync', () => {
   it('joins with this window’s client id and label, and keeps the id across a reload', () => {
     const { result, unmount } = join({ label: 'Laptop' });
     const { clientId } = result.current;
-    expect(clientId).toMatch(/^[0-9a-f]{32}$/);
+    expect(clientId).toMatch(/^[\da-f]{32}$/);
     expect(sessionStorage.getItem(LIVE_CLIENT_ID_KEY)).toBe(clientId);
     const joined = new URL(fake.latest().url);
     expect(joined.pathname).toBe('/v1/live/desk/events');
@@ -95,9 +95,9 @@ describe('useLiveSync', () => {
     const { clientId } = result.current;
     await expect(result.current.send('scroll', { line: 7 })).resolves.toBe(2);
     await expect(result.current.claim()).resolves.toBe(2);
-    expect(writesOf(calls).map(([method, path, body]) => [method, path, JSON.parse(String(body))])).toEqual([
-      ['POST', '/v1/live/desk', { client_id: clientId, type: 'scroll', data: { line: 7 } }],
-      ['POST', '/v1/live/desk', { client_id: clientId, type: 'claim', data: {} }],
+    expect(writesOf(calls).map(([method, path, body]) => [method, path, body])).toEqual([
+      ['POST', '/v1/live/desk', JSON.stringify({ client_id: clientId, type: 'scroll', data: { line: 7 } })],
+      ['POST', '/v1/live/desk', JSON.stringify({ client_id: clientId, type: 'claim', data: {} })],
     ]);
   });
 

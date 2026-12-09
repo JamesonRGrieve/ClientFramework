@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type EventFrame,
   type EventStreamOptions,
+  type EventStreamStatus,
+  type FrameHandler,
   type RefusalVerdict,
   STREAM_RETRY_MS,
   useEventStream,
@@ -24,24 +26,38 @@ const MICROTASK_TURNS = 10;
 let fake: FakeEventSource;
 
 /** Follows the stream at PATH with `options`, recording every frame handed on. */
-function follow(options: EventStreamOptions = {}, handler?: (frame: EventFrame) => unknown) {
-  const frames: EventFrame[] = [];
-  const onFrame = (frame: EventFrame): unknown => {
-    frames.push(frame);
+function follow(options: EventStreamOptions = {}, handler?: FrameHandler) {
+  const handed: EventFrame[] = [];
+  const onFrame: FrameHandler = (frame) => {
+    handed.push(frame);
     return handler?.(frame);
   };
-  const read = ({ path }: { path: string | null }) => useEventStream(path, onFrame, { params: PARAMS, ...options });
+  const useFollowed = ({ path }: { path: string | null }): EventStreamStatus =>
+    useEventStream(path, onFrame, { params: PARAMS, ...options });
   const initialProps: { path: string | null } = { path: PATH };
-  const hook = renderHook(read, { wrapper: TestWrapper, initialProps });
-  return { ...hook, frames };
+  const hook = renderHook(useFollowed, { wrapper: TestWrapper, initialProps });
+  return { ...hook, handed };
 }
+
+/** Waits out `turns` microtask turns, one after another. */
+const microtasks = async (turns: number): Promise<void> => {
+  if (turns > 0) {
+    await Promise.resolve();
+    await microtasks(turns - 1);
+  }
+};
 
 /** Lets a refusal's check settle. */
 const settleRefusal = async (): Promise<void> => {
   await act(async () => {
-    for (let turn = 0; turn < MICROTASK_TURNS; turn += 1) {
-      await Promise.resolve();
-    }
+    await microtasks(MICROTASK_TURNS);
+  });
+};
+
+/** Moves the fake clock on by `ms`. */
+const advance = (ms: number): void => {
+  act(() => {
+    vi.advanceTimersByTime(ms);
   });
 };
 
@@ -58,7 +74,7 @@ describe('useEventStream', () => {
   });
 
   it('opens the stream with the session cookie and hands on each JSON frame, named ones it listens for too', () => {
-    const { result, frames } = follow({ events: ['vtt'] });
+    const { result, handed } = follow({ events: ['vtt'] });
     const stream = fake.latest();
     expect(stream.url).toBe(STREAM_URL);
     expect(stream.withCredentials).toBe(true);
@@ -71,7 +87,7 @@ describe('useEventStream', () => {
       stream.frame({ world_id: 'w1' }, 'revoked');
     });
     expect(result.current).toBe('live');
-    expect(frames).toEqual([
+    expect(handed).toEqual([
       { event: 'message', data: { type: 'message.created', id: 'm1' } },
       { event: 'vtt', data: { type: 'token', document_id: 'd1' } },
     ]);
@@ -79,13 +95,13 @@ describe('useEventStream', () => {
 
   it('skips a frame that is not JSON, with a development warning', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const { frames } = follow();
+    const { handed } = follow();
     act(() => {
       fake.latest().open();
       fake.latest().raw('not json');
       fake.latest().frame({ ok: true });
     });
-    expect(frames).toEqual([{ event: 'message', data: { ok: true } }]);
+    expect(handed).toEqual([{ event: 'message', data: { ok: true } }]);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('was not JSON'));
   });
 
@@ -112,24 +128,24 @@ describe('useEventStream', () => {
     await settleRefusal();
     expect(result.current).toBe('retrying');
 
-    act(() => vi.advanceTimersByTime(STREAM_RETRY_MS - 1));
+    advance(STREAM_RETRY_MS - 1);
     expect(fake.opened).toHaveLength(1);
-    act(() => vi.advanceTimersByTime(1));
+    advance(1);
     expect(fake.opened).toHaveLength(2);
     expect(result.current).toBe('retrying');
 
     act(() => fake.latest().refuse());
     await settleRefusal();
-    act(() => vi.advanceTimersByTime(STREAM_RETRY_MS));
+    advance(STREAM_RETRY_MS);
     expect(fake.opened).toHaveLength(2);
-    act(() => vi.advanceTimersByTime(STREAM_RETRY_MS));
+    advance(STREAM_RETRY_MS);
     expect(fake.opened).toHaveLength(3);
 
     act(() => fake.latest().open());
     expect(result.current).toBe('live');
     act(() => fake.latest().refuse());
     await settleRefusal();
-    act(() => vi.advanceTimersByTime(STREAM_RETRY_MS));
+    advance(STREAM_RETRY_MS);
     expect(fake.opened).toHaveLength(4);
   });
 
@@ -141,7 +157,7 @@ describe('useEventStream', () => {
     await settleRefusal();
     expect(onRefused).toHaveBeenCalledTimes(1);
     expect(result.current).toBe('ended');
-    act(() => vi.advanceTimersByTime(STREAM_RETRY_MS * 100));
+    advance(STREAM_RETRY_MS * 100);
     expect(fake.opened).toHaveLength(1);
   });
 
@@ -175,7 +191,7 @@ describe('useEventStream', () => {
     act(() => fake.latest().refuse());
     await settleRefusal();
     unmount();
-    act(() => vi.advanceTimersByTime(STREAM_RETRY_MS * 100));
+    advance(STREAM_RETRY_MS * 100);
     expect(fake.opened).toHaveLength(2);
   });
 });

@@ -12,9 +12,15 @@ describe('fakeEventSource', () => {
     expect(stream.readyState).toBe(fake.EventSource.CONNECTING);
 
     const seen = vi.fn();
-    stream.addEventListener('open', () => seen('open', stream.readyState));
-    stream.addEventListener('vtt', (event) => seen('vtt', event instanceof MessageEvent ? event.data : null));
-    stream.addEventListener('error', () => seen('error', stream.readyState));
+    stream.addEventListener('open', () => {
+      seen('open', stream.readyState);
+    });
+    stream.addEventListener('vtt', (event) => {
+      seen('vtt', event instanceof MessageEvent ? event.data : null);
+    });
+    stream.addEventListener('error', () => {
+      seen('error', stream.readyState);
+    });
     stream.open();
     stream.frame({ id: 'd1' }, 'vtt');
     stream.drop();
@@ -32,7 +38,9 @@ describe('fakeEventSource', () => {
     const stream = new fake.EventSource('http://api/v1/feed');
     expect(stream.withCredentials).toBe(false);
     const seen = vi.fn();
-    stream.addEventListener('message', (event) => seen(event instanceof MessageEvent ? event.data : null));
+    stream.addEventListener('message', (event) => {
+      seen(event instanceof MessageEvent ? event.data : null);
+    });
     stream.raw('plain');
     stream.close();
     expect(seen).toHaveBeenCalledWith('plain');
