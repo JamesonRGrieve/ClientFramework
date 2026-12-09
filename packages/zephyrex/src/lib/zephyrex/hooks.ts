@@ -92,7 +92,10 @@ export function useRead<T>(
   const client = useClient();
   const mayAsk = useMayAsk();
   const key = enabled && path !== null && (open || mayAsk) ? client.url(path, params) : null;
-  return useSWR<T, Error>(key, async () => read(client, path ?? '', params), swr);
+  // SWR is handed `read` itself, bound to its arguments. An async wrapper would settle each read a
+  // few microtasks after the reads beside it (useServerExtensions), and a page's answers would land
+  // in two commits instead of one: the shell's render budgets count that.
+  return useSWR<T, Error>(key, read.bind(undefined, client, path ?? '', params), swr);
 }
 
 const optionalText = z.string().nullable().optional();
@@ -138,19 +141,15 @@ const TeamMembershipSchema = z.object({
 export type TeamMembership = z.infer<typeof TeamMembershipSchema>;
 
 /**
- * The answer to `read`, or null when the server answers 404: its word that the thing isn't there for
- * this user. A team the caller can't see is a 404 whether it exists or not. Resolved as data, it is a
- * settled answer: no error is set, so nothing shows a failed load or tries again.
+ * Whether `error` is the server's 404: its word that the thing isn't there for this user. A team the
+ * caller can't see is a 404 whether it exists or not. A read that resolves it as null has a settled
+ * answer: no error is set, so nothing shows a failed load or tries again.
+ *
+ * A predicate for the read's own catch, not a wrapper around the request: a wrapper would settle the
+ * read a step later than the reads beside it, and the page would commit twice for one load.
  */
-export async function orNotFound<T>(read: Promise<T>): Promise<T | null> {
-  try {
-    return await read;
-  } catch (error) {
-    if (error instanceof ApiError && error.status === HTTP_STATUS.NOT_FOUND) {
-      return null;
-    }
-    throw error;
-  }
+export function isNotFound(error: unknown): boolean {
+  return error instanceof ApiError && error.status === HTTP_STATUS.NOT_FOUND;
 }
 
 /** The viewer's role in a team, and whether they are the server's ROOT account (false until known). */
@@ -166,8 +165,14 @@ export function useRole(teamId: string | null = activeTeamId()): Role {
   const { data: user } = useUser();
   // A team the user can't see answers 404: no membership, so no role (and the same null useTeamMembers reads).
   const { data: members } = useRead(teamId === null ? null : `/v1/team/${teamId}/user`, async (client, path) => {
-    const answer = await orNotFound(client.get(path));
-    return answer === null ? null : z.object({ user_teams: z.array(TeamMembershipSchema) }).parse(answer).user_teams;
+    try {
+      return z.object({ user_teams: z.array(TeamMembershipSchema) }).parse(await client.get(path)).user_teams;
+    } catch (error) {
+      if (isNotFound(error)) {
+        return null;
+      }
+      throw error;
+    }
   });
   const roleId = members?.find((member) => member.user_id === user?.id)?.role_id ?? null;
   // ROOT is the account, not a team role: false while the user loads, and for any other account.
@@ -239,8 +244,14 @@ export function useSelectedTeam(teamId?: string): Team | null | undefined {
  */
 export function useTeam(id?: string): SWRResponse<Team | null, Error> {
   return useRead(id !== undefined && id !== '' ? `/v1/team/${id}` : null, async (client, path) => {
-    const answer = await orNotFound(client.get(path));
-    return answer === null ? null : z.object({ team: TeamSchema }).parse(answer).team;
+    try {
+      return z.object({ team: TeamSchema }).parse(await client.get(path)).team;
+    } catch (error) {
+      if (isNotFound(error)) {
+        return null;
+      }
+      throw error;
+    }
   });
 }
 
