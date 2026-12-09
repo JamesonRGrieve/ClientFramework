@@ -9,14 +9,28 @@
  * "Component" sources are *.tsx files (excluding stories, tests, app/).
  * Every *.ts or *.tsx source file (excluding stories, tests, type
  * declarations, config, and the dirs symmetry-rules.mjs skips) should
- * eventually have a *.test.* neighbor.
+ * eventually have a *.test.* neighbor. A source with nothing of its own to run (a barrel that only
+ * re-exports, or a file of types only, read from its syntax by runtimeFree) needs no test; it is
+ * listed under sourcesExempt instead. The parse uses the app's own typescript; without one, nothing
+ * is exempt.
  */
-import { readdirSync, statSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { extname, join, relative, resolve } from 'node:path';
 import { SOURCE_ROOTS } from './source-roots.mjs';
-import { isMeasuredSource, SKIP_DIRS, SOURCE_RE, STORY_RE, TEST_RE } from './symmetry-rules.mjs';
+import { isMeasuredSource, runtimeFree, SKIP_DIRS, SOURCE_RE, STORY_RE, TEST_RE } from './symmetry-rules.mjs';
 
 const OUT = resolve(process.cwd(), '.symmetry-coverage.json');
+
+function loadTypeScript() {
+  try {
+    return createRequire(resolve(process.cwd(), 'package.json'))('typescript');
+  } catch {
+    console.log('[symmetry] typescript is not installed here: no source is exempt as a barrel or types only');
+    return null;
+  }
+}
+const ts = loadTypeScript();
 
 function walk(dir, acc = []) {
   for (const entry of readdirSync(dir)) {
@@ -41,6 +55,7 @@ const tests = new Set(all.filter((p) => TEST_RE.test(p)).map((p) => p.replace(TE
 
 const componentsMissingStories = [];
 const sourcesMissingTests = [];
+const sourcesExempt = [];
 
 for (const src of sources) {
   const stem = src.replace(SOURCE_RE, '');
@@ -51,7 +66,12 @@ for (const src of sources) {
     componentsMissingStories.push(relative(process.cwd(), src));
   }
   if (!tests.has(stem)) {
-    sourcesMissingTests.push(relative(process.cwd(), src));
+    const reason = ts === null ? null : runtimeFree(ts, src, readFileSync(src, 'utf8'));
+    if (reason === null) {
+      sourcesMissingTests.push(relative(process.cwd(), src));
+    } else {
+      sourcesExempt.push(`${relative(process.cwd(), src)} (${reason})`);
+    }
   }
 }
 
@@ -60,12 +80,14 @@ const report = {
   sourcesTotal: sources.length,
   componentsMissingStoriesCount: componentsMissingStories.length,
   sourcesMissingTestsCount: sourcesMissingTests.length,
+  sourcesExemptCount: sourcesExempt.length,
   componentsMissingStories: componentsMissingStories.sort(),
   sourcesMissingTests: sourcesMissingTests.sort(),
+  sourcesExempt: sourcesExempt.sort(),
 };
 
 writeFileSync(OUT, `${JSON.stringify(report, null, 2)}\n`, 'utf8');
 console.log(
-  `[symmetry] components=${report.componentsTotal} missingStories=${report.componentsMissingStoriesCount} sources=${report.sourcesTotal} missingTests=${report.sourcesMissingTestsCount}`,
+  `[symmetry] components=${report.componentsTotal} missingStories=${report.componentsMissingStoriesCount} sources=${report.sourcesTotal} missingTests=${report.sourcesMissingTestsCount} exempt=${report.sourcesExemptCount}`,
 );
 console.log(`[symmetry] wrote ${relative(process.cwd(), OUT)}`);
