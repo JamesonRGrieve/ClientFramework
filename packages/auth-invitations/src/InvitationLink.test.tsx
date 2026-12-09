@@ -115,6 +115,15 @@ describe('InvitationLink', () => {
     expect(view.queryByRole('region', { name: FOLLOWED })).not.toBeInTheDocument();
   });
 
+  it('sets the link aside when the account has no row of its own to decline', async () => {
+    serving(answering(HTTP_NOT_FOUND, { detail: 'Invitation not found' }));
+    const view = renderInvitations();
+    await answer(view, 'Decline');
+    const said = await view.findByText('You did not join Alpha. The invitation stays open until it expires.');
+    expect(said).toHaveAttribute('role', 'status');
+    expect(cookie(INVITATION_COOKIE)).toBeUndefined();
+  });
+
   it('says the user is already a member of the link’s team, and forgets the link', async () => {
     serving(answering(HTTP_CONFLICT, { detail: 'already a member' }));
     const view = renderInvitations();

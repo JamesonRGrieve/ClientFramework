@@ -20,6 +20,8 @@ function told(
     }
     case 'declined':
       return { text: 'Invitation declined.', tone: 'status' };
+    case 'dismissed':
+      return { text: `You did not join ${team}. The invitation stays open until it expires.`, tone: 'status' };
     case 'expired':
       return { text: LINK_EXPIRED, tone: 'alert' };
     case 'retry':

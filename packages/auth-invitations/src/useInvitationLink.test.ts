@@ -116,6 +116,14 @@ describe('useInvitationLink', () => {
     expect(onSettled).toHaveBeenCalledOnce();
   });
 
+  it('sets the link aside when a decline finds no row of the account’s own', async () => {
+    serving(answering(HTTP_NOT_FOUND, { detail: 'Invitation not found' }));
+    const { outcome, onSettled } = await answered('decline');
+    expect(outcome).toEqual({ kind: 'dismissed' });
+    expect(cookie(INVITATION_COOKIE)).toBeUndefined();
+    expect(onSettled).toHaveBeenCalledOnce();
+  });
+
   it('keeps the link to try again when the request never reached the server', async () => {
     serving(async () => Promise.reject(new TypeError('Failed to fetch')));
     const { outcome, onSettled } = await answered('accept');

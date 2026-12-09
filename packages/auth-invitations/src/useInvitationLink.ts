@@ -32,6 +32,7 @@ const CodeAnswerSchema = z.object({
 export type LinkOutcome =
   | { kind: 'joined'; team: { id: string; name: string } | null; role: string | null }
   | { kind: 'declined' }
+  | { kind: 'dismissed' }
   | { kind: 'expired' }
   | { kind: 'member' }
   | { kind: 'retry'; problem: string };
@@ -60,10 +61,14 @@ const settled = (outcome: LinkOutcome): LinkOutcome => {
   return outcome;
 };
 
-/** The answer to a refused request: settled (so the link is forgotten) or worth trying again. */
-function refusal(error: unknown): LinkOutcome {
+/**
+ * The answer to a refused request: settled (so the link is forgotten) or worth trying again. A decline's 404
+ * means the account holds no row of its own to decline (an invitation emailed to an address is that
+ * address's), so the link is set aside and the invitation stays open until it expires.
+ */
+function refusal<E>(error: E, action: InvitationAnswer): LinkOutcome {
   if (error instanceof ApiError && error.status === HTTP_NOT_FOUND) {
-    return settled({ kind: 'expired' });
+    return settled({ kind: action === 'decline' ? 'dismissed' : 'expired' });
   }
   if (error instanceof ApiError && error.status === HTTP_CONFLICT) {
     return settled({ kind: 'member' });
@@ -91,8 +96,8 @@ const readTeamName = (): string => readCookie(TEAM_COOKIE);
 const noneOnServer = (): string => '';
 
 /**
- * The invitation the user arrived with from an invite link, answered by its code (server 332afc3c).
- * An invitation sent to an email address is not listed for an account, since account emails are not
+ * The invitation the user arrived with from an invite link, answered by its code (POST
+ * /v1/user/invitation/answer, server-framework d803a2d7). An invitation sent to an email address is not listed for an account, since account emails are not
  * verified, so the code is the only way to it. A code carries no version, so the answer sends no If-Match.
  * `onSettled` refreshes what the page shows once the answer is settled (which re-renders without the link).
  */
@@ -118,7 +123,7 @@ export function useInvitationLink(onSettled: () => Promise<unknown>): Invitation
           action === 'accept' ? { kind: 'joined', team, role: answered.role?.name ?? null } : { kind: 'declined' },
         );
       } catch (error) {
-        outcome = refusal(error);
+        outcome = refusal(error, action);
       }
       if (outcome.kind !== 'retry') {
         // The answer stands whether or not the refresh succeeds; a failed read shows on its own list.
