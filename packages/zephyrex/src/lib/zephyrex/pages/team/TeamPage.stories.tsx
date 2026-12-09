@@ -38,6 +38,15 @@ const team = (members: ReturnType<typeof member>[]): HttpHandler[] => [
   ),
   http.get(`*/v1/team/${TEAM}/user`, () => HttpResponse.json({ user_teams: members })),
   http.get('*/v1/role', () => HttpResponse.json({ roles: [USER_ROLE, ADMIN_ROLE], pagination: { has_more: false } })),
+  http.get(`*/v1/team/${TEAM}`, () =>
+    HttpResponse.json({ team: { id: TEAM, name: 'Analytical Engines', description: 'Babbage’s machines' } }),
+  ),
+];
+
+/** The route's team as the server answers it for someone who can't see it: 404, members too. */
+const unseen: HttpHandler[] = [
+  http.get(`*/v1/team/${TEAM}`, () => HttpResponse.json({ detail: 'Team not found' }, { status: 404 })),
+  http.get(`*/v1/team/${TEAM}/user`, () => HttpResponse.json({ detail: 'Team not found' }, { status: 404 })),
 ];
 
 /** The context sidebar the shell shows beside the page: TeamPage puts the team switcher there. */
@@ -136,5 +145,37 @@ export const Empty: Story = {
   parameters: { msw: { handlers: team([]) } },
   play: async ({ canvasElement }) => {
     await expect(await within(canvasElement).findByText('This team has no members.')).toBeInTheDocument();
+  },
+};
+
+/** A team the viewer can't see, removed or never theirs: the server answers 404, and nothing retries. */
+export const NotFound: Story = {
+  parameters: { msw: { handlers: [...unseen, ...team([])] } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('heading', { level: 1, name: 'Team not found' })).toBeInTheDocument();
+    await expect(canvas.getByText('It may have been removed, or you’re not a member.')).toBeInTheDocument();
+    await expect(canvas.getByRole('link', { name: 'Back to your teams' })).toHaveAttribute(
+      'href',
+      '/user/manage#your-teams',
+    );
+    await expect(canvas.queryByRole('alert')).toBeNull();
+  },
+};
+
+/** The team itself could not be read: a problem to retry, not Team not found. */
+export const TeamError: Story = {
+  parameters: {
+    msw: {
+      handlers: [
+        http.get(`*/v1/team/${TEAM}`, () => HttpResponse.json({ detail: 'Database unavailable' }, { status: 500 })),
+        ...team([]),
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('This team could not be loaded.')).toBeInTheDocument();
+    await expect(canvas.queryByRole('heading', { name: 'Team not found' })).toBeNull();
   },
 };

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { SidebarPage } from '../../../../components/appwrapper/src/SidebarPage';
 import { PageWithSlots } from '../../PageSlots';
 import { Team } from './Team';
+import { TeamFound } from './TeamFound';
 import { TeamMembers } from './TeamMembers';
 
 export interface TeamPageProps {
@@ -21,10 +22,13 @@ export async function TeamPage({ params }: TeamPageProps): Promise<ReactNode> {
     // A top-level page: the bar stays empty, and the page's one h1 names it.
     <SidebarPage title=''>
       <PageWithSlots name='team' sidebar={<Team {...team} />} sidebarTitle='Team Details'>
-        <h1 className='px-4 text-2xl font-semibold tracking-tight text-balance sm:text-3xl'>Team management</h1>
-        <div className='overflow-x-auto px-4'>
-          <TeamMembers {...team} />
-        </div>
+        {/* A named team the server doesn't have for the caller says Team not found in place of the page. */}
+        <TeamFound teamId={id}>
+          <h1 className='px-4 text-2xl font-semibold tracking-tight text-balance sm:text-3xl'>Team management</h1>
+          <div className='overflow-x-auto px-4'>
+            <TeamMembers {...team} />
+          </div>
+        </TeamFound>
       </PageWithSlots>
     </SidebarPage>
   );
