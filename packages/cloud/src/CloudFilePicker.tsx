@@ -4,7 +4,7 @@
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Input } from '@jgrieve/forms/components/ui/input';
 import { Label } from '@jgrieve/forms/components/ui/label';
-import { type FormEvent, type ReactElement, useId, useState } from 'react';
+import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
 import { DEFAULT_AUTH_PATH, MANAGE_PAGE, useClient, useZephyrexConfig } from 'zephyrex';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
@@ -79,7 +79,7 @@ export function CloudFilePicker({
     setReadRefusal(null);
   };
 
-  const find = (event: FormEvent<HTMLFormElement>): void => {
+  const find = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
     setSearch(draft.trim());
   };
