@@ -218,7 +218,8 @@ export function ClientCertificates(): ReactElement {
   const certificates = useCertificates();
   const [issued, setIssued] = useState<Issued | null>(null);
   const listed = certificates.data ?? [];
-  const now = Date.now();
+  // Read once, when the list is first shown: a certificate that expires while it is open says so on the next visit.
+  const [now] = useState(() => Date.now());
 
   return (
     <div className='grid gap-6'>

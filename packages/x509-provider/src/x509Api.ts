@@ -3,7 +3,7 @@
 // operator meet it: client certificates issued from the user's own CSR, revoked but never edited, and
 // the CAs that sign them, which only ROOT generates or imports. A CA's key never leaves the server.
 import useSWR, { type SWRResponse } from 'swr';
-import { ApiError, useClient, useList, useProtectedKey, type ZephyrexClient } from 'zephyrex';
+import { ApiError, RateLimitError, useClient, useList, useProtectedKey, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 
 export const X509_ENDPOINT = '/v1/x509_provider';
@@ -11,7 +11,9 @@ export const CERTIFICATE_ENDPOINT = `${X509_ENDPOINT}/certificate`;
 export const AUTHORITIES_ENDPOINT = `${X509_ENDPOINT}/ca`;
 
 /** The server's caps (BLL_X509Provider, CertificateAuthority). */
-export const MAX_PEM_CHARS = 64 * 1024;
+const CHARS_PER_KIB = 1024;
+const MAX_PEM_KIB = 64;
+export const MAX_PEM_CHARS = MAX_PEM_KIB * CHARS_PER_KIB;
 export const MAX_NAME_LENGTH = 255;
 export const DEFAULT_CA_LIFETIME_DAYS = 3650;
 export const MAX_CA_LIFETIME_DAYS = 7300;
@@ -166,8 +168,14 @@ const HTTP_CONFLICT = 409;
 const HTTP_TOO_MANY = 429;
 const HTTP_UNAVAILABLE = 503;
 
-/** Why a request failed, in plain words: the server's own reason where it gives one. */
+/**
+ * Why a request failed, in plain words: the server's own reason where it gives one, a rate limit's too
+ * (the client retries a 429 itself, then refuses with the body the server sent last).
+ */
 export function x509Problem<E>(error: E, fallback: string): string {
+  if (error instanceof RateLimitError) {
+    return new ApiError(HTTP_TOO_MANY, error.body).detail;
+  }
   if (!(error instanceof ApiError)) {
     return error instanceof Error ? error.message : fallback;
   }

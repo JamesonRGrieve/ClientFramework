@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, StaleWriteError, ZephyrexClient } from 'zephyrex';
+import { ApiError, RateLimitError, StaleWriteError, ZephyrexClient } from 'zephyrex';
 import { testConfig } from 'zephyrex/testing';
 import { fetchFrom } from 'zephyrex/testing/msw';
 import {
@@ -53,10 +53,11 @@ describe('x509Api', () => {
 
   it('says how many a day once the cap is reached', async () => {
     const client = serve({ ...x509Fixture(), issuedToday: MAX_ISSUANCES_PER_DAY });
-    await expect(issueCertificate(client, TEST_CSR)).rejects.toMatchObject({
-      status: HTTP_TOO_MANY,
-      detail: 'At most 10 certificates are issued per user per day',
-    });
+    const refusal = issueCertificate(client, TEST_CSR);
+    await expect(refusal).rejects.toBeInstanceOf(RateLimitError);
+    await expect(refusal.catch((error: unknown) => x509Problem(error, 'x'))).resolves.toBe(
+      'At most 10 certificates are issued per user per day',
+    );
   });
 
   it('revokes a certificate as loaded, with the reason given', async () => {
@@ -132,6 +133,7 @@ describe('x509Api', () => {
   it('words other failures by their message, and anything else by the fallback', () => {
     expect(x509Problem(new ApiError(HTTP_SERVER_ERROR, JSON.stringify({ detail: 'boom' })), 'x')).not.toBe('x');
     expect(x509Problem(new ApiError(HTTP_TOO_MANY, JSON.stringify({ detail: 'slow down' })), 'x')).toBe('slow down');
+    expect(x509Problem(new RateLimitError(0, JSON.stringify({ detail: 'slow down' })), 'x')).toBe('slow down');
     expect(x509Problem(new Error('offline'), 'x')).toBe('offline');
     expect(x509Problem('odd', 'x')).toBe('x');
   });
