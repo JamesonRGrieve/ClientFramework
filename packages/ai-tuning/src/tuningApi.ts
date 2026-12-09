@@ -5,6 +5,7 @@ import useSWR, { type SWRResponse } from 'swr';
 import {
   ApiError,
   type ProviderInstance,
+  RateLimitError,
   useClient,
   useList,
   useProtectedKey,
@@ -227,11 +228,11 @@ export async function cancelTuningJob(client: ZephyrexClient, seen: TuningJob): 
  * who may do it. `forbidden` is what a 403 means here.
  */
 export function tuningProblem<E>(error: E, forbidden: string): string {
+  if (error instanceof RateLimitError || (error instanceof ApiError && error.status === HTTP_TOO_MANY)) {
+    return 'The provider is limiting this account’s requests. Wait a minute, then try again.';
+  }
   if (!(error instanceof ApiError)) {
     return error instanceof Error ? error.message : 'The request failed.';
-  }
-  if (error.status === HTTP_TOO_MANY) {
-    return 'The provider is limiting this account’s requests. Wait a minute, then try again.';
   }
   if (error.status === HTTP_BAD_GATEWAY) {
     return error.detail === KEY_REFUSED

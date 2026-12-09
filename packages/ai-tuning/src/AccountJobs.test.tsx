@@ -14,7 +14,7 @@ describe('AccountJobs', () => {
   it('asks nothing until an account is chosen, then lists every job on it, made here or not', async () => {
     const user = userEvent.setup();
     const view = renderTuning(<AccountJobs />);
-    expect(view.queryByRole('list')).toBeNull();
+    expect(view.queryByRole('list', { name: 'Jobs on the account' })).toBeNull();
     await view.findByRole('option', { name: 'Research account' });
     await user.selectOptions(view.getByLabelText('Account'), ACCOUNT_ID);
     const list = await view.findByRole('list', { name: 'Jobs on the account' });

@@ -2,7 +2,7 @@
 // @vitest-environment jsdom
 import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, StaleWriteError, ZephyrexClient } from 'zephyrex';
+import { ApiError, RateLimitError, StaleWriteError, ZephyrexClient } from 'zephyrex';
 import { TestWrapper, testConfig } from 'zephyrex/testing';
 import { type Call, recordingFetch, writesOf } from 'zephyrex/testing/msw';
 import {
@@ -121,6 +121,7 @@ describe('the fine-tuning API', () => {
 
   it('words the provider’s failures: its limit, a refused key, any other failure, and a refusal', () => {
     expect(tuningProblem(new ApiError(HTTP_TOO_MANY, '{"detail":"x"}'), FORBIDDEN)).toMatch(/^The provider is limiting/);
+    expect(tuningProblem(new RateLimitError(0, '{"detail":"x"}'), FORBIDDEN)).toMatch(/^The provider is limiting/);
     expect(tuningProblem(new ApiError(HTTP_BAD_GATEWAY, JSON.stringify({ detail: KEY_REFUSED })), FORBIDDEN)).toMatch(
       /^The provider refused this account’s API key/,
     );
