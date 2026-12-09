@@ -22,11 +22,11 @@ export default meta;
 
 type Story = StoryObj<typeof AvailabilityPage>;
 
-/** A calendar connected, sharing with Alex, and free evenings with Alex found. */
+/** A calendar connected, Alex sharing (so in by default), and free evenings with Alex found. */
 export const FreeEvenings: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('checkbox', { name: 'Alex' }));
+    await canvas.findByRole('button', { name: 'Alex', pressed: true });
     await userEvent.click(canvas.getByRole('button', { name: 'Find free times' }));
     await expect(await canvas.findByRole('list', { name: 'Free times' })).toBeInTheDocument();
   },

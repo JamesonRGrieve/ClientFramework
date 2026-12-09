@@ -6,6 +6,7 @@ describe('@zephyrex/auth-invitations', () => {
   it('publishes the invitation sections, their hooks and the extension that mounts them', () => {
     expect(Object.keys(published).sort()).toEqual(
       [
+        'ALL_ALREADY_INVITED',
         'InviteForm',
         'PendingInvitations',
         'TeamInvitations',

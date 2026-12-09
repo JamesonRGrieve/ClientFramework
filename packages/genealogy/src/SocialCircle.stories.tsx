@@ -26,7 +26,7 @@ export const ThroughFriendships: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('region', { name: 'Directly connected' });
-    await userEvent.click(canvas.getByRole('checkbox', { name: 'Through friendships too' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Through friendships too', pressed: false }));
     await expect(await canvas.findByRole('link', { name: 'Fay' })).toBeInTheDocument();
   },
 };

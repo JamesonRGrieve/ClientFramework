@@ -8,8 +8,10 @@ export { InviteForm, type InviteFormProps } from './InviteForm';
 export { TeamInvitations } from './TeamInvitations';
 export { USER_INVITATIONS_ENDPOINT, useUserInvitations, type UserInvitations } from './useUserInvitations';
 export {
+  ALL_ALREADY_INVITED,
   type InvitationActions,
   type InvitationWithInvitees,
+  type InviteOutcome,
   useInvitationActions,
   useTeamInvitations,
 } from './useTeamInvitations';
