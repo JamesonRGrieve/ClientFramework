@@ -22,13 +22,14 @@ packageExtensions:
     peerDependencies:
       zod: '*'
 
+# Every dependency build script, reviewed and left unrun (Supply Chain; pnpm 12 refuses an undecided one).
+# Packages whose installed version has no install script (msw 3, sharp 0.35, unrs-resolver 1.13) need no entry.
 allowBuilds:
   # Ships prebuilt binaries as optional packages; its build script is only a fallback.
   '@parcel/watcher': false
-  '@swc/core': true
-  core-js: true
-  core-js-pure: true
-  esbuild: true
-  msw: true
-  sharp: true
-  unrs-resolver: true
+  # postinstall checks the native binding (installed as an optional package) and, if it fails, installs @swc/wasm.
+  '@swc/core': false
+  # postinstall only prints a funding banner.
+  core-js-pure: false
+  # install.js checks its platform binary (installed as an optional package) and, if missing, fetches it.
+  esbuild: false
