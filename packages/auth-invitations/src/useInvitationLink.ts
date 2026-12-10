@@ -63,8 +63,9 @@ const settled = (outcome: LinkOutcome): LinkOutcome => {
 
 /**
  * The answer to a refused request: settled (so the link is forgotten) or worth trying again. A decline's 404
- * means the account holds no row of its own to decline (an invitation emailed to an address is that
- * address's), so the link is set aside and the invitation stays open until it expires.
+ * means the account holds no row it may decline: an invitation emailed to an address is that address's, and
+ * only an account that has proved that email answers it (server-framework 72120bf7). So the link is set aside
+ * and the invitation stays open until it expires.
  */
 function refusal<E>(error: E, action: InvitationAnswer): LinkOutcome {
   if (error instanceof ApiError && error.status === HTTP_NOT_FOUND) {
@@ -97,8 +98,9 @@ const noneOnServer = (): string => '';
 
 /**
  * The invitation the user arrived with from an invite link, answered by its code (POST
- * /v1/user/invitation/answer, server-framework d803a2d7). An invitation sent to an email address is not listed for an account, since account emails are not
- * verified, so the code is the only way to it. A code carries no version, so the answer sends no If-Match.
+ * /v1/user/invitation/answer, server-framework d803a2d7). An invitation sent to an email address is listed only
+ * for an account that has proved that email (72120bf7), and then without its code; for any other account the
+ * link's code is the only way to it. A code carries no version, so the answer sends no If-Match.
  * `onSettled` refreshes what the page shows once the answer is settled (which re-renders without the link).
  */
 export function useInvitationLink(onSettled: () => Promise<unknown>): InvitationLink {
