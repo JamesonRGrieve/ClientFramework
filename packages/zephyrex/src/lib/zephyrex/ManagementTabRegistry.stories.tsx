@@ -93,12 +93,15 @@ export const Member: Story = {
   },
 };
 
-/** An admin sees billing too, after downloads (priority 10 first). */
+/**
+ * An admin sees billing too, after downloads (priority 10 first). The role can be read before the
+ * server's extension list arrives, and until then reports stays, so the list is waited for, as in Member.
+ */
 export const Admin: Story = {
   parameters: { msw: { handlers: account(ADMIN_ROLE_ID, ['ext_billing']) } },
   play: async ({ canvasElement }) => {
     await expect(await within(canvasElement).findByText(/Plan: Team/)).toBeInTheDocument();
-    await expect(sections(canvasElement)).toEqual(['Downloads', 'Billing']);
+    await waitFor(async () => expect(sections(canvasElement)).toEqual(['Downloads', 'Billing']));
   },
 };
 
