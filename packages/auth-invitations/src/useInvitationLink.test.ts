@@ -13,7 +13,9 @@ const HTTP_NOT_FOUND = 404;
 const HTTP_CONFLICT = 409;
 const CODE = 'Kq7vX2mN8pR4tW6yZ1bC3dF5';
 const TEAM_COOKIE = 'team';
-const JOINED = { invitation: { id: 'inv-1' }, team: { id: 'team-alpha', name: 'Alpha' }, role: { name: 'Member' } };
+const TEAM_ID = 'team-alpha';
+const TEAM_NAME = 'Alpha';
+const JOINED = { invitation: { id: 'inv-1' }, team: { id: TEAM_ID, name: TEAM_NAME }, role: { name: 'Member' } };
 
 /** The server answering the code with `answer`, and every other read with an empty body; what the code was sent with. */
 const serving = (answer: () => Promise<Response>): RequestInit[] => {
@@ -31,8 +33,10 @@ const serving = (answer: () => Promise<Response>): RequestInit[] => {
   return sent;
 };
 
-const answering = (status: number, body: object) => async () =>
-  Promise.resolve(new Response(JSON.stringify(body), { status }));
+const answering =
+  (status: number, body: object): (() => Promise<Response>) =>
+  async () =>
+    Promise.resolve(new Response(JSON.stringify(body), { status }));
 
 const cookie = (name: string): string | undefined =>
   document.cookie
@@ -71,7 +75,7 @@ describe('useInvitationLink', () => {
     serving(answering(HTTP_OK, JOINED));
     const { result } = renderHook(() => useInvitationLink(async () => Promise.resolve()), { wrapper });
     expect(result.current.code).toBe(CODE);
-    expect(result.current.teamName).toBe('Alpha');
+    expect(result.current.teamName).toBe(TEAM_NAME);
   });
 
   it('has no code for someone who came without a link', () => {
@@ -86,11 +90,11 @@ describe('useInvitationLink', () => {
   it('accepts by the code with no If-Match, opens the team, forgets the link and refreshes', async () => {
     const sent = serving(answering(HTTP_OK, JOINED));
     const { outcome, onSettled } = await answered('accept');
-    expect(outcome).toEqual({ kind: 'joined', team: { id: 'team-alpha', name: 'Alpha' }, role: 'Member' });
+    expect(outcome).toEqual({ kind: 'joined', team: { id: TEAM_ID, name: TEAM_NAME }, role: 'Member' });
     const [init] = sent;
-    expect(init?.body).toBe(JSON.stringify({ invitation_code: CODE, action: 'accept' }));
-    expect(new Headers(init?.headers).get('If-Match')).toBeNull();
-    expect(activeTeamId()).toBe('team-alpha');
+    expect(init.body).toBe(JSON.stringify({ invitation_code: CODE, action: 'accept' }));
+    expect(new Headers(init.headers).get('If-Match')).toBeNull();
+    expect(activeTeamId()).toBe(TEAM_ID);
     expect(cookie(INVITATION_COOKIE)).toBeUndefined();
     expect(cookie(TEAM_COOKIE)).toBeUndefined();
     expect(onSettled).toHaveBeenCalledOnce();

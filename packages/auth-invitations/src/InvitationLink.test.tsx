@@ -21,15 +21,15 @@ interface Sent {
   init: RequestInit;
 }
 
-/** The server as 332afc3c answers: `answer` for the code, no listed invitations, and no extensions. */
-const serving = (answer: () => Promise<Response>): Sent[] => {
+/** The server as 332afc3c answers: `reply` for the code, no listed invitations, and no extensions. */
+const serving = (reply: () => Promise<Response>): Sent[] => {
   const sent: Sent[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init: RequestInit) => {
       sent.push({ url, init });
       if (url === `${SERVER}${INVITATION_ANSWER_ENDPOINT}`) {
-        return answer();
+        return reply();
       }
       const body = url.endsWith('/v1/user/invitation')
         ? { invitations: [] }
@@ -42,8 +42,10 @@ const serving = (answer: () => Promise<Response>): Sent[] => {
   return sent;
 };
 
-const answering = (status: number, body: object = { detail: 'refused' }, headers: HeadersInit = {}) => async () =>
-  Promise.resolve(new Response(JSON.stringify(body), { status, headers }));
+const answering =
+  (status: number, body: object = { detail: 'refused' }, headers: HeadersInit = {}) =>
+  async () =>
+    Promise.resolve(new Response(JSON.stringify(body), { status, headers }));
 
 const JOINED = { invitation: { id: 'inv-1' }, team: { id: 'team-alpha', name: 'Alpha' }, role: { name: 'Member' } };
 
@@ -88,9 +90,9 @@ describe('InvitationLink', () => {
     await answer(view, ACCEPT);
     expect(await view.findByText('You joined Alpha as Member.')).toHaveAttribute('role', 'status');
     const [accept] = answers(sent);
-    expect(accept?.init.method).toBe('POST');
-    expect(accept?.init.body).toBe(JSON.stringify({ invitation_code: CODE, action: 'accept' }));
-    expect(new Headers(accept?.init.headers).get('If-Match')).toBeNull();
+    expect(accept.init.method).toBe('POST');
+    expect(accept.init.body).toBe(JSON.stringify({ invitation_code: CODE, action: 'accept' }));
+    expect(new Headers(accept.init.headers).get('If-Match')).toBeNull();
     expect(activeTeamId()).toBe('team-alpha');
     expect(cookie(INVITATION_COOKIE)).toBeUndefined();
     expect(view.queryByRole('region', { name: FOLLOWED })).not.toBeInTheDocument();

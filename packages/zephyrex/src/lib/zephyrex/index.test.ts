@@ -18,6 +18,7 @@ const EXPORTS = [
   'AppDrawerProvider',
   'AutoSettingsPanel',
   'changesFeed',
+  'clearCookie',
   'ClientProvider',
   'collectTabs',
   'ConversationFrameSchema',

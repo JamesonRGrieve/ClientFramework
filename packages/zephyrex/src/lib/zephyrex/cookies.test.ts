@@ -3,7 +3,14 @@
 // @vitest-environment-options {"url": "https://app.example.com/"}
 import { deleteCookie, getCookie } from 'cookies-next/client';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ACTIVE_TEAM_COOKIE, activeTeamId, cookieDomainOptions, setActiveTeam, teamToActivate } from './cookies';
+import {
+  ACTIVE_TEAM_COOKIE,
+  activeTeamId,
+  clearCookie,
+  cookieDomainOptions,
+  setActiveTeam,
+  teamToActivate,
+} from './cookies';
 import { PUBLIC_ENV_COOKIE, publicEnvCookieValue } from './publicEnv';
 
 describe('the active team', () => {
@@ -18,6 +25,15 @@ describe('the active team', () => {
     expect(activeTeamId()).toBe('t1');
     setActiveTeam('');
     expect(activeTeamId()).toBeNull();
+  });
+});
+
+describe('clearCookie', () => {
+  it('forgets a host-only cookie set on /', () => {
+    document.cookie = 'invitation=code-1; path=/; SameSite=Lax';
+    expect(getCookie('invitation')).toBe('code-1');
+    clearCookie('invitation');
+    expect(getCookie('invitation')).toBeUndefined();
   });
 });
 

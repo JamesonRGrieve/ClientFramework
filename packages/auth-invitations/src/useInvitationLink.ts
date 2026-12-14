@@ -2,7 +2,7 @@
 'use client';
 
 import { useCallback, useSyncExternalStore } from 'react';
-import { ApiError, RateLimitError, setActiveTeam, useClient } from 'zephyrex';
+import { ApiError, clearCookie, RateLimitError, setActiveTeam, useClient } from 'zephyrex';
 import { z } from 'zod';
 import type { InvitationAnswer } from './invitationsModel';
 
@@ -52,7 +52,7 @@ const readCookie = (name: string): string => {
 /** The middleware sets these host-only on '/', so that is where they are cleared. */
 const clearLinkCookies = (): void => {
   for (const name of [INVITATION_COOKIE, TEAM_COOKIE]) {
-    document.cookie = `${name}=; Max-Age=0; path=/; SameSite=Lax`;
+    clearCookie(name);
   }
 };
 

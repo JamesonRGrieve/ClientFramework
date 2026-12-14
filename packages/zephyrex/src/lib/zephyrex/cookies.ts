@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { getCookie, setCookie } from 'cookies-next/client';
+import { deleteCookie, getCookie, setCookie } from 'cookies-next/client';
 import { cookieDomainOptions } from './publicEnv';
 
 /** The team the signed-in user is working in, kept across visits. */
@@ -17,6 +17,11 @@ export function activeTeamId(): string | null {
 /** Make `teamId` the active team ('' for none), across the app's subdomains where configured. */
 export function setActiveTeam(teamId: string): void {
   setCookie(ACTIVE_TEAM_COOKIE, teamId, cookieDomainOptions());
+}
+
+/** Forget the host-only cookie `name` set on '/' (as the auth middleware sets an invite link's). */
+export function clearCookie(name: string): void {
+  deleteCookie(name, { path: '/' });
 }
 
 /**

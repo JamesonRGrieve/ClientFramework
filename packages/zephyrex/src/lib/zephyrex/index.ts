@@ -65,7 +65,7 @@ export {
 } from './hooks';
 export type { User, Role, Team, TeamMembership, ServerExtension, Provider, Notification, UseReadOptions } from './hooks';
 export type { RoleGate, RoleFlags } from './roleGate';
-export { activeTeamId, setActiveTeam } from './cookies';
+export { activeTeamId, clearCookie, setActiveTeam } from './cookies';
 
 // Feature Hooks
 export { useSearch } from './useSearch';
