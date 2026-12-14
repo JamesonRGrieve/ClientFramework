@@ -91,9 +91,10 @@ describe('useInvitationLink', () => {
     const sent = serving(answering(HTTP_OK, JOINED));
     const { outcome, onSettled } = await answered('accept');
     expect(outcome).toEqual({ kind: 'joined', team: { id: TEAM_ID, name: TEAM_NAME }, role: 'Member' });
-    const [init] = sent;
-    expect(init.body).toBe(JSON.stringify({ invitation_code: CODE, action: 'accept' }));
-    expect(new Headers(init.headers).get('If-Match')).toBeNull();
+    // .at(0): T | undefined under the base and strict tsconfigs alike, so ?. satisfies lint and strict.
+    const init = sent.at(0);
+    expect(init?.body).toBe(JSON.stringify({ invitation_code: CODE, action: 'accept' }));
+    expect(new Headers(init?.headers).get('If-Match')).toBeNull();
     expect(activeTeamId()).toBe(TEAM_ID);
     expect(cookie(INVITATION_COOKIE)).toBeUndefined();
     expect(cookie(TEAM_COOKIE)).toBeUndefined();

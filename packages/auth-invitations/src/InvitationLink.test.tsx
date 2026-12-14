@@ -89,10 +89,12 @@ describe('InvitationLink', () => {
     expect(await view.findByText('You were invited to join Alpha.')).toBeInTheDocument();
     await answer(view, ACCEPT);
     expect(await view.findByText('You joined Alpha as Member.')).toHaveAttribute('role', 'status');
-    const [accept] = answers(sent);
-    expect(accept.init.method).toBe('POST');
-    expect(accept.init.body).toBe(JSON.stringify({ invitation_code: CODE, action: 'accept' }));
-    expect(new Headers(accept.init.headers).get('If-Match')).toBeNull();
+    // .at(0) is T | undefined under both the base and the strict tsconfig (noUncheckedIndexedAccess),
+    // so the ?. is neither unnecessary (lint) nor missing (strict ratchet).
+    const accept = answers(sent).at(0);
+    expect(accept?.init.method).toBe('POST');
+    expect(accept?.init.body).toBe(JSON.stringify({ invitation_code: CODE, action: 'accept' }));
+    expect(new Headers(accept?.init.headers).get('If-Match')).toBeNull();
     expect(activeTeamId()).toBe('team-alpha');
     expect(cookie(INVITATION_COOKIE)).toBeUndefined();
     expect(view.queryByRole('region', { name: FOLLOWED })).not.toBeInTheDocument();
