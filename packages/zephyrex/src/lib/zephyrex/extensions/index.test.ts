@@ -18,6 +18,7 @@ const SERVER_EXTENSIONS = [
   'audit_retention',
   'auth_api_keys',
   'auth_device_pairing',
+  'auth_email_verification',
   'auth_invitations',
   'auth_lockout',
   'auth_magic_link',

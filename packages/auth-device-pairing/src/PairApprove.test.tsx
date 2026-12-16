@@ -2,7 +2,7 @@
 import type { RenderResult } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { renderWithAuthentication, TEST_AUTH_SERVER as SERVER } from './authentication.mocks';
+import { renderWithAuthentication, TEST_AUTH_SERVER as SERVER } from 'zephyrex/testing';
 import { PairApprove } from './PairApprove';
 
 const HTTP_OK = 200;

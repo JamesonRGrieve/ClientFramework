@@ -7,13 +7,16 @@ describe('zephyrex/testing', () => {
     expect(Object.keys(testing).sort()).toEqual(
       [
         'STORY_CONFIG',
+        'TEST_AUTH_SERVER',
         'TestWrapper',
         'fakeEventSource',
         'ZephyrexStoryRoot',
         'fakeXhr',
         'loaded',
         'nth',
+        'renderWithAuthentication',
         'testConfig',
+        'withAuthentication',
         'withSession',
         'withoutSession',
         'withSignedIn',

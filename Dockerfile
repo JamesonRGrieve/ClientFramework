@@ -19,6 +19,7 @@ COPY packages/ai-memories/package.json ./packages/ai-memories/
 COPY packages/ai-prompts/package.json ./packages/ai-prompts/
 COPY packages/auth-api-keys/package.json ./packages/auth-api-keys/
 COPY packages/auth-device-pairing/package.json ./packages/auth-device-pairing/
+COPY packages/auth-email-verification/package.json ./packages/auth-email-verification/
 COPY packages/auth-invitations/package.json ./packages/auth-invitations/
 COPY packages/auth-magic-link/package.json ./packages/auth-magic-link/
 COPY packages/auth-mfa/package.json ./packages/auth-mfa/

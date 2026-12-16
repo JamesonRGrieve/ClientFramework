@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The package's test and story helpers (never compiled into dist): the pairing pages read the auth
-// pages' configuration from AuthenticationContext, as the auth router provides it.
+// For an extension package's auth pages (its `authPages`), which read the auth pages' configuration
+// from AuthenticationContext, as the auth router provides it: a test render and a story decorator.
 import { render, type RenderResult } from '@testing-library/react';
 import { AuthenticationContext, type AuthenticationConfig } from '@zephyrex/auth';
 import { type ComponentType, createElement, type ReactElement } from 'react';

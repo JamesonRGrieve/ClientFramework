@@ -4,7 +4,7 @@ import { render } from '@testing-library/react';
 import { useAuthentication } from '@zephyrex/auth';
 import { createElement, type ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
-import { renderWithAuthentication, TEST_AUTH_SERVER, withAuthentication } from './authentication.mocks';
+import { renderWithAuthentication, TEST_AUTH_SERVER, withAuthentication } from './authentication';
 
 function AuthServer(): ReactElement {
   const config = useAuthentication();

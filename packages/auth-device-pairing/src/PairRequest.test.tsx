@@ -2,7 +2,7 @@
 import { act, type RenderResult } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderWithAuthentication } from './authentication.mocks';
+import { renderWithAuthentication } from 'zephyrex/testing';
 import { PAIRING_POLL_MS, PairRequest } from './PairRequest';
 
 const HTTP_OK = 200;

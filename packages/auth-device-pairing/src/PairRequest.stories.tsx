@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import type { Meta, StoryObj } from '@storybook/nextjs';
-import { withAuthentication } from './authentication.mocks';
+import { withAuthentication } from 'zephyrex/testing';
 import { PairRequest } from './PairRequest';
 
 // With no API to answer, the page makes no code and offers to start again.

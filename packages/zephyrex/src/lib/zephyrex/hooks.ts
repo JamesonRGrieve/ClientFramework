@@ -88,7 +88,9 @@ export function useRead<T>(
   path: string | null,
   read: (client: ZephyrexClient, path: string, params?: Record<string, string>) => Promise<T>,
   { params, enabled = true, public: open = false, swr }: UseReadOptions<T> = {},
-): SWRResponse<T, Error> {
+  // Config named `undefined` (no read here passes suspense or fallbackData, so `data` may be undefined),
+  // not swr's `any` default, so a hook that returns this keeps its answer typed.
+): SWRResponse<T, Error, undefined> {
   const client = useClient();
   const mayAsk = useMayAsk();
   const key = enabled && path !== null && (open || mayAsk) ? client.url(path, params) : null;
@@ -117,14 +119,20 @@ const UserSchema = z.object({
   // Whether this is the server's ROOT account: a hint for hiding root-only pages, which the server
   // still refuses to everyone else. Absent from a server older than its is_root (9e85581d).
   is_root: z.boolean().optional(),
+  // When the account's current email was last proved its owner's (a verify link, a magic link or
+  // single sign-on vouching for it), cleared when the email changes; email_verified says whether it
+  // is set. Absent from a server older than its email_verified_at (1f0c3490).
+  email_verified_at: optionalText,
+  email_verified: z.boolean().optional(),
 });
 export type User = z.infer<typeof UserSchema>;
 
 /**
  * The signed-in user (GET /v1/user answers `{ user }`). Without a session nothing is asked, so the
- * shell can call this on every page without drawing a 401 for a signed-out visitor.
+ * shell can call this on every page without drawing a 401 for a signed-out visitor. Its Config is
+ * useRead's `undefined` rather than swr's `any` default, so reading the answer counts as typed.
  */
-export function useUser(): SWRResponse<User, Error> {
+export function useUser(): SWRResponse<User, Error, undefined> {
   return useRead('/v1/user', async (client, path) => z.object({ user: UserSchema }).parse(await client.get(path)).user);
 }
 

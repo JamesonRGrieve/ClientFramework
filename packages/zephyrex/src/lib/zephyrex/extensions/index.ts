@@ -7,6 +7,7 @@ import { aclRbacExtension } from './acl_rbac';
 import { auditRetentionExtension } from './audit_retention';
 import { authApiKeysExtension } from './auth_api_keys';
 import { authDevicePairingExtension } from './auth_device_pairing';
+import { authEmailVerificationExtension } from './auth_email_verification';
 import { authInvitationsExtension } from './auth_invitations';
 import { authLockoutExtension } from './auth_lockout';
 import { authMagicLinkExtension } from './auth_magic_link';
@@ -44,6 +45,7 @@ export {
   auditRetentionExtension,
   authApiKeysExtension,
   authDevicePairingExtension,
+  authEmailVerificationExtension,
   authInvitationsExtension,
   authLockoutExtension,
   authMagicLinkExtension,
@@ -104,6 +106,7 @@ export const allExtensions: ZephyrexClientExtension[] = [
   auditRetentionExtension,
   authApiKeysExtension,
   authDevicePairingExtension,
+  authEmailVerificationExtension,
   authInvitationsExtension,
   authLockoutExtension,
   authMagicLinkExtension,
