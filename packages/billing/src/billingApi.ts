@@ -44,7 +44,7 @@ const newestFirst = (a: CostSummary, b: CostSummary): number =>
 export function useCostSummaries(
   period: Period,
   { tenantId }: { tenantId?: string } = {},
-): SWRResponse<CostSummary[], Error> {
+): SWRResponse<CostSummary[], Error, undefined> {
   return useList(COST_SUMMARY_ENDPOINT, 'cost_summaries', CostSummarySchema, {
     params: { period__eq: period, ...(tenantId === undefined ? {} : { tenant_id: tenantId }) },
     sort: newestFirst,

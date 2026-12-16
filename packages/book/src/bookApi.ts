@@ -2,7 +2,7 @@
 'use client';
 
 import { useCallback } from 'react';
-import useSWR, { type SWRResponse } from 'swr';
+import type { SWRResponse } from 'swr';
 import {
   ApiError,
   type GuardedSave,
@@ -11,6 +11,7 @@ import {
   useGuardedSave,
   useList,
   useProtectedKey,
+  useTypedSWR,
   type ZephyrexClient,
 } from 'zephyrex';
 import { z } from 'zod';
@@ -79,14 +80,14 @@ const bookPath = bookRecords.path;
 const byPosition = (a: Chapter, b: Chapter): number => a.position - b.position;
 
 /** Every book the signed-in user can see. */
-export function useBooks(): SWRResponse<Book[], Error> {
+export function useBooks(): SWRResponse<Book[], Error, undefined> {
   return useList(BOOK_ENDPOINT, 'books', BookSchema);
 }
 
 /** One book, or `null` when it doesn't exist or isn't the user's to see (the server answers 404 for both). */
-export function useBook(bookId: string): SWRResponse<Book | null, Error> {
+export function useBook(bookId: string): SWRResponse<Book | null, Error, undefined> {
   const client = useClient();
-  return useSWR<Book | null, Error>(useProtectedKey(bookPath(bookId)), async () => {
+  return useTypedSWR<Book | null>(useProtectedKey(bookPath(bookId)), async () => {
     try {
       return BookEnvelopeSchema.parse(await client.get(bookPath(bookId))).book;
     } catch (error) {
@@ -99,7 +100,7 @@ export function useBook(bookId: string): SWRResponse<Book | null, Error> {
 }
 
 /** A book's chapters, in order. */
-export function useChapters(bookId: string): SWRResponse<Chapter[], Error> {
+export function useChapters(bookId: string): SWRResponse<Chapter[], Error, undefined> {
   return useList(CHAPTER_ENDPOINT, 'book_chapters', ChapterSchema, { params: { book_id: bookId }, sort: byPosition });
 }
 

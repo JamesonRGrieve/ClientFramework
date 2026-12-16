@@ -2,7 +2,7 @@
 'use client';
 
 import { useCallback } from 'react';
-import useSWR, { type SWRResponse } from 'swr';
+import type { SWRResponse } from 'swr';
 import {
   type GuardedSave,
   recordApi,
@@ -10,6 +10,7 @@ import {
   useGuardedSave,
   useList,
   useProtectedKey,
+  useTypedSWR,
   type ZephyrexClient,
 } from 'zephyrex';
 import { type Gift, GiftSchema, type GiftStatus, ShopLinkSchema } from './giftsModel';
@@ -18,15 +19,15 @@ export const GIFT_ENDPOINT = '/v1/gift';
 const SHOP_LINK = '/v1/gifts/shop-link';
 
 /** The signed-in user's own gift ideas. */
-export function useGifts(): SWRResponse<Gift[], Error> {
+export function useGifts(): SWRResponse<Gift[], Error, undefined> {
   return useList(GIFT_ENDPOINT, 'gifts', GiftSchema);
 }
 
 /** A search at the shop for `query`, carrying the operator's tag; nothing until there is a query. */
-export function useShopLink(query: string | null): SWRResponse<string, Error> {
+export function useShopLink(query: string | null): SWRResponse<string, Error, undefined> {
   const client = useClient();
   const params = query === null || query.trim() === '' ? null : { q: query.trim() };
-  return useSWR<string, Error>(
+  return useTypedSWR<string>(
     useProtectedKey(params === null ? null : SHOP_LINK, params ?? undefined),
     async () => ShopLinkSchema.parse(await client.get(SHOP_LINK, params ?? {})).url,
   );

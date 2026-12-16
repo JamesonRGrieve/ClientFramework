@@ -32,7 +32,7 @@ const feedbackRecords = recordApi<
 >({ endpoint: FEEDBACK_ENDPOINT, resource: 'feedback', schema: FeedbackSchema });
 
 /** The feedback the signed-in user has given, on any message; nothing is asked before they are known. */
-export function useMyFeedback(): SWRResponse<Feedback[], Error> {
+export function useMyFeedback(): SWRResponse<Feedback[], Error, undefined> {
   const { data: user } = useUser();
   return useList(FEEDBACK_ENDPOINT, 'feedbacks', FeedbackSchema, {
     params: { user_id: user?.id ?? '' },

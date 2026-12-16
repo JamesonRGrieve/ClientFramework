@@ -2,8 +2,8 @@
 'use client';
 
 import { useCallback } from 'react';
-import useSWR, { type SWRResponse } from 'swr';
-import { type GuardedSave, setActiveTeam, useClient, useGuardedSave, useProtectedKey } from 'zephyrex';
+import type { SWRResponse } from 'swr';
+import { type GuardedSave, setActiveTeam, useClient, useGuardedSave, useProtectedKey, useTypedSWR } from 'zephyrex';
 import {
   type AnswerableInvitation,
   AnswerableInvitationSchema,
@@ -15,7 +15,7 @@ import {
 export const USER_INVITATIONS_ENDPOINT = '/v1/user/invitation';
 
 export interface UserInvitations {
-  invitations: SWRResponse<PendingInvitation[], Error>;
+  invitations: SWRResponse<PendingInvitation[], Error, undefined>;
   /**
    * Accept or decline: `answer.save(invitation, { answer: 'accept' })`, guarded by the invitation
    * as loaded. Answering refreshes the invitations.
@@ -26,7 +26,7 @@ export interface UserInvitations {
 /** Invitations awaiting the signed-in user's answer, and answering them. */
 export function useUserInvitations(): UserInvitations {
   const client = useClient();
-  const invitations = useSWR<PendingInvitation[], Error>(
+  const invitations = useTypedSWR<PendingInvitation[]>(
     useProtectedKey(USER_INVITATIONS_ENDPOINT),
     async () => PendingInvitationsResponseSchema.parse(await client.get(USER_INVITATIONS_ENDPOINT)).invitations,
   );

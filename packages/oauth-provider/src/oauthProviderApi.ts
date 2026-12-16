@@ -83,7 +83,9 @@ export function redirectHost(redirectUri: string): string {
 const requestPath = (requestId: string): string => `${AUTHORIZE_REQUESTS_ENDPOINT}/${encodeURIComponent(requestId)}`;
 
 /** A pending request by id: null once it is unknown, expired, already answered, or its app is gone. */
-export function usePendingAuthorization(requestId: string | null): SWRResponse<PendingAuthorization | null, Error> {
+export function usePendingAuthorization(
+  requestId: string | null,
+): SWRResponse<PendingAuthorization | null, Error, undefined> {
   const client = useClient();
   const key = useProtectedKey(requestId === null ? null : requestPath(requestId));
   return useSWR<PendingAuthorization | null, Error>(

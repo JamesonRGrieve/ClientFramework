@@ -2,8 +2,8 @@
 // The server's oauth_provider as a developer meets it: the OAuth clients (apps) they registered, each
 // secret shown exactly once (on registering, and on each rotation), and, for the operator (ROOT), the
 // rotation of the ID-token signing keys.
-import useSWR, { type SWRResponse } from 'swr';
-import { ApiError, useClient, useList, useProtectedKey, type ZephyrexClient } from 'zephyrex';
+import type { SWRResponse } from 'swr';
+import { ApiError, useClient, useList, useProtectedKey, useTypedSWR, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 
 export const CLIENTS_ENDPOINT = '/v1/oauth2/clients';
@@ -90,14 +90,14 @@ export function redirectUrisOf(client: OauthClient): string[] {
 }
 
 /** The clients the user registered (every client, for the operator). */
-export function useOauthClients(): SWRResponse<OauthClient[], Error> {
+export function useOauthClients(): SWRResponse<OauthClient[], Error, undefined> {
   return useList(CLIENTS_ENDPOINT, 'oauth_clients', OauthClientSchema);
 }
 
 /** The scopes a client may ask for, as the server's discovery document lists them. */
-export function useSupportedScopes(): SWRResponse<string[], Error> {
+export function useSupportedScopes(): SWRResponse<string[], Error, undefined> {
   const client = useClient();
-  return useSWR<string[], Error>(
+  return useTypedSWR<string[]>(
     useProtectedKey(DISCOVERY_ENDPOINT),
     async () => DiscoverySchema.parse(await client.get(DISCOVERY_ENDPOINT)).scopes_supported,
   );

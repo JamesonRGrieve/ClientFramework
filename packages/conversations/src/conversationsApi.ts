@@ -2,7 +2,7 @@
 'use client';
 
 import { useCallback } from 'react';
-import useSWR, { type SWRResponse } from 'swr';
+import type { SWRResponse } from 'swr';
 import {
   ApiError,
   type GuardedSave,
@@ -12,6 +12,7 @@ import {
   useGuardedSave,
   useList,
   useProtectedKey,
+  useTypedSWR,
   type ZephyrexClient,
 } from 'zephyrex';
 import { PersonSchema } from 'zephyrex/pages/team';
@@ -104,16 +105,16 @@ const changedAt = ({ updated_at: updated, created_at: created }: Pick<Conversati
 const sentAt = ({ created_at: created }: Pick<Message, 'created_at'>): number => millis(created);
 
 /** Every conversation the user is in, the most recently changed first. */
-export function useConversations(): SWRResponse<Conversation[], Error> {
+export function useConversations(): SWRResponse<Conversation[], Error, undefined> {
   return useList(CONVERSATION_ENDPOINT, 'conversations', ConversationSchema, {
     sort: (a, b) => changedAt(b) - changedAt(a),
   });
 }
 
 /** One conversation, or `null` when it doesn't exist or the user isn't in it (the server answers 404 for both). */
-export function useConversation(id: string): SWRResponse<Conversation | null, Error> {
+export function useConversation(id: string): SWRResponse<Conversation | null, Error, undefined> {
   const client = useClient();
-  return useSWR<Conversation | null, Error>(useProtectedKey(conversationPath(id)), async () => {
+  return useTypedSWR<Conversation | null>(useProtectedKey(conversationPath(id)), async () => {
     try {
       return ConversationEnvelopeSchema.parse(await client.get(conversationPath(id))).conversation;
     } catch (error) {
@@ -129,14 +130,14 @@ export function useConversation(id: string): SWRResponse<Conversation | null, Er
  * Who is in a conversation, read at its own participants route (or, with no id, in every conversation
  * the user is in), each with their user as the viewer may see them.
  */
-export function useParticipants(conversationId?: string): SWRResponse<Participant[], Error> {
+export function useParticipants(conversationId?: string): SWRResponse<Participant[], Error, undefined> {
   // The server has no cross-conversation participants route yet, so the no-id read stays on the flat one.
   const endpoint = conversationId === undefined ? PARTICIPANT_ENDPOINT : participantsPath(conversationId);
   return useList(endpoint, 'conversation_users', ParticipantSchema, { params: WITH_USER });
 }
 
 /** A conversation's messages, oldest first, with their authors; asked again every few seconds. */
-export function useMessages(conversationId: string): SWRResponse<Message[], Error> {
+export function useMessages(conversationId: string): SWRResponse<Message[], Error, undefined> {
   return useList(MESSAGE_ENDPOINT, 'messages', MessageSchema, {
     params: { conversation_id: conversationId, ...WITH_USER },
     sort: (a, b) => sentAt(a) - sentAt(b),

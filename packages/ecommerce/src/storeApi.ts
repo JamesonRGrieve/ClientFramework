@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import useSWR, { type SWRResponse } from 'swr';
+import type { SWRResponse } from 'swr';
 import {
   type ProviderInstance,
   scopeProviderInstances,
@@ -12,6 +12,7 @@ import {
   useProviderInstances,
   useProviders,
   useServerExtensions,
+  useTypedSWR,
   type ZephyrexClient,
 } from 'zephyrex';
 import { z } from 'zod';
@@ -131,26 +132,26 @@ const newestBy =
     (timeOf(b) ?? '').localeCompare(timeOf(a) ?? '');
 
 /** Every order the user's stores hold, newest first. */
-export function useOrders(): SWRResponse<Order[], Error> {
+export function useOrders(): SWRResponse<Order[], Error, undefined> {
   return useList(ORDER_ENDPOINT, 'store_orders', OrderSchema, { sort: newestBy(({ order_date: at }) => at) });
 }
 
 /** Every product the user's stores list. */
-export function useProducts(): SWRResponse<Product[], Error> {
+export function useProducts(): SWRResponse<Product[], Error, undefined> {
   return useList(PRODUCT_ENDPOINT, 'store_products', ProductSchema);
 }
 
 /** Every return the user's stores hold, newest read first. */
-export function useReturns(): SWRResponse<StoreReturn[], Error> {
+export function useReturns(): SWRResponse<StoreReturn[], Error, undefined> {
   return useList(RETURN_ENDPOINT, 'store_returns', ReturnSchema, { sort: newestBy(({ synced_at: at }) => at) });
 }
 
 /** Sales over the last `days` days, across the user's stores or one of them. */
-export function useSalesReport(days: ReportPeriod, storeId: string | null): SWRResponse<SalesReport, Error> {
+export function useSalesReport(days: ReportPeriod, storeId: string | null): SWRResponse<SalesReport, Error, undefined> {
   const client = useClient();
   const params = { days: String(days), ...(storeId === null ? {} : { provider_instance_id: storeId }) };
   const path = `${ORDER_ENDPOINT}/report`;
-  return useSWR<SalesReport, Error>(useProtectedKey(path, params), async () =>
+  return useTypedSWR<SalesReport>(useProtectedKey(path, params), async () =>
     SalesReportSchema.parse(await client.get(path, params)),
   );
 }

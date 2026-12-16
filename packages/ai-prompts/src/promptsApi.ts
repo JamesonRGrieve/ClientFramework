@@ -2,7 +2,7 @@
 'use client';
 
 import { useCallback } from 'react';
-import useSWR, { type SWRResponse } from 'swr';
+import type { SWRResponse } from 'swr';
 import {
   ApiError,
   type GuardedSave,
@@ -11,6 +11,7 @@ import {
   useGuardedSave,
   useList,
   useProtectedKey,
+  useTypedSWR,
   type ZephyrexClient,
 } from 'zephyrex';
 import { z } from 'zod';
@@ -87,14 +88,14 @@ const byFavouriteThenName = (a: Prompt, b: Prompt): number =>
   Number(b.favourite) - Number(a.favourite) || (a.name ?? '').localeCompare(b.name ?? '');
 
 /** The prompts the user can see, favourites first. */
-export function usePrompts(): SWRResponse<Prompt[], Error> {
+export function usePrompts(): SWRResponse<Prompt[], Error, undefined> {
   return useList(PROMPT_ENDPOINT, 'prompts', PromptSchema, { sort: byFavouriteThenName });
 }
 
 /** One prompt, or `null` when it doesn't exist or isn't the user's to see (the server answers 404 for both). */
-export function usePrompt(id: string): SWRResponse<Prompt | null, Error> {
+export function usePrompt(id: string): SWRResponse<Prompt | null, Error, undefined> {
   const client = useClient();
-  return useSWR<Prompt | null, Error>(useProtectedKey(promptPath(id)), async () => {
+  return useTypedSWR<Prompt | null>(useProtectedKey(promptPath(id)), async () => {
     try {
       return PromptEnvelopeSchema.parse(await client.get(promptPath(id))).prompt;
     } catch (error) {
@@ -107,7 +108,7 @@ export function usePrompt(id: string): SWRResponse<Prompt | null, Error> {
 }
 
 /** A prompt's arguments, by name. */
-export function useArguments(promptId: string): SWRResponse<Argument[], Error> {
+export function useArguments(promptId: string): SWRResponse<Argument[], Error, undefined> {
   return useList(ARGUMENT_ENDPOINT, 'prompt_arguments', ArgumentSchema, {
     params: { prompt_id: promptId },
     sort: (a, b) => (a.name ?? '').localeCompare(b.name ?? ''),

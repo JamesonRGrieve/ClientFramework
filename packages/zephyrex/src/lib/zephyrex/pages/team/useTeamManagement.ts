@@ -2,10 +2,11 @@
 'use client';
 
 import { useCallback } from 'react';
-import useSWR, { type SWRResponse } from 'swr';
+import type { SWRResponse } from 'swr';
 import { z } from 'zod';
 import { isNotFound, type Team, TeamSchema, useClient, useRead, useTeams, useUser } from '../../hooks';
 import { type GuardedSave, useGuardedSave } from '../../useGuardedSave';
+import { useTypedSWR } from '../../useTypedSWR';
 import {
   invitableRoles,
   isTeamAdmin,
@@ -28,7 +29,7 @@ const ROLES_PATH = '/v1/role';
  * The team's memberships, each with its user and role: null when the server answers 404, which it
  * does for a team the caller can't see, whether it doesn't exist or they aren't a member.
  */
-export function useTeamMembers(teamId: string | undefined): SWRResponse<Membership[] | null, Error> {
+export function useTeamMembers(teamId: string | undefined): SWRResponse<Membership[] | null, Error, undefined> {
   return useRead(teamId === undefined || teamId === '' ? null : membersPath(teamId), async (client, path) => {
     try {
       return MembershipsResponseSchema.parse(await client.get(path)).user_teams;
@@ -45,12 +46,12 @@ export function useTeamMembers(teamId: string | undefined): SWRResponse<Membersh
  * The people the signed-in user shares a team with, once each, by name and without the user: the
  * users the server lets them see, so the ones they can message or add to a conversation.
  */
-export function useTeammates(): SWRResponse<Person[], Error> {
+export function useTeammates(): SWRResponse<Person[], Error, undefined> {
   const client = useClient();
   const { data: user } = useUser();
   const { data: teams } = useTeams();
   const teamIds = (teams ?? []).map(({ id }) => id);
-  return useSWR<Person[], Error>(
+  return useTypedSWR<Person[]>(
     user === undefined || teams === undefined ? null : ['teammates', user.id, ...teamIds],
     async () => {
       const memberships = await Promise.all(
@@ -68,13 +69,13 @@ export function useTeammates(): SWRResponse<Person[], Error> {
 }
 
 /** Every role the signed-in user can see: the system roles and their teams' own. */
-export function useRoles(): SWRResponse<Role[], Error> {
+export function useRoles(): SWRResponse<Role[], Error, undefined> {
   return useRead(ROLES_PATH, async (client, path) => client.list(path, 'roles', RoleSchema));
 }
 
 export interface TeamAccess {
   /** Null when the team answers 404: no such team, or not one of the viewer's. */
-  members: SWRResponse<Membership[] | null, Error>;
+  members: SWRResponse<Membership[] | null, Error, undefined>;
   roles: Role[];
   /** The viewer's own role on the team, once their membership has loaded. */
   ownRoleId: string | undefined;

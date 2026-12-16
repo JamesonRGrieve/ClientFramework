@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import useSWR, { type SWRResponse } from 'swr';
-import { StaleWriteError, useClient, useProtectedKey, type ZephyrexClient } from 'zephyrex';
+import type { SWRResponse } from 'swr';
+import { StaleWriteError, useClient, useProtectedKey, useTypedSWR, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 import {
   AccountSchema,
@@ -40,27 +40,27 @@ async function asRead(write: Promise<unknown>, stale: string): Promise<void> {
 }
 
 /** The signed-in user's own calendars. */
-export function useCalendarAccounts(): SWRResponse<CalendarAccount[], Error> {
+export function useCalendarAccounts(): SWRResponse<CalendarAccount[], Error, undefined> {
   const client = useClient();
-  return useSWR<CalendarAccount[], Error>(
+  return useTypedSWR<CalendarAccount[]>(
     useProtectedKey(ACCOUNTS),
     async () => AccountListSchema.parse(await client.get(ACCOUNTS)).accounts,
   );
 }
 
 /** Whom the user shares their availability with. */
-export function useAvailabilityShares(): SWRResponse<AvailabilityShare[], Error> {
+export function useAvailabilityShares(): SWRResponse<AvailabilityShare[], Error, undefined> {
   const client = useClient();
-  return useSWR<AvailabilityShare[], Error>(
+  return useTypedSWR<AvailabilityShare[]>(
     useProtectedKey(SHARES),
     async () => ShareListSchema.parse(await client.get(SHARES)).shares,
   );
 }
 
 /** Who shares their availability with the user, and who lets them book. */
-export function useSharedWithMe(): SWRResponse<AvailabilityShare[], Error> {
+export function useSharedWithMe(): SWRResponse<AvailabilityShare[], Error, undefined> {
   const client = useClient();
-  return useSWR<AvailabilityShare[], Error>(
+  return useTypedSWR<AvailabilityShare[]>(
     useProtectedKey(SHARED_WITH_ME),
     async () => ShareListSchema.parse(await client.get(SHARED_WITH_ME)).shares,
   );

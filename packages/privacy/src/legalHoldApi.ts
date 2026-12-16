@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import useSWR, { type SWRResponse } from 'swr';
-import { useClient, useProtectedKey, type ZephyrexClient } from 'zephyrex';
+import type { SWRResponse } from 'swr';
+import { useClient, useProtectedKey, useTypedSWR, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 
 /** The server's legal holds (the privacy extension): ROOT reads, places and releases them. */
@@ -30,10 +30,10 @@ export const LegalHoldSchema = z.object({
 export type LegalHold = z.infer<typeof LegalHoldSchema>;
 
 /** The hold on `userId`; nothing is asked until there is a user to look up. */
-export function useLegalHold(userId: string | null): SWRResponse<LegalHold, Error> {
+export function useLegalHold(userId: string | null): SWRResponse<LegalHold, Error, undefined> {
   const client = useClient();
   const path = userId === null || userId === '' ? null : legalHoldPath(userId);
-  return useSWR<LegalHold, Error>(useProtectedKey(path), async () => LegalHoldSchema.parse(await client.get(path ?? '')));
+  return useTypedSWR<LegalHold>(useProtectedKey(path), async () => LegalHoldSchema.parse(await client.get(path ?? '')));
 }
 
 /** Holds `userId`'s data, for `reason`: nothing of theirs is erased or purged until it is released. */

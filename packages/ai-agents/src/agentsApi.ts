@@ -2,7 +2,7 @@
 'use client';
 
 import { useCallback } from 'react';
-import useSWR, { type SWRResponse } from 'swr';
+import type { SWRResponse } from 'swr';
 import {
   ApiError,
   type GuardedSave,
@@ -13,6 +13,7 @@ import {
   useGuardedSave,
   useList,
   useProtectedKey,
+  useTypedSWR,
   type ZephyrexClient,
 } from 'zephyrex';
 import { z } from 'zod';
@@ -141,14 +142,14 @@ const byFavouriteThenName = (a: Agent, b: Agent): number =>
   Number(b.favourite) - Number(a.favourite) || a.name.localeCompare(b.name);
 
 /** The agents the user can see, favourites first. */
-export function useAgents(): SWRResponse<Agent[], Error> {
+export function useAgents(): SWRResponse<Agent[], Error, undefined> {
   return useList(AGENT_ENDPOINT, 'agents', AgentSchema, { sort: byFavouriteThenName });
 }
 
 /** One agent, or `null` when it doesn't exist or isn't the user's to see (the server answers 404 for both). */
-export function useAgent(id: string): SWRResponse<Agent | null, Error> {
+export function useAgent(id: string): SWRResponse<Agent | null, Error, undefined> {
   const client = useClient();
-  return useSWR<Agent | null, Error>(useProtectedKey(agentRecords.path(id)), async () => {
+  return useTypedSWR<Agent | null>(useProtectedKey(agentRecords.path(id)), async () => {
     try {
       return AgentEnvelopeSchema.parse(await client.get(agentRecords.path(id))).agent;
     } catch (error) {
@@ -161,34 +162,39 @@ export function useAgent(id: string): SWRResponse<Agent | null, Error> {
 }
 
 /** Every ability the server offers, by name. */
-export function useAbilities(): SWRResponse<Ability[], Error> {
+export function useAbilities(): SWRResponse<Ability[], Error, undefined> {
   return useList(ABILITY_ENDPOINT, 'abilities', AbilitySchema, { sort: (a, b) => a.name.localeCompare(b.name) });
 }
 
 /** The rotations the user can see, by name. */
-export function useRotations(): SWRResponse<Rotation[], Error> {
+export function useRotations(): SWRResponse<Rotation[], Error, undefined> {
   return useList(ROTATION_ENDPOINT, 'rotations', RotationSchema, { sort: (a, b) => a.name.localeCompare(b.name) });
 }
 
 /** Rows of `endpoint` (listed under `key`) belonging to agent `agentId`. */
-function useAgentRows<T>(endpoint: string, key: string, schema: z.ZodType<T>, agentId: string): SWRResponse<T[], Error> {
+function useAgentRows<T>(
+  endpoint: string,
+  key: string,
+  schema: z.ZodType<T>,
+  agentId: string,
+): SWRResponse<T[], Error, undefined> {
   return useList(endpoint, key, schema, { params: { agent_id: agentId } });
 }
 
 /** The agent's ability grants. */
-export const useAgentAbilities = (agentId: string): SWRResponse<AgentAbility[], Error> =>
+export const useAgentAbilities = (agentId: string): SWRResponse<AgentAbility[], Error, undefined> =>
   useAgentRows(AGENT_ABILITY_ENDPOINT, 'agent_abilities', AgentAbilitySchema, agentId);
 
 /** The agent's working memory. */
-export const useShortTermMemories = (agentId: string): SWRResponse<ShortTermMemory[], Error> =>
+export const useShortTermMemories = (agentId: string): SWRResponse<ShortTermMemory[], Error, undefined> =>
   useAgentRows(AGENT_MEMORY_ENDPOINT, 'agent_memories', ShortTermMemorySchema, agentId);
 
 /** The agent's context prompts. */
-export const useAgentContextPrompts = (agentId: string): SWRResponse<AgentContextPrompt[], Error> =>
+export const useAgentContextPrompts = (agentId: string): SWRResponse<AgentContextPrompt[], Error, undefined> =>
   useAgentRows(AGENT_CONTEXT_PROMPT_ENDPOINT, 'agent_context_prompts', AgentContextPromptSchema, agentId);
 
 /** The conversations the agent takes part in. */
-export const useConversationSeats = (agentId: string): SWRResponse<ConversationSeat[], Error> =>
+export const useConversationSeats = (agentId: string): SWRResponse<ConversationSeat[], Error, undefined> =>
   useAgentRows(CONVERSATION_AGENT_ENDPOINT, 'conversation_agents', ConversationSeatSchema, agentId);
 
 /** Seats the agent in a conversation, answering every message there when `autoRespond`. */

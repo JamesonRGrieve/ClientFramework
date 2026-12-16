@@ -2,8 +2,8 @@
 'use client';
 
 import { useCallback } from 'react';
-import useSWR, { type SWRResponse, useSWRConfig } from 'swr';
-import { ApiError, useClient, useProtectedKey } from 'zephyrex';
+import { type SWRResponse, useSWRConfig } from 'swr';
+import { ApiError, useClient, useProtectedKey, useTypedSWR } from 'zephyrex';
 import { z } from 'zod';
 import {
   type Rota,
@@ -32,30 +32,30 @@ export const SWAP_CHANGED_HANDS = 'This night has changed hands since the swap w
 export const SWAP_ANSWERED = 'That swap has already been answered.';
 
 /** The rotas the signed-in user keeps, and those they have a night in. */
-export function useMyRotas(): SWRResponse<Rota[], Error> {
+export function useMyRotas(): SWRResponse<Rota[], Error, undefined> {
   const client = useClient();
-  return useSWR<Rota[], Error>(
+  return useTypedSWR<Rota[]>(
     useProtectedKey(`${ROTAS}/mine`),
     async () => RotaListSchema.parse(await client.get(`${ROTAS}/mine`)).rotas,
   );
 }
 
 /** Whom each of `days` nights from `start` (YYYY-MM-DD) is with, swaps applied. */
-export function useSchedule(rotaId: string, start: string, days: number): SWRResponse<ScheduledNight[], Error> {
+export function useSchedule(rotaId: string, start: string, days: number): SWRResponse<ScheduledNight[], Error, undefined> {
   const client = useClient();
   const path = `${rotaPath(rotaId)}/schedule`;
   const params = { start, days: String(days) };
-  return useSWR<ScheduledNight[], Error>(
+  return useTypedSWR<ScheduledNight[]>(
     useProtectedKey(path, params),
     async () => ScheduleSchema.parse(await client.get(path, params)).nights,
   );
 }
 
 /** The rota's swaps, asked and answered. */
-export function useSwaps(rotaId: string): SWRResponse<Swap[], Error> {
+export function useSwaps(rotaId: string): SWRResponse<Swap[], Error, undefined> {
   const client = useClient();
   const path = `${rotaPath(rotaId)}/swaps`;
-  return useSWR<Swap[], Error>(useProtectedKey(path), async () => SwapListSchema.parse(await client.get(path)).swaps);
+  return useTypedSWR<Swap[]>(useProtectedKey(path), async () => SwapListSchema.parse(await client.get(path)).swaps);
 }
 
 export interface RotaActions {

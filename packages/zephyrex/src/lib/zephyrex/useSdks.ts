@@ -24,6 +24,6 @@ export type Sdk = z.infer<typeof SdkSchema>;
 const SdkListSchema = z.object({ sdks: z.array(SdkSchema) });
 
 /** The client SDKs this server has generated, for any signed-in user; an SDK not yet generated isn't listed. */
-export function useSdks(): SWRResponse<Sdk[], Error> {
+export function useSdks(): SWRResponse<Sdk[], Error, undefined> {
   return useRead(SDK_LIST_PATH, async (client, path) => SdkListSchema.parse(await client.get(path)).sdks);
 }

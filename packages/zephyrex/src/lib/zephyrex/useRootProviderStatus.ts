@@ -60,7 +60,7 @@ export function rootProviderStatusQuery({ extension, health }: RootProviderStatu
 /** How each loaded provider's environment (root) configuration stands. Root only: anyone else gets a 403. */
 export function useRootProviderStatus(
   options: RootProviderStatusOptions = {},
-): SWRResponse<RootProviderStatusResponse, Error> {
+): SWRResponse<RootProviderStatusResponse, Error, undefined> {
   return useRead(
     ROOT_PROVIDER_STATUS_PATH,
     async (client, path, params) => RootProviderStatusResponseSchema.parse(await client.get(path, params)),

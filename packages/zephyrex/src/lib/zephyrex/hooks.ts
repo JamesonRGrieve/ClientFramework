@@ -11,6 +11,7 @@ import { activeTeamId, setActiveTeam, teamToActivate } from './cookies';
 import type { RoleFlags } from './roleGate';
 import { subscribeToSession } from './sessionSignal';
 import { useConfiguredClient, useHasAccounts } from './configuredClient';
+import { useTypedSWR } from './useTypedSWR';
 import { devWarning } from '@/lib/log';
 
 // --- Client ---
@@ -215,7 +216,7 @@ export const SYSTEM_TEAM_ID = 'FFFFFFFF-FFFF-FFFF-0000-FFFFFFFFFFFF';
  * The signed-in user's teams, without the system team; nothing is asked without a session. The
  * active team is kept on one of them: a removed or missing one is replaced by the first.
  */
-export function useTeams(): SWRResponse<Team[], Error> {
+export function useTeams(): SWRResponse<Team[], Error, undefined> {
   return useRead('/v1/team', async (client, path) => {
     const teams = z
       .object({ teams: z.array(TeamSchema) })
@@ -250,7 +251,7 @@ export function useSelectedTeam(teamId?: string): Team | null | undefined {
  * team the caller can't see, whether it doesn't exist or they aren't a member ("Team not found").
  * Any other failure is the error.
  */
-export function useTeam(id?: string): SWRResponse<Team | null, Error> {
+export function useTeam(id?: string): SWRResponse<Team | null, Error, undefined> {
   return useRead(id !== undefined && id !== '' ? `/v1/team/${id}` : null, async (client, path) => {
     try {
       return z.object({ team: TeamSchema }).parse(await client.get(path)).team;
@@ -284,11 +285,11 @@ const NO_EXTENSIONS_STATUSES: ReadonlySet<number> = new Set([HTTP_STATUS.UNAUTHO
  * server extension's pages (it is logged in development), and a later 401 is a lost session, which
  * the signed-out path handles. Either fails that read, and the list it had is kept.
  */
-export function useServerExtensions(): SWRResponse<ServerExtension[], Error> {
+export function useServerExtensions(): SWRResponse<ServerExtension[], Error, undefined> {
   const client = useClient();
   const key = useProtectedKey('/v1/extension');
   const { cache } = useSWRConfig();
-  return useSWR<ServerExtension[], Error>(key, async () => {
+  return useTypedSWR<ServerExtension[]>(key, async () => {
     try {
       return z.object({ extensions: z.array(ServerExtensionSchema) }).parse(await client.get('/v1/extension')).extensions;
     } catch (error) {
@@ -315,7 +316,7 @@ const ProviderSchema = z.object({
 });
 export type Provider = z.infer<typeof ProviderSchema>;
 
-export function useProviders(): SWRResponse<Provider[], Error> {
+export function useProviders(): SWRResponse<Provider[], Error, undefined> {
   return useRead(
     '/v1/provider',
     async (client, path) => z.object({ providers: z.array(ProviderSchema) }).parse(await client.get(path)).providers,
@@ -390,7 +391,7 @@ export function toInbox(
  * The signed-in user's notification inbox (GET /v1/user-notifications joined to /v1/notifications).
  * Without a session nothing is asked, so a signed-out page draws no 401s.
  */
-export function useNotifications(): SWRResponse<Notification[], Error> {
+export function useNotifications(): SWRResponse<Notification[], Error, undefined> {
   return useRead('/v1/user-notifications', async (client, path) => {
     const [deliveries, notifications] = await Promise.all([client.get(path), client.get('/v1/notifications')]);
     return toInbox(

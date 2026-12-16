@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import useSWR, { type SWRResponse } from 'swr';
-import { useClient, useProtectedKey, type ZephyrexClient } from 'zephyrex';
+import type { SWRResponse } from 'swr';
+import { useClient, useProtectedKey, useTypedSWR, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 import {
   CategorySchema,
@@ -20,9 +20,9 @@ const MIDPOINT = `${MAPS_ENDPOINT}/midpoint`;
 const NEARBY = `${MAPS_ENDPOINT}/nearby`;
 
 /** The kinds of place the server finds nearby. */
-export function usePlaceCategories(): SWRResponse<PlaceCategory[], Error> {
+export function usePlaceCategories(): SWRResponse<PlaceCategory[], Error, undefined> {
   const client = useClient();
-  return useSWR<PlaceCategory[], Error>(
+  return useTypedSWR<PlaceCategory[]>(
     useProtectedKey(CATEGORIES),
     async () => z.object({ categories: z.array(CategorySchema) }).parse(await client.get(CATEGORIES)).categories,
   );
@@ -44,11 +44,14 @@ export async function findMidpoint(client: ZephyrexClient, request: MidpointRequ
 
 /** Places of `category` around `point`, nearest first; nothing until both are given. A search the
  * public map servers take a while over, so it is its own request, after the midpoint. */
-export function useNearby(point: { lat: number; lon: number } | null, category: string | null): SWRResponse<Place[], Error> {
+export function useNearby(
+  point: { lat: number; lon: number } | null,
+  category: string | null,
+): SWRResponse<Place[], Error, undefined> {
   const client = useClient();
   const params =
     point === null || category === null ? null : { near: `${String(point.lat)},${String(point.lon)}`, category };
-  return useSWR<Place[], Error>(
+  return useTypedSWR<Place[]>(
     useProtectedKey(params === null ? null : NEARBY, params ?? undefined),
     async () => z.object({ places: z.array(PlaceSchema) }).parse(await client.get(NEARBY, params ?? {})).places,
   );

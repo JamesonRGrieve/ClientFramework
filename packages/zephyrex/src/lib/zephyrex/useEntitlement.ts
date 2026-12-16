@@ -46,7 +46,7 @@ const ENTITLEMENTS_EXTENSION = 'entitlements';
  * only answer 404. Where the list is empty or unanswered, it is asked. An app that already knows
  * plans do not apply passes `enabled: false`.
  */
-export function useEntitlement({ enabled = true }: { enabled?: boolean } = {}): SWRResponse<Entitlement, Error> {
+export function useEntitlement({ enabled = true }: { enabled?: boolean } = {}): SWRResponse<Entitlement, Error, undefined> {
   const extensions = useServerExtensions();
   const listed = extensions.data;
   const sellsNoPlans =

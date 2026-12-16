@@ -2,8 +2,8 @@
 'use client';
 
 import { useCallback } from 'react';
-import useSWR, { type SWRResponse } from 'swr';
-import { ApiError, type GuardedSave, useClient, useGuardedSave, useProtectedKey } from 'zephyrex';
+import type { SWRResponse } from 'swr';
+import { ApiError, type GuardedSave, useClient, useGuardedSave, useProtectedKey, useTypedSWR } from 'zephyrex';
 import { z } from 'zod';
 import { type Invitee, InviteeSchema, type TeamInvitation, TeamInvitationSchema } from './teamInvitationsModel';
 
@@ -19,10 +19,10 @@ const invitationsPath = (teamId: string): string => `/v1/team/${encodeURICompone
 const InvitationWithInviteesSchema = TeamInvitationSchema.extend({ invitees: z.array(InviteeSchema).default([]) });
 
 /** Every invitation into the team (all pages), each with who it went to, in one request per page. */
-export function useTeamInvitations(teamId: string | undefined): SWRResponse<InvitationWithInvitees[], Error> {
+export function useTeamInvitations(teamId: string | undefined): SWRResponse<InvitationWithInvitees[], Error, undefined> {
   const client = useClient();
   const params = { include: 'invitees' };
-  return useSWR<InvitationWithInvitees[], Error>(
+  return useTypedSWR<InvitationWithInvitees[]>(
     useProtectedKey(teamId === undefined || teamId === '' ? null : invitationsPath(teamId), params),
     async () =>
       (await client.list(invitationsPath(teamId ?? ''), 'invitations', InvitationWithInviteesSchema, params)).map(

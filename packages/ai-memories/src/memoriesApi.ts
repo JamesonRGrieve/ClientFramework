@@ -52,7 +52,7 @@ export interface NewMemory {
 }
 
 /** An agent's memories, newest first. */
-export function useMemories(agentId: string): SWRResponse<Memory[], Error> {
+export function useMemories(agentId: string): SWRResponse<Memory[], Error, undefined> {
   return useList(MEMORY_ENDPOINT, 'memories', MemorySchema, {
     params: { agent_id: agentId },
     sort: (a, b) => keptAt(b) - keptAt(a),

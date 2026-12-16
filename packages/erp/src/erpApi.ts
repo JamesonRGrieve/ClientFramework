@@ -2,8 +2,16 @@
 'use client';
 
 import { useCallback } from 'react';
-import useSWR, { type SWRResponse } from 'swr';
-import { ApiError, type GuardedSave, useClient, useGuardedSave, useProtectedKey, type ZephyrexClient } from 'zephyrex';
+import type { SWRResponse } from 'swr';
+import {
+  ApiError,
+  type GuardedSave,
+  useClient,
+  useGuardedSave,
+  useProtectedKey,
+  useTypedSWR,
+  type ZephyrexClient,
+} from 'zephyrex';
 import { z } from 'zod';
 import { JsonSchemaSchema, type JsonValue } from './schemaFields';
 
@@ -58,9 +66,9 @@ export type DocumentBatch = z.infer<typeof PageSchema>;
 const isErpType = ({ namespace }: DocType): boolean => namespace.startsWith('erpnext_');
 
 /** The ERPNext DocTypes the user may use, by instance then name. */
-export function useDocTypes(): SWRResponse<DocType[], Error> {
+export function useDocTypes(): SWRResponse<DocType[], Error, undefined> {
   const client = useClient();
-  return useSWR<DocType[], Error>(useProtectedKey(CATALOGUE_ENDPOINT), async () =>
+  return useTypedSWR<DocType[]>(useProtectedKey(CATALOGUE_ENDPOINT), async () =>
     CatalogueSchema.parse(await client.get(CATALOGUE_ENDPOINT))
       .types.filter(isErpType)
       .sort((a, b) => a.source.localeCompare(b.source) || a.name.localeCompare(b.name)),
@@ -77,21 +85,21 @@ function routeOf(docType: DocType, operation: Operation): string {
 }
 
 /** A page of `docType`'s documents from `start`, newest first. */
-export function useDocuments(docType: DocType, start: number): SWRResponse<DocumentBatch, Error> {
+export function useDocuments(docType: DocType, start: number): SWRResponse<DocumentBatch, Error, undefined> {
   const client = useClient();
   const route = routeOf(docType, 'list');
   const protectedRoute = useProtectedKey(route);
-  return useSWR<DocumentBatch, Error>(protectedRoute === null ? null : [protectedRoute, start], async () =>
+  return useTypedSWR<DocumentBatch>(protectedRoute === null ? null : [protectedRoute, start], async () =>
     PageSchema.parse(await client.post(route, { start, page_length: PAGE_LENGTH, order_by: 'modified desc' })),
   );
 }
 
 /** One document with its child tables, or null when there is no such document. */
-export function useDocument(docType: DocType, name: string): SWRResponse<ErpDocument | null, Error> {
+export function useDocument(docType: DocType, name: string): SWRResponse<ErpDocument | null, Error, undefined> {
   const client = useClient();
   const route = routeOf(docType, 'get');
   const protectedRoute = useProtectedKey(route);
-  return useSWR<ErpDocument | null, Error>(protectedRoute === null ? null : [protectedRoute, name], async () => {
+  return useTypedSWR<ErpDocument | null>(protectedRoute === null ? null : [protectedRoute, name], async () => {
     try {
       return DocumentSchema.parse(await client.post(route, { name }));
     } catch (error) {

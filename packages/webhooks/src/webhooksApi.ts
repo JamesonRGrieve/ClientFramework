@@ -2,7 +2,7 @@
 'use client';
 
 import { useCallback } from 'react';
-import useSWR, { type SWRResponse } from 'swr';
+import type { SWRResponse } from 'swr';
 import {
   ApiError,
   type GuardedSave,
@@ -12,6 +12,7 @@ import {
   useGuardedSave,
   useList,
   useProtectedKey,
+  useTypedSWR,
   type ZephyrexClient,
 } from 'zephyrex';
 import { z } from 'zod';
@@ -95,14 +96,14 @@ const queuedAt = ({ created_at: created, next_attempt_at: next }: Delivery): num
 const newestFirst = (a: Delivery, b: Delivery): number => queuedAt(b) - queuedAt(a);
 
 /** The user's subscriptions. */
-export function useSubscriptions(): SWRResponse<Subscription[], Error> {
+export function useSubscriptions(): SWRResponse<Subscription[], Error, undefined> {
   return useList(SUBSCRIPTION_ENDPOINT, 'webhook_subscriptions', SubscriptionSchema);
 }
 
 /** One subscription, or `null` when it doesn't exist or isn't the user's (the server answers 404 for both). */
-export function useSubscription(id: string): SWRResponse<Subscription | null, Error> {
+export function useSubscription(id: string): SWRResponse<Subscription | null, Error, undefined> {
   const client = useClient();
-  return useSWR<Subscription | null, Error>(useProtectedKey(subscriptionRecords.path(id)), async () => {
+  return useTypedSWR<Subscription | null>(useProtectedKey(subscriptionRecords.path(id)), async () => {
     try {
       return SubscriptionEnvelopeSchema.parse(await client.get(subscriptionRecords.path(id))).webhook_subscription;
     } catch (error) {
@@ -115,7 +116,7 @@ export function useSubscription(id: string): SWRResponse<Subscription | null, Er
 }
 
 /** A subscription's deliveries, newest first, read again every few seconds. */
-export function useDeliveries(subscriptionId: string): SWRResponse<Delivery[], Error> {
+export function useDeliveries(subscriptionId: string): SWRResponse<Delivery[], Error, undefined> {
   return useList(DELIVERY_ENDPOINT, 'webhook_deliveries', DeliverySchema, {
     params: { webhook_subscription_id: subscriptionId },
     sort: newestFirst,

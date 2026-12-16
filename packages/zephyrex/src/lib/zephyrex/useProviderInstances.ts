@@ -2,11 +2,12 @@
 'use client';
 
 import { useCallback } from 'react';
-import useSWR, { type SWRResponse } from 'swr';
+import type { SWRResponse } from 'swr';
 import { z } from 'zod';
 import { useClient, useProtectedKey, useRead } from './hooks';
 import type { ProviderExtensionLink, ProviderInstance } from './providerScope';
 import { type GuardedSave, useGuardedSave } from './useGuardedSave';
+import { useTypedSWR } from './useTypedSWR';
 
 const INSTANCES_PATH = '/v1/provider/instance';
 const LINKS_PATH = '/v1/provider/extension';
@@ -50,7 +51,7 @@ const UsageSchema = z.object({
 export type ProviderInstanceUsage = z.infer<typeof UsageSchema>;
 
 /** Which extensions each provider supports. */
-export function useProviderExtensionLinks(): SWRResponse<ProviderExtensionLink[], Error> {
+export function useProviderExtensionLinks(): SWRResponse<ProviderExtensionLink[], Error, undefined> {
   return useRead(
     LINKS_PATH,
     async (client, path) =>
@@ -60,7 +61,7 @@ export function useProviderExtensionLinks(): SWRResponse<ProviderExtensionLink[]
 }
 
 /** Every provider instance the signed-in user can see. */
-export function useProviderInstances(): SWRResponse<ProviderInstance[], Error> {
+export function useProviderInstances(): SWRResponse<ProviderInstance[], Error, undefined> {
   return useRead(
     INSTANCES_PATH,
     async (client, path) =>
@@ -74,13 +75,13 @@ const byInstance = (entity: string, instanceId: string): Record<string, Record<s
 
 /** An instance's settings and usage records, found with the generic search routes. */
 export function useProviderInstanceDetail(instanceId: string | null): {
-  settings: SWRResponse<ProviderInstanceSetting[], Error>;
-  usage: SWRResponse<ProviderInstanceUsage[], Error>;
+  settings: SWRResponse<ProviderInstanceSetting[], Error, undefined>;
+  usage: SWRResponse<ProviderInstanceUsage[], Error, undefined>;
 } {
   const client = useClient();
   const settingsBase = useProtectedKey(SETTINGS_PATH);
   const usageBase = useProtectedKey(USAGE_PATH);
-  const settings = useSWR<ProviderInstanceSetting[], Error>(
+  const settings = useTypedSWR<ProviderInstanceSetting[]>(
     settingsBase === null || instanceId === null ? null : [settingsBase, instanceId],
     async () =>
       z
@@ -88,7 +89,7 @@ export function useProviderInstanceDetail(instanceId: string | null): {
         .parse(await client.post(`${SETTINGS_PATH}/search`, byInstance('provider_instance_setting', instanceId ?? '')))
         .provider_instance_settings,
   );
-  const usage = useSWR<ProviderInstanceUsage[], Error>(
+  const usage = useTypedSWR<ProviderInstanceUsage[]>(
     usageBase === null || instanceId === null ? null : [usageBase, instanceId],
     async () =>
       z

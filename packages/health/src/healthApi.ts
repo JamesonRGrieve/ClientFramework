@@ -19,7 +19,7 @@ const recordsOf = <T extends HealthRow>(type: RecordType<T>): RecordApi<T> =>
   recordApi<T>({ endpoint: type.endpoint, resource: type.single, schema: type.schema });
 
 /** Every record of `type` the signed-in user has, newest first. */
-export function useRecords<T extends HealthRow>(type: RecordType<T>): SWRResponse<T[], Error> {
+export function useRecords<T extends HealthRow>(type: RecordType<T>): SWRResponse<T[], Error, undefined> {
   return useList(type.endpoint, type.envelope, type.schema, { sort: newestFirst(type) });
 }
 

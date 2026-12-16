@@ -2,7 +2,7 @@
 'use client';
 
 import { useCallback } from 'react';
-import useSWR, { type SWRResponse } from 'swr';
+import type { SWRResponse } from 'swr';
 import {
   ApiError,
   type GuardedSave,
@@ -12,6 +12,7 @@ import {
   useGuardedSave,
   useList,
   useProtectedKey,
+  useTypedSWR,
   type ZephyrexClient,
 } from 'zephyrex';
 import { z } from 'zod';
@@ -136,14 +137,14 @@ const byFavouriteThenName = (a: Chain, b: Chain): number =>
 const byRunOrder = (a: ChainStep, b: ChainStep): number => a.position - b.position || createdAt(a) - createdAt(b);
 
 /** The chains the user can see, favourites first. */
-export function useChains(): SWRResponse<Chain[], Error> {
+export function useChains(): SWRResponse<Chain[], Error, undefined> {
   return useList(CHAIN_ENDPOINT, 'chains', ChainSchema, { sort: byFavouriteThenName });
 }
 
 /** One chain, or `null` when it doesn't exist or isn't the user's to see (the server answers 404 for both). */
-export function useChain(id: string): SWRResponse<Chain | null, Error> {
+export function useChain(id: string): SWRResponse<Chain | null, Error, undefined> {
   const client = useClient();
-  return useSWR<Chain | null, Error>(useProtectedKey(path(CHAIN_ENDPOINT, id)), async () => {
+  return useTypedSWR<Chain | null>(useProtectedKey(path(CHAIN_ENDPOINT, id)), async () => {
     try {
       return ChainEnvelopeSchema.parse(await client.get(path(CHAIN_ENDPOINT, id))).chain;
     } catch (error) {
@@ -156,12 +157,12 @@ export function useChain(id: string): SWRResponse<Chain | null, Error> {
 }
 
 /** The chain's steps in the order they run. */
-export function useChainSteps(chainId: string): SWRResponse<ChainStep[], Error> {
+export function useChainSteps(chainId: string): SWRResponse<ChainStep[], Error, undefined> {
   return useList(CHAIN_STEP_ENDPOINT, 'chain_steps', ChainStepSchema, { params: { chain_id: chainId }, sort: byRunOrder });
 }
 
 /** The chain's runs, newest first, read again every few seconds while one may still be running. */
-export function useChainRuns(chainId: string): SWRResponse<ChainRun[], Error> {
+export function useChainRuns(chainId: string): SWRResponse<ChainRun[], Error, undefined> {
   return useList(CHAIN_RUN_ENDPOINT, 'chain_runs', ChainRunSchema, {
     params: { chain_id: chainId },
     sort: (a, b) => createdAt(b) - createdAt(a),
@@ -170,7 +171,7 @@ export function useChainRuns(chainId: string): SWRResponse<ChainRun[], Error> {
 }
 
 /** The steps a run executed, in the order they ran. */
-export function useStepResults(runId: string): SWRResponse<StepResult[], Error> {
+export function useStepResults(runId: string): SWRResponse<StepResult[], Error, undefined> {
   return useList(STEP_RESULT_ENDPOINT, 'chain_step_results', StepResultSchema, {
     params: { chain_run_id: runId },
     sort: (a, b) => a.sequence - b.sequence,

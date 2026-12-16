@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import useSWR, { type SWRResponse } from 'swr';
-import { useClient, useProtectedKey, type ZephyrexClient } from 'zephyrex';
+import type { SWRResponse } from 'swr';
+import { useClient, useProtectedKey, useTypedSWR, type ZephyrexClient } from 'zephyrex';
 import { type Agreement, AgreementListSchema, AgreementSchema } from './agreementsModel';
 
 export const AGREEMENTS_ENDPOINT = '/v1/agreements';
@@ -10,9 +10,9 @@ const MINE = `${AGREEMENTS_ENDPOINT}/mine`;
 const at = (...parts: string[]): string => [AGREEMENTS_ENDPOINT, ...parts.map(encodeURIComponent)].join('/');
 
 /** The agreements the signed-in user is party to. */
-export function useAgreements(): SWRResponse<Agreement[], Error> {
+export function useAgreements(): SWRResponse<Agreement[], Error, undefined> {
   const client = useClient();
-  return useSWR<Agreement[], Error>(
+  return useTypedSWR<Agreement[]>(
     useProtectedKey(MINE),
     async () => AgreementListSchema.parse(await client.get(MINE)).agreements,
   );

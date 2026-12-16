@@ -2,7 +2,7 @@
 'use client';
 
 import { useCallback } from 'react';
-import useSWR, { type SWRResponse } from 'swr';
+import type { SWRResponse } from 'swr';
 import {
   type GuardedSave,
   recordApi,
@@ -11,6 +11,7 @@ import {
   useGuardedSave,
   useList,
   useProtectedKey,
+  useTypedSWR,
   type ZephyrexClient,
 } from 'zephyrex';
 import { z } from 'zod';
@@ -131,12 +132,12 @@ const newestFirst = (a: Turn, b: Turn): number =>
   serverInstant(b.created_at ?? NO_TIME).getTime() - serverInstant(a.created_at ?? NO_TIME).getTime();
 
 /** The agent's triggers. */
-export function useTriggers(agentId: string): SWRResponse<Trigger[], Error> {
+export function useTriggers(agentId: string): SWRResponse<Trigger[], Error, undefined> {
   return useList(TRIGGER_ENDPOINT, 'invocation_triggers', TriggerSchema, { params: { agent_id: agentId } });
 }
 
 /** The agent's turns, newest first, read again every few seconds while they run. */
-export function useTurns(agentId: string): SWRResponse<Turn[], Error> {
+export function useTurns(agentId: string): SWRResponse<Turn[], Error, undefined> {
   return useList(INSTANCE_ENDPOINT, 'invocation_instances', TurnSchema, {
     params: { agent_id: agentId },
     sort: newestFirst,
@@ -145,10 +146,10 @@ export function useTurns(agentId: string): SWRResponse<Turn[], Error> {
 }
 
 /** A turn's activities as trees. */
-export function useActivityTree(turnId: string): SWRResponse<ActivityNode[], Error> {
+export function useActivityTree(turnId: string): SWRResponse<ActivityNode[], Error, undefined> {
   const client = useClient();
   const at = `${ACTIVITY_ENDPOINT}/hierarchy/${encodeURIComponent(turnId)}`;
-  return useSWR<ActivityNode[], Error>(useProtectedKey(at), async () =>
+  return useTypedSWR<ActivityNode[]>(useProtectedKey(at), async () =>
     activityNodes(HierarchySchema.parse(await client.get(at)).activities),
   );
 }

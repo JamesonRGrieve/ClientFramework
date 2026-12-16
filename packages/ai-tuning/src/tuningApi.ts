@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import useSWR, { type SWRResponse } from 'swr';
+import type { SWRResponse } from 'swr';
 import {
   ApiError,
   type ProviderInstance,
@@ -11,6 +11,7 @@ import {
   useProtectedKey,
   useProviderInstances,
   useProviders,
+  useTypedSWR,
   type ZephyrexClient,
 } from 'zephyrex';
 import { z } from 'zod';
@@ -137,16 +138,16 @@ const pageParams = (after: string | null, limit: number): Record<string, string>
 });
 
 /** The user's jobs as last recorded, newest first. */
-export function useTuningJobs(): SWRResponse<TuningJob[], Error> {
+export function useTuningJobs(): SWRResponse<TuningJob[], Error, undefined> {
   return useList(TUNING_JOB_ENDPOINT, 'tuning_jobs', TuningJobSchema, {
     sort: (a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''),
   });
 }
 
 /** One job, or `null` when it doesn't exist or isn't the user's to see (the server answers 404 for both). */
-export function useTuningJob(id: string): SWRResponse<TuningJob | null, Error> {
+export function useTuningJob(id: string): SWRResponse<TuningJob | null, Error, undefined> {
   const client = useClient();
-  return useSWR<TuningJob | null, Error>(useProtectedKey(jobPath(id)), async () => {
+  return useTypedSWR<TuningJob | null>(useProtectedKey(jobPath(id)), async () => {
     try {
       return JobEnvelopeSchema.parse(await client.get(jobPath(id))).tuning_job;
     } catch (error) {
@@ -187,10 +188,10 @@ export const accountJobs = (instanceId: string): PageSource<ProviderJob> => ({
 });
 
 /** The page of `source` after the row `after` (null for the first). */
-export function useProviderPage<T>(source: PageSource<T>, after: string | null): SWRResponse<Page<T>, Error> {
+export function useProviderPage<T>(source: PageSource<T>, after: string | null): SWRResponse<Page<T>, Error, undefined> {
   const client = useClient();
   const params = pageParams(after, source.limit);
-  return useSWR<Page<T>, Error>(useProtectedKey(source.path, params), async () =>
+  return useTypedSWR<Page<T>>(useProtectedKey(source.path, params), async () =>
     source.schema.parse(await client.get(source.path, params)),
   );
 }

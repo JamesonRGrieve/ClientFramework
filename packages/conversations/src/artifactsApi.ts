@@ -33,7 +33,7 @@ export const ArtifactSchema = z.object({
 export type Artifact = z.infer<typeof ArtifactSchema>;
 
 /** A conversation's files, by name. */
-export function useArtifacts(conversationId: string): SWRResponse<Artifact[], Error> {
+export function useArtifacts(conversationId: string): SWRResponse<Artifact[], Error, undefined> {
   return useList(ARTIFACT_ENDPOINT, 'artifacts', ArtifactSchema, {
     params: { conversation_id: conversationId },
     sort: (a, b) => (a.name ?? a.relative_path).localeCompare(b.name ?? b.relative_path),

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import useSWR, { type SWRResponse } from 'swr';
-import { ApiError, useClient, useList, useProtectedKey } from 'zephyrex';
+import type { SWRResponse } from 'swr';
+import { ApiError, useClient, useList, useProtectedKey, useTypedSWR } from 'zephyrex';
 import { z } from 'zod';
 
 export const SOCIAL_PUBLICATION_ENDPOINT = '/v1/social_publication';
@@ -36,15 +36,15 @@ const PublicationEnvelopeSchema = z.object({ social_publication: SocialPublicati
 const byNewest = (a: SocialPublication, b: SocialPublication): number => b.published_at.localeCompare(a.published_at);
 
 /** Every post the signed-in user can see (from the accounts they can see), newest first. */
-export function useSocialPublications(): SWRResponse<SocialPublication[], Error> {
+export function useSocialPublications(): SWRResponse<SocialPublication[], Error, undefined> {
   return useList(SOCIAL_PUBLICATION_ENDPOINT, 'social_publications', SocialPublicationSchema, { sort: byNewest });
 }
 
 /** One post, or `null` when it doesn't exist or isn't the user's to see (the server answers 404 for both). */
-export function useSocialPublication(publicationId: string): SWRResponse<SocialPublication | null, Error> {
+export function useSocialPublication(publicationId: string): SWRResponse<SocialPublication | null, Error, undefined> {
   const client = useClient();
   const path = `${SOCIAL_PUBLICATION_ENDPOINT}/${encodeURIComponent(publicationId)}`;
-  return useSWR<SocialPublication | null, Error>(useProtectedKey(path), async () => {
+  return useTypedSWR<SocialPublication | null>(useProtectedKey(path), async () => {
     try {
       return PublicationEnvelopeSchema.parse(await client.get(path)).social_publication;
     } catch (error) {

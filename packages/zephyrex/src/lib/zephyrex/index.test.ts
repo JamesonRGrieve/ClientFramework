@@ -126,6 +126,7 @@ const EXPORTS = [
   'useSubscription',
   'useTeam',
   'useTeams',
+  'useTypedSWR',
   'useUpload',
   'useUser',
   'useWriteNotice',

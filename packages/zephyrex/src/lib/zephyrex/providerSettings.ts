@@ -32,7 +32,9 @@ const CatalogueSchema = z.object({ provider_id: z.string(), settings: z.array(Pr
 const cataloguePath = (providerId: string): string => `/v1/provider/${encodeURIComponent(providerId)}/settings`;
 
 /** The settings `providerId` reads; empty for a provider that declares none. */
-export function useProviderSettingCatalogue(providerId: string | null): SWRResponse<ProviderSettingSpec[], Error> {
+export function useProviderSettingCatalogue(
+  providerId: string | null,
+): SWRResponse<ProviderSettingSpec[], Error, undefined> {
   return useRead(
     providerId === null ? null : cataloguePath(providerId),
     async (client, path) => CatalogueSchema.parse(await client.get(path)).settings,

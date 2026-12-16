@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import useSWR, { type SWRResponse } from 'swr';
-import { ApiError, ENTITLEMENT_PATH, useClient, useProtectedKey, type ZephyrexClient } from 'zephyrex';
+import type { SWRResponse } from 'swr';
+import { ApiError, ENTITLEMENT_PATH, useClient, useProtectedKey, useTypedSWR, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 
 /** The seats the signed-in user's plan shares with other accounts. */
@@ -35,9 +35,9 @@ export const ProductSchema = z.object({
 export type PlanProduct = z.infer<typeof ProductSchema>;
 
 /** The seats the user gives, oldest first. */
-export function useSeats({ enabled = true }: { enabled?: boolean } = {}): SWRResponse<Seat[], Error> {
+export function useSeats({ enabled = true }: { enabled?: boolean } = {}): SWRResponse<Seat[], Error, undefined> {
   const client = useClient();
-  return useSWR<Seat[], Error>(useProtectedKey(enabled ? SEATS_PATH : null), async () => {
+  return useTypedSWR<Seat[]>(useProtectedKey(enabled ? SEATS_PATH : null), async () => {
     try {
       return z.object({ seats: z.array(SeatSchema) }).parse(await client.get(SEATS_PATH)).seats;
     } catch (error) {
@@ -51,9 +51,9 @@ export function useSeats({ enabled = true }: { enabled?: boolean } = {}): SWRRes
 }
 
 /** The products for sale. */
-export function useProducts(): SWRResponse<PlanProduct[], Error> {
+export function useProducts(): SWRResponse<PlanProduct[], Error, undefined> {
   const client = useClient();
-  return useSWR<PlanProduct[], Error>(
+  return useTypedSWR<PlanProduct[]>(
     useProtectedKey(PRODUCTS_PATH),
     async () => z.object({ products: z.array(ProductSchema) }).parse(await client.get(PRODUCTS_PATH)).products,
   );

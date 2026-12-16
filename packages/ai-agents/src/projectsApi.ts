@@ -2,7 +2,7 @@
 'use client';
 
 import { useCallback } from 'react';
-import useSWR, { type SWRResponse } from 'swr';
+import type { SWRResponse } from 'swr';
 import {
   ApiError,
   type GuardedSave,
@@ -11,6 +11,7 @@ import {
   useGuardedSave,
   useList,
   useProtectedKey,
+  useTypedSWR,
   type ZephyrexClient,
 } from 'zephyrex';
 import { z } from 'zod';
@@ -77,14 +78,14 @@ const filings = recordApi<ProjectConversation, { project_id: string; conversatio
 });
 
 /** The projects the user can see, by name. */
-export function useProjects(): SWRResponse<Project[], Error> {
+export function useProjects(): SWRResponse<Project[], Error, undefined> {
   return useList(PROJECT_ENDPOINT, 'projects', ProjectSchema, { sort: (a, b) => a.name.localeCompare(b.name) });
 }
 
 /** One project, or `null` when it doesn't exist or isn't the user's to see (the server answers 404 for both). */
-export function useProject(id: string): SWRResponse<Project | null, Error> {
+export function useProject(id: string): SWRResponse<Project | null, Error, undefined> {
   const client = useClient();
-  return useSWR<Project | null, Error>(useProtectedKey(projectRecords.path(id)), async () => {
+  return useTypedSWR<Project | null>(useProtectedKey(projectRecords.path(id)), async () => {
     try {
       return ProjectEnvelopeSchema.parse(await client.get(projectRecords.path(id))).project;
     } catch (error) {
@@ -97,14 +98,14 @@ export function useProject(id: string): SWRResponse<Project | null, Error> {
 }
 
 /** The project's context prompts. */
-export function useProjectContextPrompts(projectId: string): SWRResponse<ProjectContextPrompt[], Error> {
+export function useProjectContextPrompts(projectId: string): SWRResponse<ProjectContextPrompt[], Error, undefined> {
   return useList(PROJECT_CONTEXT_PROMPT_ENDPOINT, 'project_context_prompts', ProjectContextPromptSchema, {
     params: { project_id: projectId },
   });
 }
 
 /** The conversations filed in the project. */
-export function useProjectConversations(projectId: string): SWRResponse<ProjectConversation[], Error> {
+export function useProjectConversations(projectId: string): SWRResponse<ProjectConversation[], Error, undefined> {
   return useList(PROJECT_CONVERSATION_ENDPOINT, 'project_conversations', ProjectConversationSchema, {
     params: { project_id: projectId },
   });

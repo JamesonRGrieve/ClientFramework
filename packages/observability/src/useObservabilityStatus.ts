@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import useSWR, { type SWRResponse } from 'swr';
+import type { SWRResponse } from 'swr';
 import { z } from 'zod';
-import { useClient, useProtectedKey } from 'zephyrex';
+import { useClient, useProtectedKey, useTypedSWR } from 'zephyrex';
 
 export const OBSERVABILITY_STATUS_PATH = '/v1/observability/status';
 
@@ -30,9 +30,9 @@ const ObservabilityStatusResponseSchema = z.object({
 export type ObservabilityStatusResponse = z.infer<typeof ObservabilityStatusResponseSchema>;
 
 /** Which metrics backend and error reporter the server has wired. Root only: anyone else gets a 403. */
-export function useObservabilityStatus(): SWRResponse<ObservabilityStatusResponse, Error> {
+export function useObservabilityStatus(): SWRResponse<ObservabilityStatusResponse, Error, undefined> {
   const client = useClient();
-  return useSWR<ObservabilityStatusResponse, Error>(useProtectedKey(OBSERVABILITY_STATUS_PATH), async () =>
+  return useTypedSWR<ObservabilityStatusResponse>(useProtectedKey(OBSERVABILITY_STATUS_PATH), async () =>
     ObservabilityStatusResponseSchema.parse(await client.get(OBSERVABILITY_STATUS_PATH)),
   );
 }

@@ -23,11 +23,11 @@ export interface ApiAccess {
 export function useApi<T>(
   key: string | readonly unknown[] | null,
   fetcher: ApiFetcher<T>,
-  config?: SWRConfiguration<T>,
+  config?: SWRConfiguration<T, Error>,
   access: ApiAccess = {},
-): SWRResponse<T> {
+): SWRResponse<T, Error, undefined> {
   const mayAsk = useMayAsk();
-  return useSWR<T>(
+  return useSWR<T, Error>(
     access.public === true || mayAsk ? key : null,
     async () => {
       const response = await fetcher(getApiClient());

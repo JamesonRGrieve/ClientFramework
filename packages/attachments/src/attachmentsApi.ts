@@ -2,7 +2,7 @@
 'use client';
 
 import { useCallback } from 'react';
-import useSWR, { type SWRResponse, useSWRConfig } from 'swr';
+import { type SWRResponse, useSWRConfig } from 'swr';
 import {
   type GuardedSave,
   type Upload,
@@ -10,6 +10,7 @@ import {
   useClient,
   useGuardedSave,
   useProtectedKey,
+  useTypedSWR,
   useUpload,
 } from 'zephyrex';
 import { z } from 'zod';
@@ -46,10 +47,10 @@ export function useAssetUpload(): Upload<Asset> {
 }
 
 /** A record's attachments (oldest first), optionally in one role; nothing until there is a record. */
-export function useAttachments(target: RecordRef | null, role?: string): SWRResponse<Attachment[], Error> {
+export function useAttachments(target: RecordRef | null, role?: string): SWRResponse<Attachment[], Error, undefined> {
   const client = useClient();
   const params = target === null ? null : ofParams(target, role);
-  return useSWR<Attachment[], Error>(
+  return useTypedSWR<Attachment[]>(
     useProtectedKey(params === null ? null : OF, params ?? undefined),
     async () => z.object({ attachments: z.array(AttachmentSchema) }).parse(await client.get(OF, params ?? {})).attachments,
   );

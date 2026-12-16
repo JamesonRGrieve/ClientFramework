@@ -3,8 +3,8 @@
 // with their own token from oauth_consumer. Only delegated services are served (Google Drive); the
 // deployment's object stores are never reachable here. Read only: a list (in a folder, or searched) and
 // one file as text.
-import useSWR, { type SWRResponse } from 'swr';
-import { ApiError, RateLimitError, useClient, useProtectedKey, type ZephyrexClient } from 'zephyrex';
+import type { SWRResponse } from 'swr';
+import { ApiError, RateLimitError, useClient, useProtectedKey, useTypedSWR, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 
 export const CLOUD_ENDPOINT = '/v1/cloud';
@@ -57,10 +57,10 @@ export function filesPath(provider: string, folder: string, search: string): str
 }
 
 /** The user's readable files (and folders) at `provider`, in `folder` or matching `search`, as the service orders them. */
-export function useCloudFiles(provider: string, folder: string, search: string): SWRResponse<CloudFile[], Error> {
+export function useCloudFiles(provider: string, folder: string, search: string): SWRResponse<CloudFile[], Error, undefined> {
   const client = useClient();
   const path = filesPath(provider, folder, search);
-  return useSWR<CloudFile[], Error>(
+  return useTypedSWR<CloudFile[]>(
     useProtectedKey(path),
     async () => CloudFileListSchema.parse(await client.get(path)).files,
   );

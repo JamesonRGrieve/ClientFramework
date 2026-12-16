@@ -102,7 +102,7 @@ const providerPath = (id: string): string => `${SERVICE_PROVIDER_ENDPOINT}/${enc
 const byName = (a: ServiceProvider, b: ServiceProvider): number => a.name.localeCompare(b.name);
 
 /** The registered SPs, by name. */
-export function useServiceProviders(): SWRResponse<ServiceProvider[], Error> {
+export function useServiceProviders(): SWRResponse<ServiceProvider[], Error, undefined> {
   return useList(SERVICE_PROVIDER_ENDPOINT, PLURAL, ServiceProviderSchema, { sort: byName });
 }
 

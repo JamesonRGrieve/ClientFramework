@@ -2,8 +2,8 @@
 // The server's x509_provider (this server as an internal certificate authority), as a user and its
 // operator meet it: client certificates issued from the user's own CSR, revoked but never edited, and
 // the CAs that sign them, which only ROOT generates or imports. A CA's key never leaves the server.
-import useSWR, { type SWRResponse } from 'swr';
-import { ApiError, RateLimitError, useClient, useList, useProtectedKey, type ZephyrexClient } from 'zephyrex';
+import type { SWRResponse } from 'swr';
+import { ApiError, RateLimitError, useClient, useList, useProtectedKey, useTypedSWR, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 
 export const X509_ENDPOINT = '/v1/x509_provider';
@@ -97,14 +97,14 @@ const certificatePath = (id: string): string => `${CERTIFICATE_ENDPOINT}/${encod
 const newestFirst = (a: Certificate, b: Certificate): number => b.not_before.localeCompare(a.not_before);
 
 /** The certificates issued to the user (to ROOT: everyone's), newest first. */
-export function useCertificates(): SWRResponse<Certificate[], Error> {
+export function useCertificates(): SWRResponse<Certificate[], Error, undefined> {
   return useList(CERTIFICATE_ENDPOINT, PLURAL, CertificateSchema, { sort: newestFirst });
 }
 
 /** The CAs, the issuing one first. */
-export function useAuthorities(): SWRResponse<Authority[], Error> {
+export function useAuthorities(): SWRResponse<Authority[], Error, undefined> {
   const client = useClient();
-  return useSWR<Authority[], Error>(useProtectedKey(AUTHORITIES_ENDPOINT), async () =>
+  return useTypedSWR<Authority[]>(useProtectedKey(AUTHORITIES_ENDPOINT), async () =>
     AuthorityListSchema.parse(await client.get(AUTHORITIES_ENDPOINT)).authorities.toSorted(
       (a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name),
     ),

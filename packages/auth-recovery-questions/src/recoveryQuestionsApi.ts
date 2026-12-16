@@ -44,7 +44,7 @@ export const recoveryQuestionsApi = recordApi<RecoveryQuestion, NewRecoveryQuest
 });
 
 /** The signed-in user's recovery questions, oldest first (the server lists only the caller's own). */
-export function useRecoveryQuestions(): SWRResponse<RecoveryQuestion[], Error> {
+export function useRecoveryQuestions(): SWRResponse<RecoveryQuestion[], Error, undefined> {
   return useList(RECOVERY_QUESTIONS_ENDPOINT, 'user_recovery_questions', RecoveryQuestionSchema, {
     sort: (a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''),
   });

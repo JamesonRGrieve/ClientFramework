@@ -47,7 +47,7 @@ const NO_TIME = '1970-01-01T00:00:00';
 const createdAt = ({ created_at: created }: PasskeyCredential): number => serverInstant(created ?? NO_TIME).getTime();
 
 /** The user's credentials, newest first. */
-export function useCredentials(): SWRResponse<PasskeyCredential[], Error> {
+export function useCredentials(): SWRResponse<PasskeyCredential[], Error, undefined> {
   return useList(CREDENTIAL_ENDPOINT, 'web_authn_credentials', CredentialSchema, {
     sort: (a, b) => createdAt(b) - createdAt(a),
   });

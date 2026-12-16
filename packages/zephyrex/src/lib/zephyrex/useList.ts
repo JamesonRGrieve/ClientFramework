@@ -53,7 +53,7 @@ export interface ListWrites<T> {
   remove: (id: string) => void;
 }
 
-export type ListResponse<T> = SWRResponse<T[], Error> & ListWrites<T>;
+export type ListResponse<T> = SWRResponse<T[], Error, undefined> & ListWrites<T>;
 
 /** `row.id`, for rows whose id is there as a string or number. */
 const idField = <T>(row: T): string => {

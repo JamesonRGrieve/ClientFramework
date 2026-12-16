@@ -14,23 +14,26 @@ export interface RegistryListOptions {
   readonly includeDeleted?: boolean;
 }
 
+/** A registry list as the hooks below read it. */
+type RegistryRead<T> = SWRResponse<Page<T>, Error, undefined>;
+
 const deletedQuery = (includeDeleted: boolean | undefined): { includeDeleted?: true } =>
   includeDeleted === true ? { includeDeleted } : {};
 
-export const useExtensions = (): SWRResponse<Page<Extension>> =>
+export const useExtensions = (): RegistryRead<Extension> =>
   useApi<Page<Extension>>('v1/extension', async (client) => new RegistryApi(client).listExtensions());
 
-export const useAbilities = (): SWRResponse<Page<Ability>> =>
+export const useAbilities = (): RegistryRead<Ability> =>
   useApi<Page<Ability>>('v1/ability', async (client) => new RegistryApi(client).listAbilities());
 
-export const useRotations = ({ includeDeleted }: RegistryListOptions = {}): SWRResponse<Page<Rotation>> =>
+export const useRotations = ({ includeDeleted }: RegistryListOptions = {}): RegistryRead<Rotation> =>
   useApi<Page<Rotation>>(includeDeleted === true ? ['v1/rotation', 'deleted'] : 'v1/rotation', async (client) =>
     new RegistryApi(client).listRotations(deletedQuery(includeDeleted)),
   );
 
-export const useRotationProviderInstances = ({ includeDeleted }: RegistryListOptions = {}): SWRResponse<
-  Page<RotationProviderInstance>
-> =>
+export const useRotationProviderInstances = ({
+  includeDeleted,
+}: RegistryListOptions = {}): RegistryRead<RotationProviderInstance> =>
   useApi<Page<RotationProviderInstance>>(
     includeDeleted === true ? ['v1/rotation_provider_instance', 'deleted'] : 'v1/rotation_provider_instance',
     async (client) => new RegistryApi(client).listRotationProviderInstances(deletedQuery(includeDeleted)),

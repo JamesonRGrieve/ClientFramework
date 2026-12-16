@@ -12,12 +12,12 @@ const SERVICES_REFRESH_MS = 15_000;
 // kept from a render: a later configureApiClient (the deprecation listener) must reach it.
 const admin = (): AdminApi => new AdminApi(getApiClient());
 
-export const useDlq = (query: DlqListQuery = {}): SWRResponse<Page<DlqEntry>> =>
+export const useDlq = (query: DlqListQuery = {}): SWRResponse<Page<DlqEntry>, Error, undefined> =>
   useApi<Page<DlqEntry>>(['admin/dlq', query], async (client) => new AdminApi(client).listDlq(query), {
     refreshInterval: DLQ_REFRESH_MS,
   });
 
-export const useFailedServices = (): SWRResponse<ReadonlyArray<ServiceStatus>> =>
+export const useFailedServices = (): SWRResponse<ReadonlyArray<ServiceStatus>, Error, undefined> =>
   useApi<ReadonlyArray<ServiceStatus>>('admin/services', async (client) => new AdminApi(client).listServices(), {
     refreshInterval: SERVICES_REFRESH_MS,
   });

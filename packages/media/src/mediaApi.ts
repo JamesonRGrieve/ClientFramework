@@ -2,8 +2,8 @@
 'use client';
 
 import { useCallback } from 'react';
-import useSWR, { type SWRResponse, useSWRConfig } from 'swr';
-import { ApiError, StaleWriteError, useClient, useProtectedKey } from 'zephyrex';
+import { type SWRResponse, useSWRConfig } from 'swr';
+import { ApiError, StaleWriteError, useClient, useProtectedKey, useTypedSWR } from 'zephyrex';
 import { z } from 'zod';
 import {
   type MediaItem,
@@ -28,9 +28,9 @@ export const STALE_WATCH_LIST =
   'Someone changed this since you opened it. The list now shows it as it stands: look again, then try again.';
 
 /** The lists the signed-in user keeps or is on. */
-export function useWatchLists(): SWRResponse<WatchList[], Error> {
+export function useWatchLists(): SWRResponse<WatchList[], Error, undefined> {
   const client = useClient();
-  return useSWR<WatchList[], Error>(
+  return useTypedSWR<WatchList[]>(
     useProtectedKey(MINE),
     async () => z.object({ lists: z.array(WatchListSchema) }).parse(await client.get(MINE)).lists,
   );
@@ -40,10 +40,10 @@ const SearchResultsSchema = z.object({ results: z.array(MediaItemSchema) });
 const searchParams = (query: string): Record<string, string> => ({ q: query.trim(), kind: 'movie' });
 
 /** Films in the catalogue matching `query`; nothing until there is one. */
-export function useMediaSearch(query: string | null): SWRResponse<MediaItem[], Error> {
+export function useMediaSearch(query: string | null): SWRResponse<MediaItem[], Error, undefined> {
   const client = useClient();
   const params = query === null || query.trim() === '' ? null : searchParams(query);
-  return useSWR<MediaItem[], Error>(
+  return useTypedSWR<MediaItem[]>(
     useProtectedKey(params === null ? null : SEARCH, params ?? undefined),
     async () => SearchResultsSchema.parse(await client.get(SEARCH, params ?? {})).results,
   );
@@ -59,10 +59,10 @@ export function useMediaSearcher(): (query: string) => Promise<MediaItem[]> {
 }
 
 /** Tonight's pick from the list. */
-export function usePick(listId: string): SWRResponse<TonightPick, Error> {
+export function usePick(listId: string): SWRResponse<TonightPick, Error, undefined> {
   const client = useClient();
   const path = `${listPath(listId)}/pick`;
-  return useSWR<TonightPick, Error>(useProtectedKey(path), async () => PickSchema.parse(await client.get(path)));
+  return useTypedSWR<TonightPick>(useProtectedKey(path), async () => PickSchema.parse(await client.get(path)));
 }
 
 export interface WatchListActions {

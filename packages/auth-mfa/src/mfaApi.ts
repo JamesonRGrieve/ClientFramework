@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import useSWR, { type SWRResponse } from 'swr';
-import { useClient, useProtectedKey, type ZephyrexClient } from 'zephyrex';
+import type { SWRResponse } from 'swr';
+import { useClient, useProtectedKey, useTypedSWR, type ZephyrexClient } from 'zephyrex';
 import { z } from 'zod';
 
 export const MFA_ENDPOINT = '/v1/user/mfa';
@@ -71,7 +71,7 @@ export const mfaApi = {
 };
 
 /** The signed-in user's MFA methods. */
-export function useMfaMethods(): SWRResponse<MfaMethod[], Error> {
+export function useMfaMethods(): SWRResponse<MfaMethod[], Error, undefined> {
   const client = useClient();
-  return useSWR<MfaMethod[], Error>(useProtectedKey(MFA_ENDPOINT), async () => mfaApi.list(client));
+  return useTypedSWR<MfaMethod[]>(useProtectedKey(MFA_ENDPOINT), async () => mfaApi.list(client));
 }
