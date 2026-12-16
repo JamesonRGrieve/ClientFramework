@@ -81,6 +81,8 @@ export function PendingInvitations(): ReactElement {
   const conflictAnswer = answer.conflict?.mine.answer;
 
   const items = invitations.data ?? [];
+  // Read once and typed: SWRResponse's Config parameter defaults to any, so each read of invitations counts as untyped.
+  const refresh: () => Promise<unknown> = invitations.mutate;
   return (
     <Card>
       <CardHeader>
@@ -88,9 +90,9 @@ export function PendingInvitations(): ReactElement {
         <CardDescription>Teams that have invited you to join.</CardDescription>
       </CardHeader>
       <CardContent>
-        <InvitationLink onSettled={invitations.mutate} />
+        <InvitationLink onSettled={refresh} />
         {invitations.error !== undefined && (
-          <LoadProblem what='your invitations' error={invitations.error} onRetry={invitations.mutate} />
+          <LoadProblem what='your invitations' error={invitations.error} onRetry={refresh} />
         )}
         <GuardedConflict
           action={answer}
