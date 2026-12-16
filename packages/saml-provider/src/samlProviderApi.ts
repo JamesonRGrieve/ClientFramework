@@ -114,7 +114,10 @@ export async function createServiceProvider(
   return SingleSchema.parse(await client.post(SERVICE_PROVIDER_ENDPOINT, { [SINGLE]: fields }))[SINGLE];
 }
 
-/** Changes an SP, guarded by it as loaded. */
+/**
+ * Changes an SP, guarded by it as loaded. A certificate sent as null clears the stored one; one left
+ * out keeps it (server-framework 5d485601). Every other null is ignored.
+ */
 export async function updateServiceProvider(
   client: ZephyrexClient,
   seen: ServiceProvider,

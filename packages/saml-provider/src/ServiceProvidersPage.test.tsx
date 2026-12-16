@@ -84,6 +84,25 @@ describe('ServiceProvidersPage', () => {
     expect(providerOf(store, WIKI_ID).name).toBe('Team wiki');
   });
 
+  it('clears an SP’s certificate once it is emptied and the check that needs it is off', async () => {
+    const store = samlFixture();
+    const user = userEvent.setup();
+    const view = renderSaml(<ServiceProvidersPage />, store);
+    await user.click(await view.findByRole('button', { name: 'Edit Payroll' }));
+    await user.clear(view.getByLabelText('The SP’s certificate (PEM, optional)'));
+    await user.click(view.getByRole('button', { name: 'Save' }));
+    // Payroll refuses unsigned requests, which needs the certificate: the form says so and sends nothing.
+    expect(await view.findByRole('alert')).toHaveTextContent('need the SP’s certificate');
+    expect(providerOf(store, PAYROLL_ID).certificate).not.toBeNull();
+    await user.click(view.getByRole('checkbox', { name: 'Refuse unsigned requests' }));
+    await user.click(view.getByRole('button', { name: 'Save' }));
+    // The emptied certificate is sent as null, which clears it (server-framework 5d485601).
+    await vi.waitFor(() => {
+      expect(providerOf(store, PAYROLL_ID).certificate).toBeNull();
+    });
+    expect(providerOf(store, PAYROLL_ID).require_signed_requests).toBe(false);
+  });
+
   it('deletes an SP only once confirmed', async () => {
     const store = samlFixture();
     const user = userEvent.setup();
