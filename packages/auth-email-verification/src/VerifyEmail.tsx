@@ -3,9 +3,9 @@
 import { AuthCard, useAuthentication } from '@zephyrex/auth';
 import { AuthApiError } from '@zephyrex/auth/lib/api';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { clearLinkToken, linkToken } from 'zephyrex';
 import { redeemVerification } from './verificationApi';
 
-const TOKEN = 'token';
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_CONFLICT = 409;
 
@@ -13,15 +13,6 @@ export const LINK_INCOMPLETE = 'This verify link is incomplete.';
 export const LINK_SPENT = 'This verify link has expired or was already used. Send a new one from your account page.';
 export const EMAIL_CHANGED =
   'Your account’s email address changed after this link was sent. Send a new link from your account page.';
-
-const linkToken = (): string => new URLSearchParams(window.location.search).get(TOKEN) ?? '';
-
-/** `href` as a same-origin path without its one-time token, its other query parameters and hash kept. */
-function withoutToken(href: string): string {
-  const url = new URL(href);
-  url.searchParams.delete(TOKEN);
-  return `${url.pathname}${url.search}${url.hash}`;
-}
 
 /** Why a link did not verify the address, in words for the person who opened it. */
 function problemOf<E>(error: E): string {
@@ -37,7 +28,7 @@ function problemOf<E>(error: E): string {
 type Outcome = { kind: 'verified'; email: string } | { kind: 'failed'; problem: string };
 
 /**
- * Where a verify link lands (`<authPath>/verify-email?token=…`; the server's
+ * Where a verify link lands (`<authPath>/verify-email#token=…`, or `?token=…` from links sent earlier; the server's
  * EMAIL_VERIFICATION_BASE_URL). The link is spent once, with or without a session, and the page says
  * whether the address is now verified.
  */
@@ -50,9 +41,7 @@ export function VerifyEmail(): ReactNode {
 
   useEffect(() => {
     // Once read, the token leaves the address bar (and so history, screenshots and onlookers).
-    if (new URLSearchParams(window.location.search).has(TOKEN)) {
-      window.history.replaceState(window.history.state, '', withoutToken(window.location.href));
-    }
+    clearLinkToken();
     if (redeemed.current || token === '') {
       return;
     }

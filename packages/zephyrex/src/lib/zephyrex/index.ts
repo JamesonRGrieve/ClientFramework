@@ -106,6 +106,7 @@ export type { RecordApi, RecordApiOptions, RecordRow } from './recordApi';
 export { useList } from './useList';
 export type { ListResponse, ListWrites, UseListOptions } from './useList';
 export { useTypedSWR } from './useTypedSWR';
+export { clearLinkToken, linkToken } from './linkToken';
 export { changesFeed, listChanges } from './listChanges';
 export type { Changes, FetchChanges } from './listChanges';
 export {

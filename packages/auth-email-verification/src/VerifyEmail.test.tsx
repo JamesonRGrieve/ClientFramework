@@ -10,6 +10,7 @@ const HTTP_UNAUTHORIZED = 401;
 const HTTP_CONFLICT = 409;
 const HTTP_SERVER_ERROR = 500;
 const ACCOUNT = 'Go to your account';
+const ADA = 'ada@example.test';
 
 // Under StrictMode, so the effect runs twice as it does in development: the link is spent once.
 const renderAt = (search: string): RenderResult => {
@@ -34,7 +35,7 @@ describe('VerifyEmail', () => {
   });
 
   it('spends the link once, takes its token out of the address bar, and says the address is verified', async () => {
-    const fetchMock = serve(HTTP_OK, { verified: true, email: 'ada@example.test' });
+    const fetchMock = serve(HTTP_OK, { verified: true, email: ADA });
     const view = renderAt('?token=link-1');
     expect(await view.findByText('ada@example.test is verified as your email address.')).toBeInTheDocument();
     expect(window.location.search).toBe('');
@@ -47,10 +48,21 @@ describe('VerifyEmail', () => {
   });
 
   it('keeps the address bar’s other parameters when it takes the token out', async () => {
-    serve(HTTP_OK, { verified: true, email: 'ada@example.test' });
+    serve(HTTP_OK, { verified: true, email: ADA });
     const view = renderAt('?from=mail&token=link-1');
     expect(await view.findByText(/is verified/u)).toBeInTheDocument();
     expect(window.location.search).toBe('?from=mail');
+  });
+
+  it('reads a token the link carries in its fragment, and takes it out of the address bar', async () => {
+    const fetchMock = serve(HTTP_OK, { verified: true, email: ADA });
+    const view = renderAt('?from=mail#token=link-2');
+    expect(await view.findByText(/is verified/u)).toBeInTheDocument();
+    expect(`${window.location.search}${window.location.hash}`).toBe('?from=mail');
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${SERVER}/v1/auth/email-verification/redeem`,
+      expect.objectContaining({ body: '{"token":"link-2"}' }),
+    );
   });
 
   it('says a link expired or used already can be sent again from the account page', async () => {

@@ -4,33 +4,21 @@ import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { AuthCard, useAuthentication } from '@zephyrex/auth';
 import { type ReactNode, useEffect, useState } from 'react';
+import { clearLinkToken, linkToken } from 'zephyrex';
 import { answerPairing, type PairingAnswer, type PairingDecision } from './pairingApi';
 
-const TOKEN = 'token';
-
-const pairingToken = (): string => new URLSearchParams(window.location.search).get(TOKEN) ?? '';
-
-/** `href` as a same-origin path without its one-time token, its other query parameters and hash kept. */
-function withoutToken(href: string): string {
-  const url = new URL(href);
-  url.searchParams.delete(TOKEN);
-  return `${url.pathname}${url.search}${url.hash}`;
-}
-
 /**
- * Where a pairing QR code lands on a signed-in device (`<authPath>/pair/approve?token=…`; the
- * server's PAIRING_BASE_URL is `<app><authPath>/pair`). The user confirms before the other device
- * is signed in as them.
+ * Where a pairing QR code lands on a signed-in device (`<authPath>/pair/approve#token=…`, or `?token=…`
+ * from codes made earlier; the server's PAIRING_BASE_URL is `<app><authPath>/pair`). The user confirms
+ * before the other device is signed in as them.
  */
 export function PairApprove(): ReactNode {
   const authConfig = useAuthentication();
-  const [token] = useState(pairingToken);
+  const [token] = useState(linkToken);
   // Once read, the token leaves the address bar (and so history, screenshots and onlookers), the
   // entry and the router's own state kept as they are.
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).has(TOKEN)) {
-      window.history.replaceState(window.history.state, '', withoutToken(window.location.href));
-    }
+    clearLinkToken();
   }, []);
   const [pending, setPending] = useState(false);
   const [answer, setAnswer] = useState<PairingAnswer | null>(null);

@@ -8,6 +8,7 @@ import { PairApprove } from './PairApprove';
 const HTTP_OK = 200;
 const HTTP_UNAUTHORIZED = 401;
 const APPROVE = 'Approve sign-in';
+const STAYS_SIGNED_OUT = 'stays signed out';
 
 const renderAt = (search: string): RenderResult => {
   window.history.replaceState(null, '', `/user/pair/approve${search}`);
@@ -45,7 +46,7 @@ describe('PairApprove', () => {
     const user = userEvent.setup();
     const view = renderAt('?token=pair-1');
     await user.click(view.getByRole('button', { name: 'Deny' }));
-    expect(await view.findByRole('status')).toHaveTextContent('stays signed out');
+    expect(await view.findByRole('status')).toHaveTextContent(STAYS_SIGNED_OUT);
     expect(fetchMock).toHaveBeenCalledWith(`${SERVER}/v1/auth/pairing/deny`, expect.anything());
   });
 
@@ -67,10 +68,25 @@ describe('PairApprove', () => {
     expect(window.location.pathname).toBe('/user/pair/approve');
     expect(window.location.hash).toBe('#top');
     await user.click(view.getByRole('button', { name: 'Deny' }));
-    expect(await view.findByRole('status')).toHaveTextContent('stays signed out');
+    expect(await view.findByRole('status')).toHaveTextContent(STAYS_SIGNED_OUT);
     expect(fetchMock).toHaveBeenCalledWith(
       `${SERVER}/v1/auth/pairing/deny`,
       expect.objectContaining({ body: '{"token":"pair-2"}' }),
+    );
+  });
+
+  it('answers with a token the code carries in its fragment, and takes it out of the address', async () => {
+    const fetchMock = serve(HTTP_OK, { pairing_id: 'p1', state: 'denied' });
+    const user = userEvent.setup();
+    const view = renderAt('?from=qr#token=pair-3');
+    await vi.waitFor(() => {
+      expect(`${window.location.search}${window.location.hash}`).toBe('?from=qr');
+    });
+    await user.click(view.getByRole('button', { name: 'Deny' }));
+    expect(await view.findByRole('status')).toHaveTextContent(STAYS_SIGNED_OUT);
+    expect(fetchMock).toHaveBeenCalledWith(
+      `${SERVER}/v1/auth/pairing/deny`,
+      expect.objectContaining({ body: '{"token":"pair-3"}' }),
     );
   });
 
