@@ -104,7 +104,12 @@ export default defineConfig({
       // one Vite server for all of them instead of one each (exp4, 2026-12-05: 337 s against 367 s
       // with a pair per package). A failure still names its package: `extensions  rota/src/...`.
       ...projects({ name: 'zephyrex', dir: ZEPHYREX_DIR }),
-      ...projects({ name: 'extensions', dir: path.resolve(__dirname, 'packages'), sources: '*/src', exclude: ['zephyrex/**'] }),
+      ...projects({
+        name: 'extensions',
+        dir: path.resolve(__dirname, 'packages'),
+        sources: '*/src',
+        exclude: ['zephyrex/**'],
+      }),
     ],
   },
 });

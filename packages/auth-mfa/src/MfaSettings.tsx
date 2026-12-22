@@ -11,14 +11,7 @@ import { ApiError, useClient, useStepUp } from 'zephyrex';
 import { Badge } from 'zephyrex/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { CopyButton } from 'zephyrex/ui/copy-button';
-import {
-  INVALID_CODE,
-  type MfaMethod,
-  mfaApi,
-  SIGNED_IN_AGAIN,
-  type TotpProvisioning,
-  useMfaMethods,
-} from './mfaApi';
+import { INVALID_CODE, type MfaMethod, mfaApi, SIGNED_IN_AGAIN, type TotpProvisioning, useMfaMethods } from './mfaApi';
 
 const QR_SIZE = 192;
 
