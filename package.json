@@ -5,6 +5,7 @@
   "description": "The Zephyrex template app, and the workspace that builds and gates the zephyrex client packages.",
   "author": "Jameson R Grieve",
   "license": "AGPL-3.0-or-later",
+  "packageManager": "pnpm@12.26.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/JamesonRGrieve/ClientFramework.git"
