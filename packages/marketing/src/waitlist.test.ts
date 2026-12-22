@@ -9,6 +9,7 @@ const BAD_EMAIL = 'Enter an email address';
 const THIRD = 'c@example.com';
 const WEBSITE = 'Website';
 const NEW = 'New';
+const ZEPHYREX = 'Zephyrex';
 const ACCOUNTS_LINE = 'App waitlist: Accounts';
 
 function entry(body: string | object | null, address = '203.0.113.7'): Request {
@@ -54,7 +55,8 @@ describe('the entry the route reads', () => {
       email: ADA,
       source: WEBSITE,
       status: NEW,
-      crm_business: 'Zephyrex',
+      crm_business: ZEPHYREX,
+      cmc_business: ZEPHYREX,
       enquiry: ACCOUNTS_LINE,
     });
   });
@@ -70,7 +72,8 @@ describe('the entry the route reads', () => {
       email: 'ada.l@example.com',
       source: WEBSITE,
       status: NEW,
-      crm_business: 'Zephyrex',
+      crm_business: ZEPHYREX,
+      cmc_business: ZEPHYREX,
       enquiry: 'App waitlist: joined from the website',
     });
   });
@@ -198,6 +201,7 @@ describe('createWaitlistRoute', () => {
     expect(lead['wp_form_message']).toBe('Cule waitlist: accounts');
     expect(lead).not.toHaveProperty('enquiry');
     expect(lead).not.toHaveProperty('crm_business');
+    expect(lead).not.toHaveProperty('cmc_business');
     expect(lead).toMatchObject({ source: WEBSITE, status: NEW, web_form_name: 'waitlist-cule' });
   });
 

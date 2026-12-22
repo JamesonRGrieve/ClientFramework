@@ -177,7 +177,10 @@ function leadDocument(
   };
   const business = options.business === undefined ? 'Zephyrex' : options.business;
   if (business !== null) {
+    // crm_multi_company is renaming its field to cmc_business (FDM, 2026-12-22). A web form keeps only
+    // the fields it lists, so both are sent until every ERP form has moved; then crm_business goes.
     document['crm_business'] = business;
+    document['cmc_business'] = business;
   }
   if (rest.length > 0) {
     document['last_name'] = rest.join(' ');
