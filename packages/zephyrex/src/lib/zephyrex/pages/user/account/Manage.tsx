@@ -4,7 +4,7 @@ import { Button } from '@jgrieve/forms/components/ui/button';
 import { usePasswordPolicy } from '@zephyrex/auth/hooks/usePasswordPolicy';
 import Link from 'next/link.js';
 import { useRouter } from 'next/navigation.js';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { buttonVariants } from '../../../../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../../../components/ui/card';
 import { LoadProblem } from '../../../../../components/ui/load-problem';
@@ -16,7 +16,8 @@ import { Account } from './Account';
 import { AccountDeleted } from './AccountDeleted';
 import { DeleteAccount } from './DeleteAccount';
 import { Profile } from './Profile';
-import { type Retained, useProfile } from './useProfile';
+import { useDeletionNotice } from './deletionNotice';
+import { useProfile } from './useProfile';
 
 export type ManageProps = {
   /** The page's heading; none when omitted. */
@@ -105,8 +106,9 @@ export function Manage({ heading, returnPath = '/', sections }: ManageProps): Re
   const { profile, error, isLoading, update, conflict, resolve, discard, changePassword, deleteAccount, exportUrl } =
     useProfile();
   const authPath = config.auth?.authPath ?? DEFAULT_AUTH_PATH;
-  // What the server kept once the account was deleted; the page shows only that from then on.
-  const [retained, setRetained] = useState<Retained | null>(null);
+  // What the server kept once the account was deleted; the page shows only that from then on. It is
+  // held outside this component: the deletion ends the session, and the page is mounted again.
+  const retained = useDeletionNotice();
   // The policy is for the password form, which goes with the account: nothing is fetched after.
   const { data: passwordPolicy } = usePasswordPolicy(config.server.baseUrl, passwords && retained === null);
 
@@ -148,7 +150,7 @@ export function Manage({ heading, returnPath = '/', sections }: ManageProps): Re
           <DeleteAccount
             note={config.auth?.deletionNote}
             onDelete={async () => {
-              setRetained(await deleteAccount());
+              await deleteAccount();
             }}
           />
         </>

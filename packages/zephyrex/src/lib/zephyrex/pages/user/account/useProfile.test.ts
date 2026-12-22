@@ -2,6 +2,7 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { forgetDeletion } from './deletionNotice';
 import { PROFILE_ENDPOINT, useProfile } from './useProfile';
 import { TestWrapper as wrapper, testConfig } from '@/testing/TestWrapper';
 import { withSession } from '@/testing/session';
@@ -13,6 +14,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   signOut();
+  forgetDeletion();
 });
 
 const PROFILE_URL = `${testConfig.server.baseUrl}${PROFILE_ENDPOINT}`;

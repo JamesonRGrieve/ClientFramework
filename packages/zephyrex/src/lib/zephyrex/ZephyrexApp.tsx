@@ -2,7 +2,7 @@
 'use client';
 
 import { AuthServerProvider, StepUpProvider, type StepUpMethods } from '@zephyrex/auth';
-import { type ReactNode, useMemo, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { SWRConfig } from 'swr';
 import { configureApiClient } from '../api/client';
 import { SidebarProvider } from '../../components/ui/sidebar';
@@ -17,6 +17,7 @@ import { useExtensionsProblem } from './ExtensionRegistry';
 import { sessionCache, sessionIdentity } from './sessionCache';
 import { subscribeToSession } from './sessionSignal';
 import { ManagementTabProvider } from './ManagementTabRegistry';
+import { forgetDeletion } from './pages/user/account/deletionNotice';
 import type { ZephyrexClientExtension, ZephyrexConfig } from './types';
 import { useRateLimit } from './useRateLimit';
 import { ZephyrexProvider } from './ZephyrexProvider';
@@ -94,6 +95,13 @@ function SessionScope({ children }: { children: ReactNode }): ReactNode {
     }
     setSeen(identity);
   }
+  // A deleted account's outcome stays up through the remount its ended session causes, and goes
+  // once someone signs in: the page then belongs to an account that exists.
+  useEffect(() => {
+    if (identity !== null && identity !== '') {
+      forgetDeletion();
+    }
+  }, [identity]);
   return (
     <SWRConfig key={generation} value={PER_SESSION}>
       {children}

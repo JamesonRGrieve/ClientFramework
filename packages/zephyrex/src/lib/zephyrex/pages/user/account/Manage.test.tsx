@@ -3,6 +3,8 @@ import { act, fireEvent, render, within } from '@testing-library/react';
 import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { YOUR_TEAMS_ANCHOR } from '../../../authPath';
+import { notifySessionChanged } from '../../../sessionSignal';
+import { forgetDeletion } from './deletionNotice';
 import { Manage } from './Manage';
 import { detectTimezone } from './profileModel';
 import { withSession } from '@/testing/session';
@@ -15,6 +17,11 @@ const PROFILE = { id: 'u1', email: 'ada@example.com', first_name: 'Ada', last_na
 
 const YOUR_TEAMS = 'Your teams';
 const DELETED = 'Your account is deleted';
+const CONFIRM_DELETE = 'Type “delete” to confirm';
+const DELETE_ACCOUNT = 'Delete my account';
+/** A version to delete over: without one the delete is refused before it is sent. */
+const CREATED = '2026-01-01T00:00:00';
+const DELETE_USER = 'DELETE /v1/user';
 /** Long enough for a refetch a focus set off to have been sent. */
 const SETTLE_MS = 50;
 
@@ -48,6 +55,7 @@ describe('Manage', () => {
 
   afterEach(() => {
     signOut();
+    forgetDeletion();
     vi.unstubAllGlobals();
     window.location.hash = '';
   });
@@ -76,11 +84,10 @@ describe('Manage', () => {
   });
 
   it('deletes the account over the version it loaded, says what the server kept, then signs out', async () => {
-    const VERSION = '2026-01-01T00:00:00';
     const fetchMock = serve({
       ...ACCOUNT,
-      '/v1/user': { body: { user: { ...PROFILE, created_at: VERSION } } },
-      'DELETE /v1/user': { body: { retained: { billing: '2033-12-31T00:00:00Z' } } },
+      '/v1/user': { body: { user: { ...PROFILE, created_at: CREATED } } },
+      [DELETE_USER]: { body: { retained: { billing: '2033-12-31T00:00:00Z' } } },
     });
     const { default: userEvent } = await import('@testing-library/user-event');
     const user = userEvent.setup();
@@ -95,8 +102,8 @@ describe('Manage', () => {
       </Wrapper>,
     );
     expect(await view.findByText('Your tree goes; the notes others keep stay theirs.')).toBeInTheDocument();
-    await user.type(view.getByLabelText('Type “delete” to confirm'), 'delete');
-    await user.click(view.getByRole('button', { name: 'Delete my account' }));
+    await user.type(view.getByLabelText(CONFIRM_DELETE), 'delete');
+    await user.click(view.getByRole('button', { name: DELETE_ACCOUNT }));
     // The page becomes the deletion's outcome: what is kept, and only the way out.
     expect(await view.findByRole('heading', { name: DELETED })).toBeInTheDocument();
     expect(within(view.getByRole('list', { name: 'What is kept' })).getByText('Billing')).toBeInTheDocument();
@@ -105,15 +112,14 @@ describe('Manage', () => {
     await user.click(view.getByRole('button', { name: 'Sign out' }));
     expect(push).toHaveBeenCalledWith('/user/logout');
     const deletion = fetchMock.mock.calls.find(([, init]) => init?.method === 'DELETE');
-    expect(new Headers(deletion?.[1]?.headers).get('If-Match')).toBe(`"${VERSION}"`);
+    expect(new Headers(deletion?.[1]?.headers).get('If-Match')).toBe(`"${CREATED}"`);
   });
 
   it('asks the server nothing once the account is deleted, and keeps the outcome up when the window regains focus', async () => {
     const fetchMock = serve({
       ...ACCOUNT,
-      // A version to delete over: without one the delete is refused before it is sent.
-      '/v1/user': { body: { user: { ...PROFILE, created_at: '2026-01-01T00:00:00' } } },
-      'DELETE /v1/user': { body: { retained: {} } },
+      '/v1/user': { body: { user: { ...PROFILE, created_at: CREATED } } },
+      [DELETE_USER]: { body: { retained: {} } },
     });
     const { default: userEvent } = await import('@testing-library/user-event');
     const user = userEvent.setup();
@@ -135,8 +141,8 @@ describe('Manage', () => {
       expect(profileReads()).toBeGreaterThan(read);
     });
 
-    await user.type(view.getByLabelText('Type “delete” to confirm'), 'delete');
-    await user.click(view.getByRole('button', { name: 'Delete my account' }));
+    await user.type(view.getByLabelText(CONFIRM_DELETE), 'delete');
+    await user.click(view.getByRole('button', { name: DELETE_ACCOUNT }));
     expect(await view.findByRole('heading', { name: DELETED })).toBeInTheDocument();
     const asked = fetchMock.mock.calls.length;
     fireEvent.focus(window);
@@ -148,6 +154,64 @@ describe('Manage', () => {
     });
     expect(fetchMock.mock.calls.length).toBe(asked);
     expect(view.getByRole('heading', { name: DELETED })).toBeInTheDocument();
+  });
+
+  it('keeps saying what the server kept after the deletion ends the session and the page is mounted again', async () => {
+    // The server expires the session's cookies with its answer, as delete_account does.
+    serve({
+      ...ACCOUNT,
+      '/v1/user': { body: { user: { ...PROFILE, created_at: CREATED } } },
+      [DELETE_USER]: { body: { retained: { billing: '2033-12-31T00:00:00Z' } } },
+    });
+    const { default: userEvent } = await import('@testing-library/user-event');
+    const user = userEvent.setup();
+    const view = render(
+      <TestWrapper>
+        <Manage heading='Your account' />
+      </TestWrapper>,
+    );
+    expect(await view.findByRole('list', { name: YOUR_TEAMS })).toBeInTheDocument();
+    await user.type(view.getByLabelText(CONFIRM_DELETE), 'delete');
+    await user.click(view.getByRole('button', { name: DELETE_ACCOUNT }));
+    expect(await view.findByRole('heading', { name: DELETED })).toBeInTheDocument();
+    // The session ends: SessionScope starts the page again on a new cache, and Manage mounts afresh.
+    act(() => {
+      signOut();
+      notifySessionChanged();
+    });
+    expect(await view.findByRole('heading', { name: DELETED })).toBeInTheDocument();
+    expect(within(view.getByRole('list', { name: 'What is kept' })).getByText('Billing')).toBeInTheDocument();
+    expect(view.queryByText(/could not be loaded/)).toBeNull();
+  });
+
+  it('drops the outcome once someone signs in again', async () => {
+    serve({
+      ...ACCOUNT,
+      '/v1/user': { body: { user: { ...PROFILE, created_at: CREATED } } },
+      [DELETE_USER]: { body: { retained: {} } },
+    });
+    const { default: userEvent } = await import('@testing-library/user-event');
+    const user = userEvent.setup();
+    const view = render(
+      <TestWrapper>
+        <Manage />
+      </TestWrapper>,
+    );
+    expect(await view.findByRole('list', { name: YOUR_TEAMS })).toBeInTheDocument();
+    await user.type(view.getByLabelText(CONFIRM_DELETE), 'delete');
+    await user.click(view.getByRole('button', { name: DELETE_ACCOUNT }));
+    expect(await view.findByRole('heading', { name: DELETED })).toBeInTheDocument();
+    act(() => {
+      signOut();
+      notifySessionChanged();
+    });
+    // Another account signs in on the same tab: its own account page, not the last one's outcome.
+    act(() => {
+      signOut = withSession();
+      notifySessionChanged();
+    });
+    expect(await view.findByRole('list', { name: YOUR_TEAMS })).toBeInTheDocument();
+    expect(view.queryByRole('heading', { name: DELETED })).toBeNull();
   });
 
   it('leaves out the password section when the app signs in without passwords', async () => {

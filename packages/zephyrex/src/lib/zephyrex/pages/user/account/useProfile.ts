@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import type { KeyedMutator } from 'swr';
 import { z } from 'zod';
 import { StaleWriteError } from '../../../client';
 import { useClient, useRead } from '../../../hooks';
 import { type Conflict, useGuardedSave } from '../../../useGuardedSave';
+import { rememberDeletion, useDeletionNotice } from './deletionNotice';
 import { type ProfileChanges, type UserProfile, UserProfileResponseSchema, UserProfileSchema } from './profileModel';
 
 export const PROFILE_ENDPOINT = '/v1/user';
@@ -57,7 +58,8 @@ export interface ProfileState {
 /** The signed-in user's own profile, with the self-service writes the server allows. */
 export function useProfile(): ProfileState {
   const client = useClient();
-  const [deleted, setDeleted] = useState(false);
+  // Held outside the component: deleting the account ends its session, which remounts the page.
+  const deleted = useDeletionNotice() !== null;
   const { data, error, isLoading, mutate } = useRead(
     PROFILE_ENDPOINT,
     async (reader, path) => UserProfileResponseSchema.parse(await reader.get(path)).user,
@@ -105,7 +107,7 @@ export function useProfile(): ProfileState {
       throw new Error('The profile has not loaded yet.');
     }
     const { retained } = RetainedSchema.parse(await client.delete(PROFILE_ENDPOINT, data));
-    setDeleted(true);
+    rememberDeletion(retained);
     return retained;
   }, [client, data]);
 
