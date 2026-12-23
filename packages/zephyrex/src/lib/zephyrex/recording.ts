@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// What a voice message needs from the browser: whether it can record, and the recording as the
-// server takes it (base64, with a file name whose extension names the format).
+// What recording from the microphone needs from the browser: whether it can record, and the
+// recording as a server takes it (base64, with a file name whose extension names the format).
 
 /** How many bytes go into one String.fromCharCode call (its arguments are limited). */
 const CHUNK = 0x8000;
@@ -14,7 +14,7 @@ export function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-/** The formats the server transcribes, by the MIME subtype a browser records in. */
+/** The formats a server transcribes, by the MIME subtype a browser records in. */
 const EXTENSIONS: Readonly<Record<string, string>> = {
   webm: 'webm',
   ogg: 'ogg',

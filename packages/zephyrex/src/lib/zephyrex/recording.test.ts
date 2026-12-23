@@ -17,6 +17,9 @@ describe('recording', () => {
     expect(voiceFilename('audio/webm;codecs=opus')).toBe('voice.webm');
     expect(voiceFilename('audio/ogg; codecs=opus')).toBe('voice.ogg');
     expect(voiceFilename('audio/mp4')).toBe('voice.m4a');
+    expect(voiceFilename('audio/mpeg')).toBe('voice.mp3');
+    expect(voiceFilename('audio/wav')).toBe('voice.wav');
+    expect(voiceFilename('audio/flac')).toBe('voice.flac');
     expect(voiceFilename('')).toBe('voice.webm');
   });
 
