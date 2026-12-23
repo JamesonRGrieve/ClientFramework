@@ -196,9 +196,12 @@ describe('PushToTalk', () => {
   it('sends WAV by default, as voice.wav', async () => {
     fakeMicrophone();
     fakeWebAudio([0, 1, -1]);
-    const transcribe = vi.fn<(recording: { audioBase64: string; filename: string }) => Promise<string>>(async () =>
-      Promise.resolve('Yes.'),
-    );
+    // What transcribe was sent, kept as it arrives.
+    let sent = { audioBase64: '', filename: '' };
+    const transcribe = async (recording: { audioBase64: string; filename: string }): Promise<string> => {
+      sent = recording;
+      return Promise.resolve('Yes.');
+    };
     const onText = vi.fn();
     const view = render(<PushToTalk transcribe={transcribe} onText={onText} />);
     const button = view.getByRole('button', { name: HOLD });
@@ -208,7 +211,6 @@ describe('PushToTalk', () => {
     await vi.waitFor(() => {
       expect(onText).toHaveBeenCalledWith('Yes.');
     });
-    const [sent] = transcribe.mock.calls[0] ?? [];
     expect(sent.filename).toBe('voice.wav');
     const wav = Uint8Array.from(atob(sent.audioBase64), (char) => char.charCodeAt(0));
     expect(new TextDecoder().decode(wav.subarray(0, 4))).toBe('RIFF');
