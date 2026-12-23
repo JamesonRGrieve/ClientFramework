@@ -14,6 +14,13 @@ const BITS_PER_SAMPLE = 16;
 const FMT_CHUNK_BYTES = 16;
 const INT16_MAX = 0x7fff;
 const INT16_MIN = -0x8000;
+/** "RIFF" and the size after it, which the size leaves out. */
+const RIFF_PREAMBLE_BYTES = 8;
+const UINT16_BYTES = 2;
+const UINT32_BYTES = 4;
+
+/** One header field: four ASCII characters, or a little-endian 16- or 32-bit number. */
+type Field = { tag: string } | { u16: number } | { u32: number };
 
 /** Writes `text` (ASCII) at `offset`. */
 function writeAscii(view: DataView, offset: number, text: string): void {
@@ -22,24 +29,43 @@ function writeAscii(view: DataView, offset: number, text: string): void {
   }
 }
 
+/** Writes `fields` one after another from the start of `view`. */
+function writeHeader(view: DataView, fields: readonly Field[]): void {
+  let offset = 0;
+  fields.forEach((field) => {
+    if ('tag' in field) {
+      writeAscii(view, offset, field.tag);
+      offset += field.tag.length;
+    } else if ('u16' in field) {
+      view.setUint16(offset, field.u16, true);
+      offset += UINT16_BYTES;
+    } else {
+      view.setUint32(offset, field.u32, true);
+      offset += UINT32_BYTES;
+    }
+  });
+}
+
 /** `samples` (mono, -1 to 1) as a 16-bit PCM WAV file at `sampleRate`. */
 export function encodeWav(samples: Float32Array, sampleRate: number): Uint8Array<ArrayBuffer> {
   const dataBytes = samples.length * BYTES_PER_SAMPLE;
   const buffer = new ArrayBuffer(HEADER_BYTES + dataBytes);
   const view = new DataView(buffer);
-  writeAscii(view, 0, 'RIFF');
-  view.setUint32(4, HEADER_BYTES - 8 + dataBytes, true);
-  writeAscii(view, 8, 'WAVE');
-  writeAscii(view, 12, 'fmt ');
-  view.setUint32(16, FMT_CHUNK_BYTES, true);
-  view.setUint16(20, PCM, true);
-  view.setUint16(22, MONO, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * MONO * BYTES_PER_SAMPLE, true);
-  view.setUint16(32, MONO * BYTES_PER_SAMPLE, true);
-  view.setUint16(34, BITS_PER_SAMPLE, true);
-  writeAscii(view, 36, 'data');
-  view.setUint32(40, dataBytes, true);
+  writeHeader(view, [
+    { tag: 'RIFF' },
+    { u32: HEADER_BYTES - RIFF_PREAMBLE_BYTES + dataBytes },
+    { tag: 'WAVE' },
+    { tag: 'fmt ' },
+    { u32: FMT_CHUNK_BYTES },
+    { u16: PCM },
+    { u16: MONO },
+    { u32: sampleRate },
+    { u32: sampleRate * MONO * BYTES_PER_SAMPLE },
+    { u16: MONO * BYTES_PER_SAMPLE },
+    { u16: BITS_PER_SAMPLE },
+    { tag: 'data' },
+    { u32: dataBytes },
+  ]);
   samples.forEach((sample, index) => {
     const clamped = Math.max(-1, Math.min(1, sample));
     const value = clamped < 0 ? Math.round(clamped * -INT16_MIN) : Math.round(clamped * INT16_MAX);
