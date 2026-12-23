@@ -166,7 +166,7 @@ describe('useProfile', () => {
     const { deleteAccount } = result.current;
     await expect(deleteAccount()).resolves.toEqual({});
     answer = { retained: { billing: 'next year' } };
-    await expect(deleteAccount()).rejects.toThrow(/retained|billing|Invalid|expected/i);
+    await expect(deleteAccount()).rejects.toThrow(/retained/);
   });
 
   it('offers the data download from the server’s self-service export', async () => {
