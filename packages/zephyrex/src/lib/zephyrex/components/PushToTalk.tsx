@@ -1,12 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
-import { type KeyboardEvent, type PointerEvent, type ReactNode, useState } from 'react';
-import { cn } from '@/lib/utils';
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+  useState,
+} from 'react';
 import { Button } from '../../../components/ui/button';
 import { ProblemText } from '../../../components/ui/problem-text';
 import { writeProblem } from '../useGuardedSave';
 import { type Recording, type RecordingFormat, useRecorder } from '../useRecorder';
+import { cn } from '@/lib/utils';
 
 export interface PushToTalkProps {
   /** Turns a recording into text: the app's own transcription call. */
@@ -77,7 +82,7 @@ export function PushToTalk({
     setFailure(null);
     void recorder.start();
   };
-  const onPointerDown = (event: PointerEvent<HTMLButtonElement>): void => {
+  const onPointerDown = (event: ReactPointerEvent<HTMLButtonElement>): void => {
     if (event.button !== 0) {
       return;
     }
@@ -85,7 +90,7 @@ export function PushToTalk({
     event.currentTarget.setPointerCapture(event.pointerId);
     press();
   };
-  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>): void => {
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>): void => {
     if (!HOLD_KEYS.has(event.key)) {
       return;
     }
@@ -95,7 +100,7 @@ export function PushToTalk({
       press();
     }
   };
-  const onKeyUp = (event: KeyboardEvent<HTMLButtonElement>): void => {
+  const onKeyUp = (event: ReactKeyboardEvent<HTMLButtonElement>): void => {
     if (HOLD_KEYS.has(event.key)) {
       event.preventDefault();
       recorder.stop();

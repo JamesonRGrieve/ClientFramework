@@ -46,8 +46,8 @@ function writeHeader(view: DataView, fields: readonly Field[]): void {
   });
 }
 
-/** `samples` (mono, -1 to 1) as a 16-bit PCM WAV file at `sampleRate`. */
-export function encodeWav(samples: Float32Array, sampleRate: number): Uint8Array<ArrayBuffer> {
+/** `samples` (mono, -1 to 1) as a 16-bit PCM WAV file at `rate` samples a second. */
+export function encodeWav(samples: Float32Array, rate: number): Uint8Array<ArrayBuffer> {
   const dataBytes = samples.length * BYTES_PER_SAMPLE;
   const buffer = new ArrayBuffer(HEADER_BYTES + dataBytes);
   const view = new DataView(buffer);
@@ -59,8 +59,8 @@ export function encodeWav(samples: Float32Array, sampleRate: number): Uint8Array
     { u32: FMT_CHUNK_BYTES },
     { u16: PCM },
     { u16: MONO },
-    { u32: sampleRate },
-    { u32: sampleRate * MONO * BYTES_PER_SAMPLE },
+    { u32: rate },
+    { u32: rate * MONO * BYTES_PER_SAMPLE },
     { u16: MONO * BYTES_PER_SAMPLE },
     { u16: BITS_PER_SAMPLE },
     { tag: 'data' },
@@ -86,12 +86,12 @@ export async function toWav(recorded: Blob): Promise<Uint8Array<ArrayBuffer>> {
   } finally {
     void decoder.close();
   }
-  const frames = Math.ceil(decoded.duration * WAV_SAMPLE_RATE);
-  if (frames === 0) {
+  const frameCount = Math.ceil(decoded.duration * WAV_SAMPLE_RATE);
+  if (frameCount === 0) {
     return encodeWav(new Float32Array(0), WAV_SAMPLE_RATE);
   }
   // One output channel: Web Audio mixes the source down to it as it resamples.
-  const resampler = new OfflineAudioContext(MONO, frames, WAV_SAMPLE_RATE);
+  const resampler = new OfflineAudioContext(MONO, frameCount, WAV_SAMPLE_RATE);
   const source = resampler.createBufferSource();
   source.buffer = decoded;
   source.connect(resampler.destination);

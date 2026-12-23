@@ -99,11 +99,74 @@ export function useRecorder(
 
   useEffect(() => {
     mounted.current = true;
-    return () => {
+    return (): void => {
       mounted.current = false;
       finish(false);
     };
   }, [finish]);
+
+  // The microphone was refused or is missing.
+  const refuse = useCallback((): void => {
+    wanted.current = false;
+    if (mounted.current) {
+      setProblem(NO_MICROPHONE);
+      setStage('idle');
+    }
+  }, []);
+
+  // The microphone arrived: record from it, unless the press already ended.
+  const begin = useCallback(
+    (granted: MediaStream): void => {
+      if (!wanted.current || !mounted.current) {
+        // Let go before the microphone arrived: nothing to record.
+        release(granted);
+        if (mounted.current) {
+          setStage('idle');
+        }
+        return;
+      }
+      stream.current = granted;
+      const chunks: Blob[] = [];
+      const started = new MediaRecorder(granted);
+      started.addEventListener('dataavailable', ({ data }) => {
+        chunks.push(data);
+      });
+      started.addEventListener('stop', () => {
+        release(stream.current);
+        stream.current = null;
+        recorder.current = null;
+        if (mounted.current) {
+          setStage('idle');
+        }
+        if (!keep.current) {
+          return;
+        }
+        const audio = new Blob(chunks, { type: started.mimeType });
+        void (async (): Promise<void> => {
+          let recording: Recording;
+          try {
+            recording = wav
+              ? { audioBase64: toBase64(await toWav(audio)), filename: voiceFilename(WAV_TYPE), mimeType: WAV_TYPE }
+              : {
+                  audioBase64: toBase64(new Uint8Array(await audio.arrayBuffer())),
+                  filename: voiceFilename(audio.type),
+                  mimeType: audio.type,
+                };
+          } catch {
+            if (mounted.current) {
+              setProblem(UNREADABLE);
+            }
+            return;
+          }
+          await deliver.current(recording);
+        })();
+      });
+      recorder.current = started;
+      started.start();
+      setStage('recording');
+    },
+    [wav],
+  );
 
   const start = useCallback(async (): Promise<void> => {
     if (wanted.current || recorder.current !== null) {
@@ -116,61 +179,11 @@ export function useRecorder(
     try {
       granted = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
-      wanted.current = false;
-      if (mounted.current) {
-        setProblem(NO_MICROPHONE);
-        setStage('idle');
-      }
+      refuse();
       return;
     }
-    if (!wanted.current || !mounted.current) {
-      // Let go before the microphone arrived: nothing to record.
-      release(granted);
-      if (mounted.current) {
-        setStage('idle');
-      }
-      return;
-    }
-    stream.current = granted;
-    const chunks: Blob[] = [];
-    const started = new MediaRecorder(granted);
-    started.addEventListener('dataavailable', ({ data }) => {
-      chunks.push(data);
-    });
-    started.addEventListener('stop', () => {
-      release(stream.current);
-      stream.current = null;
-      recorder.current = null;
-      if (mounted.current) {
-        setStage('idle');
-      }
-      if (!keep.current) {
-        return;
-      }
-      const audio = new Blob(chunks, { type: started.mimeType });
-      void (async (): Promise<void> => {
-        let recording: Recording;
-        try {
-          recording = wav
-            ? { audioBase64: toBase64(await toWav(audio)), filename: voiceFilename(WAV_TYPE), mimeType: WAV_TYPE }
-            : {
-                audioBase64: toBase64(new Uint8Array(await audio.arrayBuffer())),
-                filename: voiceFilename(audio.type),
-                mimeType: audio.type,
-              };
-        } catch {
-          if (mounted.current) {
-            setProblem(UNREADABLE);
-          }
-          return;
-        }
-        await deliver.current(recording);
-      })();
-    });
-    recorder.current = started;
-    started.start();
-    setStage('recording');
-  }, [wav]);
+    begin(granted);
+  }, [begin, refuse]);
 
   const stop = useCallback((): void => {
     finish(true);

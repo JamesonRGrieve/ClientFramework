@@ -8,6 +8,7 @@ const HOLD = 'Hold to talk';
 const AUDIO = new TextEncoder().encode('ID3');
 const AUDIO_BASE64 = 'SUQz';
 const OGG = 'voice.ogg';
+const RECORDING = 'Recording…';
 const NO_MICROPHONE = 'The microphone could not be used.';
 
 interface Microphone {
@@ -96,7 +97,7 @@ describe('PushToTalk', () => {
     const view = render(<PushToTalk format='recorded' transcribe={transcribe} onText={onText} />);
     const button = view.getByRole('button', { name: HOLD });
     fireEvent.pointerDown(button, { button: 0, pointerId: 1 });
-    expect(await view.findByText('Recording…')).toBeInTheDocument();
+    expect(await view.findByText(RECORDING)).toBeInTheDocument();
     expect(view.getByRole('button', { name: 'Release to stop' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.pointerUp(button, { button: 0, pointerId: 1 });
     await vi.waitFor(() => {
@@ -115,7 +116,7 @@ describe('PushToTalk', () => {
     const button = view.getByRole('button', { name: HOLD });
     button.focus();
     expect(fireEvent.keyDown(button, { key: ' ' })).toBe(false);
-    expect(await view.findByText('Recording…')).toBeInTheDocument();
+    expect(await view.findByText(RECORDING)).toBeInTheDocument();
     fireEvent.keyDown(button, { key: ' ', repeat: true });
     fireEvent.keyDown(button, { key: ' ', repeat: true });
     expect(fireEvent.keyUp(button, { key: ' ' })).toBe(false);
@@ -169,7 +170,7 @@ describe('PushToTalk', () => {
     const view = render(<PushToTalk format='recorded' transcribe={transcribe} onText={onText} />);
     const button = view.getByRole('button', { name: HOLD });
     fireEvent.pointerDown(button, { button: 0, pointerId: 1 });
-    await view.findByText('Recording…');
+    await view.findByText(RECORDING);
     fireEvent.pointerUp(button, { button: 0, pointerId: 1 });
     expect(await view.findByRole('alert')).toHaveTextContent('No speech was heard.');
     expect(onText).not.toHaveBeenCalled();
@@ -180,7 +181,7 @@ describe('PushToTalk', () => {
     const transcribe = vi.fn(async () => Promise.resolve(''));
     const view = render(<PushToTalk format='recorded' transcribe={transcribe} onText={vi.fn()} />);
     fireEvent.pointerDown(view.getByRole('button', { name: HOLD }), { button: 0, pointerId: 1 });
-    await view.findByText('Recording…');
+    await view.findByText(RECORDING);
     view.unmount();
     expect(stopTrack).toHaveBeenCalled();
     expect(transcribe).not.toHaveBeenCalled();
@@ -202,14 +203,14 @@ describe('PushToTalk', () => {
     const view = render(<PushToTalk transcribe={transcribe} onText={onText} />);
     const button = view.getByRole('button', { name: HOLD });
     fireEvent.pointerDown(button, { button: 0, pointerId: 1 });
-    await view.findByText('Recording…');
+    await view.findByText(RECORDING);
     fireEvent.pointerUp(button, { button: 0, pointerId: 1 });
     await vi.waitFor(() => {
       expect(onText).toHaveBeenCalledWith('Yes.');
     });
     const [sent] = transcribe.mock.calls[0] ?? [];
-    expect(sent?.filename).toBe('voice.wav');
-    const wav = Uint8Array.from(atob(sent?.audioBase64 ?? ''), (char) => char.charCodeAt(0));
+    expect(sent.filename).toBe('voice.wav');
+    const wav = Uint8Array.from(atob(sent.audioBase64), (char) => char.charCodeAt(0));
     expect(new TextDecoder().decode(wav.subarray(0, 4))).toBe('RIFF');
     // The header, then three 16-bit samples.
     expect(wav).toHaveLength(44 + 6);

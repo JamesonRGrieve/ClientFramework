@@ -52,7 +52,11 @@ describe('wav', () => {
       },
     );
     const made: unknown[][] = [];
-    const source = { buffer: null as unknown, connect: vi.fn(), start: vi.fn() };
+    const source: { buffer: object | null; connect: () => void; start: () => void } = {
+      buffer: null,
+      connect: vi.fn(),
+      start: vi.fn(),
+    };
     vi.stubGlobal(
       'OfflineAudioContext',
       class {
