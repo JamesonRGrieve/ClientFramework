@@ -59,18 +59,15 @@ export function PushToTalk({
 }: PushToTalkProps): ReactNode {
   const [transcribing, setTranscribing] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const recorder = useRecorder(async ({ audioBase64, filename }) => {
+  const onRecorded = async ({ audioBase64, filename }: Recording): Promise<void> => {
     setTranscribing(true);
-    setFailure(
-      await writeProblem(
-        (async (): Promise<void> => {
-          onText(await transcribe({ audioBase64, filename }));
-        })(),
-        TRANSCRIBE_FAILURE,
-      ),
-    );
+    const written = (async (): Promise<void> => {
+      onText(await transcribe({ audioBase64, filename }));
+    })();
+    setFailure(await writeProblem(written, TRANSCRIBE_FAILURE));
     setTranscribing(false);
-  }, { format });
+  };
+  const recorder = useRecorder(onRecorded, { format });
 
   if (!recorder.supported) {
     return null;
