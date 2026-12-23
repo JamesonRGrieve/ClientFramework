@@ -64,8 +64,10 @@ export function useProfile(): ProfileState {
     PROFILE_ENDPOINT,
     async (reader, path) => UserProfileResponseSchema.parse(await reader.get(path)).user,
     // Once the account is deleted its session is gone too: asking again (on focus, say) would only
-    // draw a 401. Paused, not dropped, so the profile stays until the page moves on.
-    { swr: { isPaused: () => deleted } },
+    // draw a 401, so nothing is asked while the outcome is up (the page shows only that). Not paused:
+    // SWR decides a new key's first read with the config of the render before, so a read paused
+    // there (signed out, outcome up) and keyed by the next sign-in was never made.
+    { enabled: !deleted },
   );
 
   const write = useCallback(

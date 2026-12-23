@@ -161,9 +161,12 @@ describe('useProfile', () => {
     await waitFor(() => {
       expect(result.current.profile).toEqual(user);
     });
-    await expect(result.current.deleteAccount()).resolves.toEqual({});
+    // The same call twice: once the account is deleted the hook stops reading the profile, and a
+    // fresh deleteAccount would refuse for want of one, not for the answer.
+    const { deleteAccount } = result.current;
+    await expect(deleteAccount()).resolves.toEqual({});
     answer = { retained: { billing: 'next year' } };
-    await expect(result.current.deleteAccount()).rejects.toThrow();
+    await expect(deleteAccount()).rejects.toThrow(/retained|billing|Invalid|expected/i);
   });
 
   it('offers the data download from the server’s self-service export', async () => {
