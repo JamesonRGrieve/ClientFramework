@@ -205,9 +205,10 @@ describe('Manage', () => {
       signOut();
       notifySessionChanged();
     });
-    // Another account signs in on the same tab: its own account page, not the last one's outcome.
+    // Another account signs in on the same tab (a sign-in sets a new token): its own account page,
+    // not the last one's outcome.
     act(() => {
-      signOut = withSession();
+      signOut = withSession('csrf-next');
       notifySessionChanged();
     });
     expect(await view.findByRole('list', { name: YOUR_TEAMS })).toBeInTheDocument();

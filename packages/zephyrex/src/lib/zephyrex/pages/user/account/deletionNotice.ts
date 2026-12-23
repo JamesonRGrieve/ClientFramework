@@ -2,6 +2,8 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
+import { sessionIdentity } from '../../../sessionCache';
+import { subscribeToSession } from '../../../sessionSignal';
 
 /** Per eraser, until when (ISO 8601) or `forever`: the shape of useProfile's `Retained`. */
 type Kept = Readonly<Record<string, string>>;
@@ -14,8 +16,12 @@ type Kept = Readonly<Record<string, string>>;
  * the account page's own state, the outcome went with that remount: the page came back signed out
  * and said the account could not be loaded, never what was kept. Here it outlives the remount, until
  * someone signs in again or the page reloads.
+ *
+ * It belongs to the session that deleted the account, and is shown only while that session or none
+ * is current. A different session's first render must not see it: the account page pauses its reads
+ * while it is up, and a read paused on the render a sign-in arrives on is never made.
  */
-let kept: Kept | null = null;
+let kept: { retained: Kept; by: string } | null = null;
 const listeners = new Set<() => void>();
 
 function emit(): void {
@@ -26,7 +32,7 @@ function emit(): void {
 
 /** Records the outcome of this tab's account deletion. */
 export function rememberDeletion(retained: Kept): void {
-  kept = retained;
+  kept = { retained, by: sessionIdentity() };
   emit();
 }
 
@@ -45,10 +51,19 @@ function subscribe(onChange: () => void): () => void {
   };
 }
 
-const current = (): Kept | null => kept;
+const current = (): typeof kept => kept;
 const noneOnServer = (): null => null;
+const nobodyOnServer = (): string => '';
 
-/** What the server kept when this tab deleted its account, or null when it hasn't. */
+/**
+ * What the server kept when this tab deleted its account, or null when it hasn't, or when another
+ * session has begun since.
+ */
 export function useDeletionNotice(): Kept | null {
-  return useSyncExternalStore(subscribe, current, noneOnServer);
+  const notice = useSyncExternalStore(subscribe, current, noneOnServer);
+  const identity = useSyncExternalStore(subscribeToSession, sessionIdentity, nobodyOnServer);
+  if (notice === null || (identity !== '' && identity !== notice.by)) {
+    return null;
+  }
+  return notice.retained;
 }

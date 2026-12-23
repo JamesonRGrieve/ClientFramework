@@ -7,10 +7,10 @@ const COOKIE_PATH = { path: '/' };
 /**
  * Give the test browser a session, as a sign-in leaves one: the readable CSRF cookie beside the
  * HttpOnly session cookie. Hooks that need a session only ask the API while it is set.
- * Returns the cleanup that signs out again.
+ * `token` tells sessions apart: each sign-in sets a new one. Returns the cleanup that signs out again.
  */
-export function withSession(): () => void {
-  setCookie(CSRF_COOKIE, 'csrf-test', COOKIE_PATH);
+export function withSession(token = 'csrf-test'): () => void {
+  setCookie(CSRF_COOKIE, token, COOKIE_PATH);
   return () => {
     deleteCookie(CSRF_COOKIE, COOKIE_PATH);
   };
