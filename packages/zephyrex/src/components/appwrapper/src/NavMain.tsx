@@ -52,7 +52,7 @@ function UnreadCount(): React.JSX.Element | null {
  * A top-level entry with no children: a link, so it can be opened in a new tab, middle-clicked or
  * copied like any other.
  */
-function NavLink({ item, active }: { item: Item; active: boolean }): React.JSX.Element {
+function NavLink({ item, active, onFollow }: { item: Item; active: boolean; onFollow: () => void }): React.JSX.Element {
   const ItemIcon = item.icon;
   return (
     <SidebarMenuItem>
@@ -62,7 +62,7 @@ function NavLink({ item, active }: { item: Item; active: boolean }): React.JSX.E
         tooltip={item.title}
         className={cn(active && 'bg-muted font-medium text-foreground [&>svg]:text-primary')}
       >
-        <Link href={item.url ?? '/'} aria-current={active ? 'page' : undefined}>
+        <Link href={item.url ?? '/'} aria-current={active ? 'page' : undefined} onClick={onFollow}>
           {ItemIcon !== undefined && <ItemIcon />}
           <span>{item.title}</span>
         </Link>
@@ -98,7 +98,15 @@ export function NavMain(): React.JSX.Element {
   const queryParams = useSearchParams();
   // `my_role` is a runtime-only field not present on the base team schema.
   const company: { name?: string; my_role?: number } | undefined = useSelectedTeam() ?? undefined;
-  const { toggleSidebar, open } = useSidebar('left');
+  const { toggleSidebar, open, isMobile, setOpenMobile } = useSidebar('left');
+  // On a phone the menu is a sheet over the page. It closes on its own when the path changes, but a
+  // link to the page already shown, or one that changes only the query, keeps the path: close it on
+  // every link followed.
+  const closeOnPhone = useCallback((): void => {
+    if (isMobile) {
+      setOpenMobile(false);
+    }
+  }, [isMobile, setOpenMobile]);
   const contributedNavItems = useNavItems();
   // The sub-entries each entry's `useChildren` gave, by title; replaced only when they change.
   const [computed, setComputed] = useState<ReadonlyMap<string, readonly NavChild[]>>(new Map());
@@ -171,7 +179,7 @@ export function NavMain(): React.JSX.Element {
                 </li>
               ) : null;
             if (!hasChildren && item.url !== undefined && item.url !== '') {
-              return [heading, <NavLink key={item.title} item={item} active={item.isActive} />];
+              return [heading, <NavLink key={item.title} item={item} active={item.isActive} onFollow={closeOnPhone} />];
             }
             return [
               heading,
@@ -217,6 +225,7 @@ export function NavMain(): React.JSX.Element {
                                     : subItem.url
                                 }
                                 className={cn('w-full', isSubItemActive(subItem, pathname, queryParams) && 'bg-muted')}
+                                onClick={closeOnPhone}
                               >
                                 <span className='flex items-center gap-2'>
                                   {SubIcon !== undefined && <SubIcon className='w-4 h-4' />}
@@ -244,7 +253,7 @@ export function NavMain(): React.JSX.Element {
             const ItemIcon = item.icon;
             const hasChildren = item.items !== undefined && item.items.length > 0;
             if (!hasChildren && item.url !== undefined && item.url !== '') {
-              return <NavLink key={item.title} item={item} active={item.isActive} />;
+              return <NavLink key={item.title} item={item} active={item.isActive} onFollow={closeOnPhone} />;
             }
             return (
               <Collapsible key={item.title} asChild defaultOpen={item.isActive} className='group/collapsible'>
@@ -268,7 +277,7 @@ export function NavMain(): React.JSX.Element {
                         return (
                           <SidebarMenuSubItem key={`${subItem.url}#${subItem.title}`}>
                             <SidebarMenuSubButton asChild>
-                              <Link href={subItem.url}>
+                              <Link href={subItem.url} onClick={closeOnPhone}>
                                 {SubIcon !== undefined && <SubIcon className='w-4 h-4' />}
                                 {subItem.title}
                               </Link>

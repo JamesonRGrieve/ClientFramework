@@ -1,15 +1,43 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import type * as React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NavMain } from './NavMain';
-import { SidebarProvider } from '@/components/ui/sidebar';
+import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
 import { TestWrapper } from '@/testing/TestWrapper';
 import type { NavItemDefinition } from '@/lib/zephyrex/types';
 import { fetchFrom } from '@/testing/msw';
 import { withSession } from '@/testing/session';
 
 const HTTP_UNAUTHORIZED = 401;
+const PHONE_WIDTH = 390;
+
+// A plain anchor, so a test can follow a link without an app router; the click stays in the page.
+vi.mock('next/link.js', () => ({
+  default: ({ href, onClick, children, ...rest }: React.ComponentProps<'a'>): React.ReactElement => (
+    <a
+      href={href}
+      {...rest}
+      onClick={(event) => {
+        onClick?.(event);
+        event.preventDefault();
+      }}
+    >
+      {children}
+    </a>
+  ),
+}));
+
+/** Opens the phone menu sheet and says whether it is open, as the page's menu button would. */
+function MenuButton(): React.ReactElement {
+  const { openMobile, toggleSidebar } = useSidebar('left');
+  return (
+    <button type='button' onClick={toggleSidebar}>
+      {openMobile ? 'Menu open' : 'Menu closed'}
+    </button>
+  );
+}
 
 const renderNav = (navItems: NavItemDefinition[]): ReturnType<typeof render> =>
   render(
@@ -112,5 +140,31 @@ describe('NavMain', () => {
       setTimeout(resolve, 0);
     });
     expect(quiet.queryByText('unread')).not.toBeInTheDocument();
+  });
+
+  it('closes the phone menu when a link to the page already shown is followed', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.resolve(new Response('{}', { status: HTTP_UNAUTHORIZED }))),
+    );
+    const desktopWidth = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: PHONE_WIDTH });
+    try {
+      // The path is '/' (the setup's usePathname), so following "Home" keeps it: only the link can close the sheet.
+      render(
+        <TestWrapper config={{ navItems: [{ title: 'Home', url: '/' }] }}>
+          <SidebarProvider>
+            <MenuButton />
+            <NavMain />
+          </SidebarProvider>
+        </TestWrapper>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Menu closed' }));
+      expect(screen.getByRole('button', { name: 'Menu open' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('link', { name: 'Home' }));
+      expect(screen.getByRole('button', { name: 'Menu closed' })).toBeInTheDocument();
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: desktopWidth });
+    }
   });
 });
