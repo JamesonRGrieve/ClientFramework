@@ -12,6 +12,8 @@ import { withSession } from '@/testing/session';
 
 const HTTP_UNAUTHORIZED = 401;
 const PHONE_WIDTH = 390;
+const MENU_OPEN = 'Menu open';
+const MENU_CLOSED = 'Menu closed';
 
 // A plain anchor, so a test can follow a link without an app router; the click stays in the page.
 vi.mock('next/link.js', () => ({
@@ -34,7 +36,7 @@ function MenuButton(): React.ReactElement {
   const { openMobile, toggleSidebar } = useSidebar('left');
   return (
     <button type='button' onClick={toggleSidebar}>
-      {openMobile ? 'Menu open' : 'Menu closed'}
+      {openMobile ? MENU_OPEN : MENU_CLOSED}
     </button>
   );
 }
@@ -159,10 +161,10 @@ describe('NavMain', () => {
           </SidebarProvider>
         </TestWrapper>,
       );
-      fireEvent.click(screen.getByRole('button', { name: 'Menu closed' }));
-      expect(screen.getByRole('button', { name: 'Menu open' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: MENU_CLOSED }));
+      expect(screen.getByRole('button', { name: MENU_OPEN })).toBeInTheDocument();
       fireEvent.click(screen.getByRole('link', { name: 'Home' }));
-      expect(screen.getByRole('button', { name: 'Menu closed' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: MENU_CLOSED })).toBeInTheDocument();
     } finally {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: desktopWidth });
     }
