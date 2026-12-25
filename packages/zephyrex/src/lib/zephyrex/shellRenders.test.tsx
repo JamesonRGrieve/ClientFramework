@@ -310,7 +310,9 @@ const BUDGETS = {
     SidebarContext: 1,
     Team: 5,
     NotificationBell: 2,
-    NavMain: 2,
+    // The third is the scroll area holding the menu taking its viewport's measure once, on mount (Radix
+    // ScrollArea keeps it in state); the entries inside are the same elements and do not render again.
+    NavMain: 3,
     NavUser: 4,
     CommandPalette: 2,
     // Team's own body renders twice (mount, teams); the user, membership and roles reads render only
