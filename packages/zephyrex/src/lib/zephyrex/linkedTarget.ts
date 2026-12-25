@@ -18,8 +18,7 @@ export const messageElementId = (messageId: string): string => `message-${messag
 export const activityElementId = (activityId: string): string => `activity-${activityId}`;
 
 /** `path` with `?<param>=<id>`: a link that opens the page at one message or activity. */
-export const linkTo = (path: string, param: LinkParam, id: string): string =>
-  `${path}?${param}=${encodeURIComponent(id)}`;
+export const linkTo = (path: string, param: LinkParam, id: string): string => `${path}?${param}=${encodeURIComponent(id)}`;
 
 /**
  * The id the address links to under `param`, or null. A link names one target: when it names both a

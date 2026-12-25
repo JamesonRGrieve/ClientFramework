@@ -39,16 +39,8 @@ describe('link targets', () => {
   });
 
   it('jumps without the smooth scroll for a user who asks for less motion', () => {
-    vi.spyOn(window, 'matchMedia').mockImplementation((media) => ({
-      matches: true,
-      media,
-      onchange: null,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      dispatchEvent: vi.fn(() => false),
-    }));
+    const real = window.matchMedia.bind(window);
+    vi.spyOn(window, 'matchMedia').mockImplementation((media) => ({ ...real(media), matches: true }));
     const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
     const { result } = renderHook(() => useLinkedTarget(true));
     result.current(item());

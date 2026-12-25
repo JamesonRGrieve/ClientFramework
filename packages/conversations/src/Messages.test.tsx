@@ -9,6 +9,9 @@ import { Messages, quoted } from './Messages';
 import { renderConversations } from './testing.mocks';
 
 const MESSAGES = 'Messages';
+const ADA_SAYS = 'The cards are punched.';
+/** The attribute that marks the message a link points at. */
+const LINKED = ['aria-current', 'location'] as const;
 
 // The root test setup mocks next/navigation; the real read-only params class is what the page gets.
 const { ReadonlyURLSearchParams } = await vi.importActual<typeof NextNavigation>('next/navigation.js');
@@ -44,11 +47,12 @@ describe('Messages', () => {
   });
 
   it('gives each message the id a link finds it by, and a link to copy', async () => {
-    const writeText = vi.fn(async (): Promise<void> => undefined);
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
     const user = userEvent.setup();
+    // After setup, which installs a clipboard of its own.
+    const writeText = vi.fn(async () => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     const view = renderConversations(<Messages conversationId='plans' viewerId={ME.id} ownerView />);
-    const ada = await itemWith(view, 'The cards are punched.');
+    const ada = await itemWith(view, ADA_SAYS);
     expect(ada).toHaveAttribute('id', 'message-m1');
     await user.click(within(ada).getByRole('button', { name: 'Copy link' }));
     expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/conversations/plans?message=m1`);
@@ -59,8 +63,8 @@ describe('Messages', () => {
     openedWith({ message: 'm3' });
     const view = renderConversations(<Messages conversationId='plans' viewerId={ME.id} ownerView />);
     const linked = await itemWith(view, 'Summary: the engine runs tomorrow.');
-    expect(linked).toHaveAttribute('aria-current', 'location');
-    expect(await itemWith(view, 'Then we run it.')).not.toHaveAttribute('aria-current');
+    expect(linked).toHaveAttribute(...LINKED);
+    expect(await itemWith(view, 'Then we run it.')).not.toHaveAttribute(LINKED[0]);
     expect(linked).toHaveFocus();
     expect(scrolled.mock.contexts).toContain(linked);
     scrolled.mockRestore();
@@ -76,12 +80,12 @@ describe('Messages', () => {
 
   it('keeps only the message when a link names a message and an activity', async () => {
     // One router for every render, as Next gives a page.
-    const router = vi.mocked(useRouter)();
-    vi.mocked(useRouter).mockReturnValue(router);
+    const replace = vi.fn();
+    vi.mocked(useRouter).mockReturnValue({ ...vi.mocked(useRouter)(), replace });
     openedWith({ message: 'm1', activity: 'act-1', tab: 'files' });
     const view = renderConversations(<Messages conversationId='plans' viewerId={ME.id} ownerView />);
-    expect(await itemWith(view, 'The cards are punched.')).toHaveAttribute('aria-current', 'location');
-    expect(router.replace).toHaveBeenCalledWith('/?message=m1&tab=files');
+    expect(await itemWith(view, ADA_SAYS)).toHaveAttribute(...LINKED);
+    expect(replace).toHaveBeenCalledWith('/?message=m1&tab=files');
   });
 
   it('shows the messages oldest first with their authors, replies and the agent', async () => {
@@ -99,7 +103,7 @@ describe('Messages', () => {
 
   it('offers editing only on the viewer’s own messages, and deleting on any to the owner', async () => {
     const view = renderConversations(<Messages conversationId='plans' viewerId={ME.id} ownerView />);
-    const ada = await itemWith(view, 'The cards are punched.');
+    const ada = await itemWith(view, ADA_SAYS);
     expect(within(ada).queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(within(ada).getByRole('button', { name: 'Delete' })).toBeInTheDocument();
     const mine = await itemWith(view, 'Then we run it.');

@@ -246,7 +246,7 @@ export function NavMain(): React.JSX.Element {
             ];
           })}
         </SidebarMenu>
-      </div>
+      </ScrollArea>
 
       {/* Sticky bottom section for Documentation */}
       <div className='sticky bottom-0 pt-2 w-full'>
@@ -294,7 +294,7 @@ export function NavMain(): React.JSX.Element {
             );
           })}
         </SidebarMenu>
-      </ScrollArea>
+      </div>
     </SidebarGroup>
   );
 }
