@@ -10,6 +10,8 @@ import { renderConversations } from './testing.mocks';
 
 const MESSAGES = 'Messages';
 const ADA_SAYS = 'The cards are punched.';
+/** The viewer's own message. */
+const I_SAY = 'Then we run it.';
 /** The attribute that marks the message a link points at. */
 const LINKED = ['aria-current', 'location'] as const;
 
@@ -64,7 +66,7 @@ describe('Messages', () => {
     const view = renderConversations(<Messages conversationId='plans' viewerId={ME.id} ownerView />);
     const linked = await itemWith(view, 'Summary: the engine runs tomorrow.');
     expect(linked).toHaveAttribute(...LINKED);
-    expect(await itemWith(view, 'Then we run it.')).not.toHaveAttribute(LINKED[0]);
+    expect(await itemWith(view, I_SAY)).not.toHaveAttribute(LINKED[0]);
     expect(linked).toHaveFocus();
     expect(scrolled.mock.contexts).toContain(linked);
     scrolled.mockRestore();
@@ -106,7 +108,7 @@ describe('Messages', () => {
     const ada = await itemWith(view, ADA_SAYS);
     expect(within(ada).queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(within(ada).getByRole('button', { name: 'Delete' })).toBeInTheDocument();
-    const mine = await itemWith(view, 'Then we run it.');
+    const mine = await itemWith(view, I_SAY);
     expect(within(mine).getByRole('button', { name: 'Edit' })).toBeInTheDocument();
   });
 
@@ -136,7 +138,7 @@ describe('Messages', () => {
     const store = conversationsFixture();
     const user = userEvent.setup();
     const view = renderConversations(<Messages conversationId='plans' viewerId={ME.id} ownerView />, store);
-    await user.click(within(await itemWith(view, 'Then we run it.')).getByRole('button', { name: 'Edit' }));
+    await user.click(within(await itemWith(view, I_SAY)).getByRole('button', { name: 'Edit' }));
     store.messages = store.messages.map((row) =>
       row.id === 'm2' ? { ...row, content: 'Then we run it, twice.', updated_at: '2026-10-02T08:00:00.000001' } : row,
     );
