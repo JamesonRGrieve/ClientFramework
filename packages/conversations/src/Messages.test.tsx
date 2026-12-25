@@ -1,12 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type * as NextNavigation from 'next/navigation.js';
+import { useRouter, useSearchParams } from 'next/navigation.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { conversationsFixture, ME } from './conversations.mocks';
 import { Messages, quoted } from './Messages';
 import { renderConversations } from './testing.mocks';
 
 const MESSAGES = 'Messages';
+
+// The root test setup mocks next/navigation; the real read-only params class is what the page gets.
+const { ReadonlyURLSearchParams } = await vi.importActual<typeof NextNavigation>('next/navigation.js');
+
+/** The page's address carries `query`. */
+const openedWith = (query: Record<string, string>): void => {
+  vi.mocked(useSearchParams).mockReturnValue(new ReadonlyURLSearchParams(new URLSearchParams(query)));
+};
 /** The message from someone outside the user's teams. */
 const STRANGERS = 'Count me in.';
 
@@ -30,6 +40,48 @@ describe('quoted', () => {
 describe('Messages', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    openedWith({});
+  });
+
+  it('gives each message the id a link finds it by, and a link to copy', async () => {
+    const writeText = vi.fn(async (): Promise<void> => undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    const user = userEvent.setup();
+    const view = renderConversations(<Messages conversationId='plans' viewerId={ME.id} ownerView />);
+    const ada = await itemWith(view, 'The cards are punched.');
+    expect(ada).toHaveAttribute('id', 'message-m1');
+    await user.click(within(ada).getByRole('button', { name: 'Copy link' }));
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/conversations/plans?message=m1`);
+  });
+
+  it('scrolls to the linked message, marks it and gives it focus', async () => {
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
+    openedWith({ message: 'm3' });
+    const view = renderConversations(<Messages conversationId='plans' viewerId={ME.id} ownerView />);
+    const linked = await itemWith(view, 'Summary: the engine runs tomorrow.');
+    expect(linked).toHaveAttribute('aria-current', 'location');
+    expect(await itemWith(view, 'Then we run it.')).not.toHaveAttribute('aria-current');
+    expect(linked).toHaveFocus();
+    expect(scrolled.mock.contexts).toContain(linked);
+    scrolled.mockRestore();
+  });
+
+  it('says when the linked message is not in the conversation', async () => {
+    openedWith({ message: 'gone' });
+    const view = renderConversations(<Messages conversationId='plans' viewerId={ME.id} ownerView />);
+    expect(
+      await view.findByText('The linked message is not in this conversation. It may have been deleted.'),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps only the message when a link names a message and an activity', async () => {
+    // One router for every render, as Next gives a page.
+    const router = vi.mocked(useRouter)();
+    vi.mocked(useRouter).mockReturnValue(router);
+    openedWith({ message: 'm1', activity: 'act-1', tab: 'files' });
+    const view = renderConversations(<Messages conversationId='plans' viewerId={ME.id} ownerView />);
+    expect(await itemWith(view, 'The cards are punched.')).toHaveAttribute('aria-current', 'location');
+    expect(router.replace).toHaveBeenCalledWith('/?message=m1&tab=files');
   });
 
   it('shows the messages oldest first with their authors, replies and the agent', async () => {

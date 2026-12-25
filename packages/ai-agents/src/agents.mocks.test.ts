@@ -49,4 +49,11 @@ describe('the mock agents server', () => {
       activities: { 'act-search': { children: { 'act-page': { children: {} } } } },
     });
   });
+
+  it('serves one activity with its turn, and none that is not there', async () => {
+    const serve = fetchFrom(agentHandlers(agentsFixture()));
+    const one = await serve(`${BASE}/v1/activity/act-page`, request('GET'));
+    await expect(one.json()).resolves.toMatchObject({ activity: { id: 'act-page', invocation_instance_id: TURN_ID } });
+    expect((await serve(`${BASE}/v1/activity/gone`, request('GET'))).status).toBe(HTTP_NOT_FOUND);
+  });
 });

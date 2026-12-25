@@ -5,7 +5,7 @@
 export { conversationsExtension } from './extension';
 export { ConversationPage } from './ConversationPage';
 export { ConversationsPage } from './ConversationsPage';
-export { CONVERSATIONS_PATH, conversationPagePath } from './routes';
+export { CONVERSATIONS_PATH, conversationPagePath, messageLinkPath } from './routes';
 export {
   addParticipant,
   CONVERSATION_ENDPOINT,

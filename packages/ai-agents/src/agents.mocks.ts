@@ -268,6 +268,10 @@ export function agentHandlers(store: AgentStore = agentsFixture()): RequestHandl
         );
       return HttpResponse.json({ activities: tree(null) });
     }),
+    http.get(`*${ACTIVITY_ENDPOINT}/:activityId`, ({ params: { activityId } }) => {
+      const activity = store.activities.find(({ id }) => id === activityId);
+      return activity === undefined ? notFound() : HttpResponse.json({ activity });
+    }),
     ...restTable({
       rows: () => store.agents,
       set: (rows) => (store.agents = rows),

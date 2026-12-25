@@ -18,6 +18,7 @@ describe('@zephyrex/ai-agents', () => {
         'TriggerSchema',
         'TurnSchema',
         'abilityName',
+        'activityLinkPath',
         'agentPagePath',
         'aiAgentsExtension',
         'createAgent',

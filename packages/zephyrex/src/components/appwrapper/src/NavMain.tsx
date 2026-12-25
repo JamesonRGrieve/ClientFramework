@@ -8,6 +8,7 @@ import Link from 'next/link.js';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation.js';
 import type { Item as NavItem } from '@zephyrex/auth/NavMenu';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -158,7 +159,8 @@ export function NavMain(): React.JSX.Element {
           />
         ),
       )}
-      <div className='flex-1 overflow-y-auto overflow-x-hidden'>
+      {/* The bar floats over the entries, so they keep their width when the list grows past the screen. */}
+      <ScrollArea className='min-h-0 flex-1'>
         {/* Names the menu for screen readers; on screen the entries speak for themselves. */}
         <SidebarGroupLabel className='sr-only'>Pages</SidebarGroupLabel>
         <SidebarMenu>
@@ -292,7 +294,7 @@ export function NavMain(): React.JSX.Element {
             );
           })}
         </SidebarMenu>
-      </div>
+      </ScrollArea>
     </SidebarGroup>
   );
 }

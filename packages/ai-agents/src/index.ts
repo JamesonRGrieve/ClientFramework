@@ -7,7 +7,7 @@ export { AgentPage } from './AgentPage';
 export { AgentsPage } from './AgentsPage';
 export { ProjectPage } from './ProjectPage';
 export { ProjectsPage } from './ProjectsPage';
-export { AGENTS_PATH, agentPagePath, PROJECTS_PATH, projectPagePath } from './routes';
+export { activityLinkPath, AGENTS_PATH, agentPagePath, PROJECTS_PATH, projectPagePath } from './routes';
 export { AbilitySchema, AgentSchema, createAgent, useAbilities, useAgent, useAgentActions, useAgents } from './agentsApi';
 export { abilityName } from './AgentAbilities';
 export type { Ability, Agent, AgentActions, NewAgent } from './agentsApi';

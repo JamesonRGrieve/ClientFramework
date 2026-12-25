@@ -152,6 +152,16 @@ export type { SearchInputProps } from './components/SearchInput';
 export { PushToTalk } from './components/PushToTalk';
 export type { PushToTalkProps } from './components/PushToTalk';
 export { useRecorder } from './useRecorder';
+export {
+  ACTIVITY_PARAM,
+  activityElementId,
+  linkTo,
+  MESSAGE_PARAM,
+  messageElementId,
+  useLinkedId,
+  useLinkedTarget,
+} from './linkedTarget';
+export type { LinkParam } from './linkedTarget';
 export type { Recorder, RecorderOptions, RecorderStage, Recording, RecordingFormat } from './useRecorder';
 export { canRecord, toBase64, voiceFilename } from './recording';
 export { canMakeWav, encodeWav, toWav, WAV_SAMPLE_RATE } from './wav';

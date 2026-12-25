@@ -26,6 +26,7 @@ describe('@zephyrex/conversations', () => {
         'addParticipant',
         'conversationPagePath',
         'conversationsExtension',
+        'messageLinkPath',
         'createGroupChat',
         'openDirectMessage',
         'sendMessage',

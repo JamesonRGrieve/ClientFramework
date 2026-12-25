@@ -4,6 +4,7 @@
 import { useCallback } from 'react';
 import type { SWRResponse } from 'swr';
 import {
+  ApiError,
   type GuardedSave,
   recordApi,
   serverInstant,
@@ -88,11 +89,14 @@ const ActivitySchema = z.object({
   body: z.string(),
   state: z.number().int().nullable().optional(),
   parent_id: optionalText,
+  invocation_instance_id: optionalText,
   ability_id: optionalText,
   artifact_id: optionalText,
   created_at: optionalText,
 });
 export type Activity = z.infer<typeof ActivitySchema>;
+const ActivityEnvelopeSchema = z.object({ activity: ActivitySchema });
+const HTTP_NOT_FOUND = 404;
 
 /** A turn's activities as a tree: each activity with its sub-activities. */
 export interface ActivityNode {
@@ -142,6 +146,25 @@ export function useTurns(agentId: string): SWRResponse<Turn[], Error, undefined>
     params: { agent_id: agentId },
     sort: newestFirst,
     swr: { refreshInterval: TURN_REFRESH_MS },
+  });
+}
+
+/** One activity, to find the turn it belongs to; null when there is none the user may see. */
+export function useActivity(activityId: string | null): SWRResponse<Activity | null, Error, undefined> {
+  const client = useClient();
+  const at = activityId === null ? null : path(ACTIVITY_ENDPOINT, activityId);
+  return useTypedSWR<Activity | null>(useProtectedKey(at), async () => {
+    if (at === null) {
+      return null;
+    }
+    try {
+      return ActivityEnvelopeSchema.parse(await client.get(at)).activity;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === HTTP_NOT_FOUND) {
+        return null;
+      }
+      throw error;
+    }
   });
 }
 

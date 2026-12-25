@@ -6,12 +6,26 @@ import { ProblemText } from 'zephyrex/ui/problem-text';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Label } from '@jgrieve/forms/components/ui/label';
+import { CopyButton } from 'zephyrex/ui/copy-button';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
-import { type ConflictField, GuardedConflict, shownTime, useClient, useDraft, useEditBase, writeProblem } from 'zephyrex';
+import {
+  type ConflictField,
+  GuardedConflict,
+  MESSAGE_PARAM,
+  messageElementId,
+  shownTime,
+  useClient,
+  useDraft,
+  useEditBase,
+  useLinkedId,
+  useLinkedTarget,
+  writeProblem,
+} from 'zephyrex';
 import { Textarea } from 'zephyrex/ui/textarea';
 import { type Message, sendMessage, useMessageActions, useMessages } from './conversationsApi';
 import { authorOf } from './display';
 import { MessageFeedback } from './MessageFeedback';
+import { messageLinkPath } from './routes';
 import { VoiceRecorder } from './VoiceRecorder';
 
 const EDIT_FAILURE = 'The message could not be saved.';
@@ -96,20 +110,32 @@ function MessageEditor({ message, onClose }: { message: Message; onClose: () => 
   );
 }
 
-/** One message: who wrote it and when, what it replies to, and what the user may do with it. */
+/** The address of a link to `message`, whole when there is a window to take the origin from. */
+const messageLink = (message: Message): string => {
+  const path = messageLinkPath(message.conversation_id, message.id);
+  return typeof window === 'undefined' ? path : `${window.location.origin}${path}`;
+};
+
+/**
+ * One message: who wrote it and when, what it replies to, and what the user may do with it. When the
+ * address links to it (`linked`), the page scrolls to it and it is marked.
+ */
 function MessageItem({
   message,
   parent,
   viewerId,
   ownerView,
+  linked,
   onReply,
 }: {
   message: Message;
   parent: Message | undefined;
   viewerId: string | undefined;
   ownerView: boolean;
+  linked: boolean;
   onReply: (message: Message) => void;
 }): ReactElement {
+  const target = useLinkedTarget(linked);
   const { remove } = useMessageActions(message.conversation_id);
   const [editing, setEditing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -121,7 +147,13 @@ function MessageItem({
   };
 
   return (
-    <li className='grid gap-1 px-4 py-3 text-sm'>
+    <li
+      ref={target}
+      id={messageElementId(message.id)}
+      tabIndex={-1}
+      aria-current={linked ? 'location' : undefined}
+      className={`grid gap-1 px-4 py-3 text-sm outline-none${linked ? ' bg-accent/60' : ''}`}
+    >
       <div className='flex flex-wrap items-baseline gap-2'>
         <span className='font-medium'>{authorOf(message)}</span>
         <span className='text-xs text-muted-foreground'>
@@ -142,10 +174,11 @@ function MessageItem({
         <p className='whitespace-pre-wrap break-words'>{message.content}</p>
       )}
       {!editing && (
-        <div className='flex gap-1'>
+        <div className='flex flex-wrap gap-1'>
           <Button type='button' size='sm' variant='ghost' onClick={() => onReply(message)}>
             Reply
           </Button>
+          <CopyButton content={messageLink(message)} label='Copy link' />
           {mine && (
             <Button type='button' size='sm' variant='ghost' onClick={() => setEditing(true)}>
               Edit
@@ -269,11 +302,18 @@ export function Messages({
 }): ReactElement {
   const { data: messages = [], error, isLoading, mutate } = useMessages(conversationId);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const linkedId = useLinkedId(MESSAGE_PARAM);
   const byId = new Map(messages.map((message) => [message.id, message]));
+  const linkMissing = linkedId !== null && error === undefined && !isLoading && !byId.has(linkedId);
 
   return (
     <div className='grid gap-4'>
       {error !== undefined && <LoadProblem what='the messages' error={error} onRetry={mutate} />}
+      {linkMissing && (
+        <p role='status' className='text-sm text-muted-foreground'>
+          The linked message is not in this conversation. It may have been deleted.
+        </p>
+      )}
       {error === undefined && messages.length === 0 && <ListStatus loading={isLoading}>No messages yet.</ListStatus>}
       {messages.length > 0 && (
         <ol aria-label='Messages' className='divide-y rounded-md border'>
@@ -286,6 +326,7 @@ export function Messages({
               }
               viewerId={viewerId}
               ownerView={ownerView}
+              linked={message.id === linkedId}
               onReply={setReplyTo}
             />
           ))}
