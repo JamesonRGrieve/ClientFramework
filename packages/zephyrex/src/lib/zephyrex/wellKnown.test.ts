@@ -41,13 +41,32 @@ describe('securityTxt', () => {
 
 describe('robotsTxt', () => {
   it('allows the site and keeps crawlers out of the API and account pages', () => {
-    expect(robotsTxt({})).toBe('User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /v1/\nDisallow: /user/\n');
+    expect(robotsTxt({}).split('\n')).toEqual([
+      'User-agent: *',
+      'Content-Signal: search=yes, ai-input=yes, ai-train=no',
+      'Allow: /',
+      'Disallow: /api/',
+      'Disallow: /v1/',
+      'Disallow: /user/',
+      '',
+      'User-agent: GPTBot',
+      'Disallow: /',
+      '',
+    ]);
+  });
+
+  it('bans GPTBot by name and leaves OpenAI search and on-request fetchers under *', () => {
+    const groups = robotsTxt({ sitemap: 'https://app.example.com/sitemap.xml' }).split('\n\n');
+    expect(groups).toContain('User-agent: GPTBot\nDisallow: /');
+    expect(robotsTxt({})).not.toMatch(/OAI-SearchBot|ChatGPT-User/);
+    expect(groups[0]).toMatch(/^User-agent: \*\nContent-Signal: search=yes, ai-input=yes, ai-train=no\nAllow: \/\n/);
   });
 
   it('keeps crawlers out of the app’s private routes too, and names the sitemap', () => {
     const text = robotsTxt({ privateRoutes: ['/team', '/user/'], sitemap: 'https://app.example.com/sitemap.xml' });
     expect(text.split('\n')).toEqual([
       'User-agent: *',
+      'Content-Signal: search=yes, ai-input=yes, ai-train=no',
       'Allow: /',
       'Disallow: /api/',
       'Disallow: /v1/',
@@ -55,6 +74,9 @@ describe('robotsTxt', () => {
       'Disallow: /team$',
       'Disallow: /team/',
       'Disallow: /user$',
+      '',
+      'User-agent: GPTBot',
+      'Disallow: /',
       '',
       'Sitemap: https://app.example.com/sitemap.xml',
       '',

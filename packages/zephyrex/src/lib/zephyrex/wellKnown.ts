@@ -55,6 +55,20 @@ export function securityTxt({
 const ROBOTS_DISALLOWED = ['/api/', '/v1/', '/user/'];
 
 /**
+ * What every site of ours tells crawlers about its content (Zephyrex SOP, Search Engines and
+ * Indexing, operator 2026-12-26): answers in search and AI search may use it, training may not.
+ */
+const CONTENT_SIGNAL = 'search=yes, ai-input=yes, ai-train=no';
+
+/**
+ * Crawlers kept off the whole site by name. OpenAI's training crawler is banned on every site of
+ * ours (operator, 2026-12-26: "gptbot gets banned"); its search and on-request fetchers
+ * (OAI-SearchBot, ChatGPT-User) fall under `*` and stay allowed. A crawler follows only the group
+ * that names it, so these groups carry no other rule.
+ */
+const ROBOTS_BANNED = ['GPTBot'];
+
+/**
  * A private route's Disallow paths, on whole path segments as the session guard matches it
  * (`underRoute`): `/book` itself and everything under `/book/`, never `/bookmarks`, which a bare
  * `Disallow: /book` would block too, since robots.txt rules are plain prefixes. `$` ends a path
@@ -68,7 +82,8 @@ const disallowedPaths = (route: string): string[] => {
 
 /**
  * The framework's robots.txt, for an app that opts in (`security.robotsTxt`): everything public
- * may be crawled, but not the API, the account pages or the app's private routes; and where the
+ * may be crawled, but not the API, the account pages or the app's private routes; the content
+ * signal (search and AI answers yes, training no); GPTBot kept off the whole site; and where the
  * sitemap is, when the app serves one.
  */
 export function robotsTxt({
@@ -89,8 +104,10 @@ export function robotsTxt({
   oneLine('The sitemap URL', sitemap ?? '');
   return [
     'User-agent: *',
+    `Content-Signal: ${CONTENT_SIGNAL}`,
     'Allow: /',
     ...disallowed.map((path) => `Disallow: ${path}`),
+    ...ROBOTS_BANNED.flatMap((agent) => ['', `User-agent: ${agent}`, 'Disallow: /']),
     ...(sitemap === undefined ? [] : ['', `Sitemap: ${sitemap}`]),
     '',
   ].join('\n');
