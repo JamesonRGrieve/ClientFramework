@@ -31,7 +31,8 @@ function told(
 
 /**
  * The invitation the user followed a link to, answered by the link's code. Shows nothing for someone who
- * came without one; once answered it says how it went, and the link is forgotten.
+ * came without one. Once accepted or declined it says how it went and the link is forgotten; a refusal
+ * (expired, already a member, not this account's to decline) is said and the link stays.
  */
 export function InvitationLink({ onSettled }: { onSettled: () => Promise<unknown> }): ReactElement {
   const { code, teamName, answer } = useInvitationLink(onSettled);
@@ -57,20 +58,22 @@ export function InvitationLink({ onSettled }: { onSettled: () => Promise<unknown
     })();
   };
 
+  const alreadyMember =
+    memberOf === null ? null : (
+      <p role='status' className='text-sm'>
+        You’re already a member of {memberOf}.{' '}
+        <a href={yourTeams} className='underline'>
+          See your teams
+        </a>
+        .
+      </p>
+    );
   if (code === '') {
     // No link, or it is answered: only how the answer went, if there was one.
     return (
       <>
         <ProblemText {...notice} />
-        {memberOf !== null && (
-          <p role='status' className='text-sm'>
-            You’re already a member of {memberOf}.{' '}
-            <a href={yourTeams} className='underline'>
-              See your teams
-            </a>
-            .
-          </p>
-        )}
+        {alreadyMember}
       </>
     );
   }
@@ -86,6 +89,7 @@ export function InvitationLink({ onSettled }: { onSettled: () => Promise<unknown
         </Button>
       </div>
       <ProblemText {...notice} />
+      {alreadyMember}
     </section>
   );
 }

@@ -113,19 +113,19 @@ describe('useInvitationLink', () => {
   it.each([
     [HTTP_NOT_FOUND, 'expired'],
     [HTTP_CONFLICT, 'member'],
-  ] as const)('settles a %i as %s and forgets the link', async (status, kind) => {
+  ] as const)('settles a %i as %s and keeps the link: only an acceptance or a decline forgets it', async (status, kind) => {
     serving(answering(status, { detail: 'refused' }));
     const { outcome, onSettled } = await answered('accept');
     expect(outcome).toEqual({ kind });
-    expect(cookie(INVITATION_COOKIE)).toBeUndefined();
+    expect(cookie(INVITATION_COOKIE)).toBe(CODE);
     expect(onSettled).toHaveBeenCalledOnce();
   });
 
-  it('sets the link aside when a decline finds no row of the account’s own', async () => {
+  it('keeps the link when a decline finds no row of the account’s own', async () => {
     serving(answering(HTTP_NOT_FOUND, { detail: 'Invitation not found' }));
     const { outcome, onSettled } = await answered('decline');
     expect(outcome).toEqual({ kind: 'dismissed' });
-    expect(cookie(INVITATION_COOKIE)).toBeUndefined();
+    expect(cookie(INVITATION_COOKIE)).toBe(CODE);
     expect(onSettled).toHaveBeenCalledOnce();
   });
 

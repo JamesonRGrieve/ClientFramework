@@ -110,25 +110,25 @@ describe('InvitationLink', () => {
     expect(cookie(INVITATION_COOKIE)).toBeUndefined();
   });
 
-  it('says an unknown, expired or used code is spent, and forgets it', async () => {
+  it('says an unknown, expired or used code is spent, and keeps the link (only accept or decline forgets it)', async () => {
     serving(answering(HTTP_NOT_FOUND, { detail: 'Invitation not found' }));
     const view = renderInvitations();
     await answer(view, ACCEPT);
     expect(await view.findByText(LINK_EXPIRED)).toHaveAttribute('role', 'alert');
-    expect(cookie(INVITATION_COOKIE)).toBeUndefined();
-    expect(view.queryByRole('region', { name: FOLLOWED })).not.toBeInTheDocument();
+    expect(cookie(INVITATION_COOKIE)).toBe(CODE);
+    expect(view.getByRole('region', { name: FOLLOWED })).toBeInTheDocument();
   });
 
-  it('sets the link aside when the account has no row of its own to decline', async () => {
+  it('keeps the link when the account has no row of its own to decline', async () => {
     serving(answering(HTTP_NOT_FOUND, { detail: 'Invitation not found' }));
     const view = renderInvitations();
     await answer(view, 'Decline');
     const said = await view.findByText('You did not join Alpha. The invitation stays open until it expires.');
     expect(said).toHaveAttribute('role', 'status');
-    expect(cookie(INVITATION_COOKIE)).toBeUndefined();
+    expect(cookie(INVITATION_COOKIE)).toBe(CODE);
   });
 
-  it('says the user is already a member of the link’s team, and forgets the link', async () => {
+  it('says the user is already a member of the link’s team, and keeps the link', async () => {
     serving(answering(HTTP_CONFLICT, { detail: 'already a member' }));
     const view = renderInvitations();
     await answer(view, ACCEPT);
@@ -138,7 +138,7 @@ describe('InvitationLink', () => {
       'href',
       `${testConfig.auth?.authPath ?? DEFAULT_AUTH_PATH}${MANAGE_PAGE}#${YOUR_TEAMS_ANCHOR}`,
     );
-    expect(cookie(INVITATION_COOKIE)).toBeUndefined();
+    expect(cookie(INVITATION_COOKIE)).toBe(CODE);
   });
 
   it('keeps the link to try again when rate-limited', async () => {
