@@ -255,13 +255,10 @@ const OFFSET_ONLY_PARAMS = ['offset', 'page', 'sort_by', 'sort_order'];
  * The server refused a list's cursor: a 422 naming `['query', 'cursor']`, or a 400 (a server from
  * before validation answered 422, or one that doesn't know the parameter).
  */
-function refusesCursor(error: unknown): boolean {
-  if (!(error instanceof ApiError)) {
-    return false;
-  }
+function refusesCursor({ status, errors }: ApiError): boolean {
   return (
-    error.status === BAD_REQUEST ||
-    (error.status === UNPROCESSABLE && error.errors.some(({ loc }) => loc[0] === 'query' && loc[1] === 'cursor'))
+    status === BAD_REQUEST ||
+    (status === UNPROCESSABLE && errors.some(({ loc }) => loc[0] === 'query' && loc[1] === 'cursor'))
   );
 }
 
@@ -513,7 +510,7 @@ export class ZephyrexClient {
     try {
       return await from('', 0, 0);
     } catch (error) {
-      if (refusesCursor(error)) {
+      if (error instanceof ApiError && refusesCursor(error)) {
         return from(null, 0, 0);
       }
       throw error;

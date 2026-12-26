@@ -75,9 +75,7 @@ async function readCapped(request: Request): Promise<string> {
 export async function readJsonObject(request: Request): Promise<object> {
   const text = await readCapped(request);
   if (text.trim() === '') {
-    throw new ApiError(STATUS.UNPROCESSABLE, [
-      { type: 'missing', loc: ['body'], msg: 'Field required' },
-    ]);
+    throw new ApiError(STATUS.UNPROCESSABLE, [{ type: 'missing', loc: ['body'], msg: 'Field required' }]);
   }
   const body = parseJson(text);
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
