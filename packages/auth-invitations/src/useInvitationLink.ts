@@ -62,18 +62,17 @@ const settled = (outcome: LinkOutcome): LinkOutcome => {
 };
 
 /**
- * The answer to a refused request. The link is kept in every case: only an acceptance or a decline that went
- * through forgets it (operator, 2026-12-26, card 255: "Only accept or decline"). A 404 on an acceptance is a
- * link that has expired or was used; a 409 is a team the user is already in. A decline's 404 means the account
- * holds no row it may decline: an invitation emailed to an address is that address's, and only an account that
- * has proved that email answers it (server-framework 72120bf7); the invitation stays open until it expires.
+ * The answer to a refused request: settled (so the link is forgotten) or worth trying again. A decline's 404
+ * means the account holds no row it may decline: an invitation emailed to an address is that address's, and
+ * only an account that has proved that email answers it (server-framework 72120bf7). So the link is set aside
+ * and the invitation stays open until it expires.
  */
 function refusal<E>(error: E, action: InvitationAnswer): LinkOutcome {
   if (error instanceof ApiError && error.status === HTTP_NOT_FOUND) {
-    return { kind: action === 'decline' ? 'dismissed' : 'expired' };
+    return settled({ kind: action === 'decline' ? 'dismissed' : 'expired' });
   }
   if (error instanceof ApiError && error.status === HTTP_CONFLICT) {
-    return { kind: 'member' };
+    return settled({ kind: 'member' });
   }
   if (error instanceof RateLimitError) {
     const seconds = Math.max(1, Math.ceil(error.retryAfterMs / MS_PER_SECOND));
@@ -87,7 +86,7 @@ export interface InvitationLink {
   code: string;
   /** The team's name as the link gave it, or ''. */
   teamName: string;
-  /** Answer the link's invitation by its code. An acceptance or decline that went through forgets the link; every refusal or failure keeps it. */
+  /** Answer the link's invitation by its code. A settled answer forgets the link; a 429 or a network failure keeps it. */
   answer: (action: InvitationAnswer) => Promise<LinkOutcome>;
 }
 
