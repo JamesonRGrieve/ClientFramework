@@ -34,12 +34,25 @@ export function recordError(status: number, message: string): ApiError {
   return new ApiError(status, { message });
 }
 
-/** A request the framework's validation refuses: 422 with its envelope. */
-export function validationError(message: string, field?: string): ApiError {
+/** Where a refused value came from, the first part of a validation error's `loc`. */
+export type ValueSource = 'body' | 'query' | 'path';
+
+/**
+ * A request the framework's validation refuses: 422 with its envelope, one error
+ * `{ type, loc, msg }` whose `loc` is the source then the field (`['body', 'name']`,
+ * `['query', 'offset']`), as server-framework's `field_error` answers a check made by hand. `type`
+ * is Pydantic's: `value_error` for a refused value, `missing` for an absent one.
+ */
+export function validationError(
+  message: string,
+  field?: string,
+  source: ValueSource = 'body',
+  type: 'value_error' | 'missing' = 'value_error',
+): ApiError {
   return new ApiError(STATUS.UNPROCESSABLE, {
     message: 'Validation error',
     code: 'validation_error',
-    errors: [{ loc: field === undefined ? [] : [field], msg: message }],
+    errors: [{ type, loc: field === undefined ? [source] : [source, field], msg: message }],
   });
 }
 

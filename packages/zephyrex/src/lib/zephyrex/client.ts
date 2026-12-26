@@ -60,10 +60,36 @@ export type IntegrityCode = 'conflict' | 'invalid_reference' | 'missing_field' |
 const IntegrityCodeSchema = z.enum(['conflict', 'invalid_reference', 'missing_field', 'still_referenced']);
 
 /**
+ * One reason a request failed validation (a 422): where, as FastAPI writes it (`['body', 'email']`,
+ * `['query', 'cursor']`, `['path', 'id']`), and why. Only these two are read: the server's entry
+ * can carry the value sent, which is never kept.
+ */
+export interface ValidationFailure {
+  loc: readonly (string | number)[];
+  msg: string;
+}
+
+const ValidationFailureSchema = z.object({
+  loc: z.array(z.union([z.string(), z.number()])).catch([]),
+  msg: z.string(),
+});
+
+/** A 422's reasons, read leniently: a list that isn't readable is none. */
+const ValidationFailuresSchema = z.array(ValidationFailureSchema).optional().catch(undefined);
+
+/** The message the server puts over a 422's reasons. */
+const VALIDATION_MESSAGE = 'Validation error';
+
+/** FastAPI's own 422 (its detail the list of reasons alone), read as the server's envelope. */
+const FASTAPI_REFUSAL = { message: VALIDATION_MESSAGE, failed: undefined, code: undefined, fields: undefined };
+
+/**
  * The server's error body: a message, or a message with the rules a refused value broke, or a
- * refused write's code and the columns it names, or a refused filter's `error` (a field that can't
- * be filtered, an operator its type doesn't take, a value outside its choices). Some refusals
- * (include_deleted's 403) send the message alone as the whole body, a bare JSON string.
+ * refused write's code and the columns it names, or a failed validation's reasons (`errors`, each
+ * `{ loc, msg }`, under "Validation error"; FastAPI's own refusal sends the list as the whole
+ * detail), or a refused filter's `error` (a field that can't be filtered, an operator its type
+ * doesn't take, a value outside its choices). Some refusals (include_deleted's 403) send the
+ * message alone as the whole body, a bare JSON string.
  */
 const ErrorBodySchema = z.union([
   z.string(),
@@ -76,8 +102,10 @@ const ErrorBodySchema = z.union([
         // Read leniently: a code this client doesn't know is simply none.
         code: IntegrityCodeSchema.optional().catch(undefined),
         fields: z.array(z.string()).optional(),
+        errors: ValidationFailuresSchema,
       }),
       z.object({ error: z.string() }).transform(({ error }) => error),
+      z.array(ValidationFailureSchema).transform((errors) => ({ ...FASTAPI_REFUSAL, errors })),
     ]),
   }),
 ]);
@@ -87,6 +115,24 @@ interface ErrorDetail {
   failed: readonly string[];
   code: IntegrityCode | null;
   fields: readonly string[];
+  errors: readonly ValidationFailure[];
+}
+
+/** Where a request's value came from, the first part of a `loc`; a person needs only the field. */
+const LOCATION_SOURCES: ReadonlySet<string | number> = new Set(['body', 'query', 'path', 'header', 'cookie']);
+
+/** One reason as a person reads it: the field it names, then why (`email: Field required`). */
+function reasonText({ loc, msg }: ValidationFailure): string {
+  const field = (LOCATION_SOURCES.has(loc[0] ?? '') ? loc.slice(1) : loc).join('.');
+  return field === '' ? msg : `${field}: ${msg}`;
+}
+
+/**
+ * The message to show: a failed validation's reasons, since its message ("Validation error") says
+ * only that it failed; otherwise the server's message.
+ */
+function shownMessage(message: string, errors: readonly ValidationFailure[]): string {
+  return errors.length === 0 ? message : errors.map(reasonText).join('; ');
 }
 
 /**
@@ -95,7 +141,7 @@ interface ErrorDetail {
  * `{"error": …}`), or an empty one, says nothing a person can read, so the message names the status.
  */
 function errorDetail(status: number, body: string): ErrorDetail {
-  const said = (detail: string): ErrorDetail => ({ detail, failed: [], code: null, fields: [] });
+  const said = (detail: string): ErrorDetail => ({ detail, failed: [], code: null, fields: [], errors: [] });
   const unreadable = said(`The server answered ${String(status)}`);
   if (body.trim() === '') {
     return unreadable;
@@ -109,9 +155,17 @@ function errorDetail(status: number, body: string): ErrorDetail {
       return said(parsed.data);
     }
     const { detail } = parsed.data;
-    return typeof detail === 'string'
-      ? said(detail)
-      : { detail: detail.message, failed: detail.failed ?? [], code: detail.code ?? null, fields: detail.fields ?? [] };
+    if (typeof detail === 'string') {
+      return said(detail);
+    }
+    const errors = detail.errors ?? [];
+    return {
+      detail: shownMessage(detail.message, errors),
+      failed: detail.failed ?? [],
+      code: detail.code ?? null,
+      fields: detail.fields ?? [],
+      errors,
+    };
   } catch {
     // Not JSON: the body is the message.
   }
@@ -129,7 +183,9 @@ const STILL_REFERENCED = 'This is still in use elsewhere, so it can’t be delet
 
 /**
  * A non-2xx answer. Its message is the server's `detail`, fit to show the user; `failed` names the
- * rules a refused value broke (e.g. the password policy's), when the server listed them.
+ * rules a refused value broke (e.g. the password policy's), when the server listed them. A failed
+ * validation (422) carries its reasons in `errors`, each where and why, and its message is those
+ * reasons (`email: Field required`), not the bare "Validation error" over them.
  *
  * A write the database refused carries its `code` and the columns it names in `fields` (none when
  * the database didn't say). `fieldErrors` turns a unique clash (`conflict`) or a missing value
@@ -145,10 +201,11 @@ export class ApiError extends Error {
   readonly failed: readonly string[];
   readonly code: IntegrityCode | null;
   readonly fields: readonly string[];
+  readonly errors: readonly ValidationFailure[];
   readonly fieldErrors: Readonly<Record<string, string>>;
 
   constructor(status: number, body: string) {
-    const { detail, failed, code, fields } = errorDetail(status, body);
+    const { detail, failed, code, fields, errors } = errorDetail(status, body);
     super(code === 'still_referenced' ? STILL_REFERENCED : detail);
     this.name = 'ApiError';
     this.status = status;
@@ -156,6 +213,7 @@ export class ApiError extends Error {
     this.failed = failed;
     this.code = code;
     this.fields = fields;
+    this.errors = errors;
     const problem = code === null ? undefined : FIELD_PROBLEMS[code];
     this.fieldErrors = Object.fromEntries(problem === undefined ? [] : fields.map((field) => [field, problem]));
   }
@@ -189,8 +247,23 @@ export class StaleWriteError extends ApiError {
 const PAYMENT_REQUIRED = 402;
 const UNAUTHORIZED = 401;
 const BAD_REQUEST = 400;
-/** Query keys that fix the order or position of a list, which keyset paging refuses (a 400). */
+const UNPROCESSABLE = 422;
+/** Query keys that fix the order or position of a list, which keyset paging refuses. */
 const OFFSET_ONLY_PARAMS = ['offset', 'page', 'sort_by', 'sort_order'];
+
+/**
+ * The server refused a list's cursor: a 422 naming `['query', 'cursor']`, or a 400 (a server from
+ * before validation answered 422, or one that doesn't know the parameter).
+ */
+function refusesCursor(error: unknown): boolean {
+  if (!(error instanceof ApiError)) {
+    return false;
+  }
+  return (
+    error.status === BAD_REQUEST ||
+    (error.status === UNPROCESSABLE && error.errors.some(({ loc }) => loc[0] === 'query' && loc[1] === 'cursor'))
+  );
+}
 
 const PaymentRequiredBodySchema = z.object({
   detail: z.object({
@@ -399,8 +472,8 @@ export class ZephyrexClient {
    * Pages are read by keyset (`cursor=`, then each page's `pagination.next_cursor`, echoed as given,
    * never built or parsed), so a deep page costs what the first does; rows then come in id order.
    * A query that sets its own order or position (`sort_by`, `sort_order`, `offset`, `page`) is read
-   * by `offset`/`limit` instead, and so is a server that refuses the cursor (400 on the first page)
-   * or gives none. `params` is the rest of each page's query.
+   * by `offset`/`limit` instead, and so is a server that refuses the cursor on the first page (422
+   * naming `['query', 'cursor']`, or 400) or gives none. `params` is the rest of each page's query.
    */
   async list<T>(
     path: string,
@@ -440,7 +513,7 @@ export class ZephyrexClient {
     try {
       return await from('', 0, 0);
     } catch (error) {
-      if (error instanceof ApiError && error.status === BAD_REQUEST) {
+      if (refusesCursor(error)) {
         return from(null, 0, 0);
       }
       throw error;

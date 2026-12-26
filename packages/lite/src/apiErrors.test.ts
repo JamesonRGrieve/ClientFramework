@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, apiErrorResponse, logUnexpected, setErrorReporter } from './apiErrors';
+import { ApiError, apiErrorResponse, logUnexpected, setErrorReporter, validationError } from './apiErrors';
 
 describe('apiErrorResponse', () => {
   it('returns an ApiError as { detail } with its status', async () => {
@@ -42,6 +42,23 @@ describe('apiErrorResponse', () => {
   it('passes FastAPI’s request-validation list through as it is', async () => {
     const detail = [{ type: 'dict_type', loc: ['body'], msg: 'Input should be a valid dictionary', input: [1] }];
     await expect(apiErrorResponse(new ApiError(422, detail)).json()).resolves.toEqual({ detail });
+  });
+});
+
+describe('validationError', () => {
+  it('answers as server-framework’s field_error: 422, the envelope, the source then the field in loc', () => {
+    expect(validationError('name is required', 'name', 'body', 'missing')).toMatchObject({
+      status: 422,
+      detail: {
+        message: 'Validation error',
+        code: 'validation_error',
+        errors: [{ type: 'missing', loc: ['body', 'name'], msg: 'name is required' }],
+      },
+    });
+    expect(validationError('offset must be a whole number', 'offset', 'query').detail).toMatchObject({
+      errors: [{ type: 'value_error', loc: ['query', 'offset'] }],
+    });
+    expect(validationError('A note object is required').detail).toMatchObject({ errors: [{ loc: ['body'] }] });
   });
 });
 

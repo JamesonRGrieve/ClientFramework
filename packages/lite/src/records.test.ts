@@ -230,7 +230,7 @@ describe('collectionRoutes and recordRoutes', () => {
       );
       expect(response.status).toBe(422);
       await expect(response.json()).resolves.toMatchObject({
-        detail: { code: 'validation_error', errors: [{ loc: ['updated_at__after'] }] },
+        detail: { code: 'validation_error', errors: [{ type: 'value_error', loc: ['query', 'updated_at__after'] }] },
       });
     });
   });
@@ -306,7 +306,7 @@ describe('parseBody', () => {
     expect(refused?.detail).toMatchObject({
       message: 'Validation error',
       code: 'validation_error',
-      errors: [{ loc: ['name'] }],
+      errors: [{ type: 'value_error', loc: ['name'] }],
     });
   });
 });

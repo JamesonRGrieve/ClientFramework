@@ -53,15 +53,17 @@ describe('readJsonObject', () => {
       cases.map(async ([body]) => refusal(readJsonObject(new Request(ORIGIN, { method: 'POST', body })))),
     );
     expect(errors.map((error) => [error.status, error.detail])).toEqual(
-      cases.map(([, input]) => [
+      cases.map(() => [
         422,
-        [{ type: 'dict_type', loc: ['body'], msg: 'Input should be a valid dictionary', input }],
+        [{ type: 'dict_type', loc: ['body'], msg: 'Input should be a valid dictionary' }],
       ]),
     );
     const empty = await refusal(readJsonObject(new Request(ORIGIN, { method: 'POST', body: '' })));
     expect(empty.detail).toEqual([
-      { type: 'missing', loc: ['body'], msg: 'Field required', input: null, ctx: { error: 'Field required' } },
+      { type: 'missing', loc: ['body'], msg: 'Field required' },
     ]);
+    // The value sent is never echoed back, as the framework strips it.
+    expect(JSON.stringify(errors.map((error) => error.detail))).not.toContain('input');
   });
 
   it('refuses a body that is not JSON with 400, as the framework does', async () => {

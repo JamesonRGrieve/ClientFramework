@@ -25,6 +25,7 @@ export {
   recordError,
   setErrorReporter,
   validationError,
+  type ValueSource,
 } from './apiErrors';
 export { type Column, type Columns, columnsOf, type FieldValue, fieldsOf, jsonList, jsonObject, plain } from './columns';
 export { entityTag, evaluateIfMatch, type IfMatchResult, nextUpdateStamp } from './conditionalRequest';

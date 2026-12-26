@@ -38,6 +38,9 @@ const UPDATED = '2026-10-03T09:14:02.000317';
 const SEEN = { created_at: CREATED, updated_at: UPDATED };
 const TEAM_PATH = '/v1/team/t1';
 const HTTP_TOO_MANY = 429;
+/** server-framework's 422 for a failed validation, with these reasons. */
+const validationBody = (errors: { type: string; loc: (string | number)[]; msg: string }[]): string =>
+  JSON.stringify({ detail: { message: 'Validation error', code: 'validation_error', errors } });
 const HTTP_SERVER_ERROR = 500;
 /** What a 500 with no readable body says. */
 const UNREADABLE_500 = 'The server answered 500';
@@ -320,6 +323,28 @@ describe('ZephyrexClient', () => {
       ]);
     });
 
+    it('falls back to offset when the server answers 422 for the cursor', async () => {
+      const body = validationBody([{ type: 'value_error', loc: ['query', 'cursor'], msg: 'Invalid cursor' }]);
+      const refused = new Response(body, { status: HTTP_UNPROCESSABLE });
+      const fetchMock = reply(refused, page([{ id: 'a' }], false));
+      await expect(client().list(ROUTE, 'keys', Row)).resolves.toEqual([{ id: 'a' }]);
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+        `${BASE}${ROUTE}?cursor=&limit=${LIST_PAGE_SIZE}`,
+        `${BASE}${ROUTE}?offset=0&limit=${LIST_PAGE_SIZE}`,
+      ]);
+    });
+
+    it('throws a 422 that names another parameter, without a second request', async () => {
+      const body = validationBody([{ type: 'value_error', loc: ['query', 'team_id'], msg: 'Unknown team' }]);
+      const refused = new Response(body, { status: HTTP_UNPROCESSABLE });
+      const fetchMock = reply(refused);
+      await expect(client().list(ROUTE, 'keys', Row)).rejects.toMatchObject({
+        status: HTTP_UNPROCESSABLE,
+        message: 'team_id: Unknown team',
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
     it('rejects rows that do not match the schema', async () => {
       reply(page([{ id: 'a' }]));
       await expect(client().list(ROUTE, 'keys', z.object({ name: z.string() }))).rejects.toThrow(z.ZodError);
@@ -521,8 +546,32 @@ describe('ApiError', () => {
       detail: [{ type: 'string_too_short', loc: ['body', 'password'], msg: 'Too short', input: 'hunter2' }],
     });
     const refused = new ApiError(HTTP_UNPROCESSABLE, echoed);
+    expect(refused).toMatchObject({
+      message: 'password: Too short',
+      errors: [{ loc: ['body', 'password'], msg: 'Too short' }],
+    });
     expect(refused).not.toHaveProperty('body');
     expect(JSON.stringify({ ...refused, message: refused.message })).not.toContain('hunter2');
+  });
+
+  it('shows a failed validation’s reasons, not the bare "Validation error" over them', () => {
+    const refused = new ApiError(
+      HTTP_UNPROCESSABLE,
+      validationBody([
+        { type: 'missing', loc: ['body', 'team_id'], msg: 'Team ID is required' },
+        { type: 'value_error', loc: ['body', 'items', 0, 'name'], msg: 'Too long' },
+        { type: 'value_error', loc: [], msg: 'Give exactly one of email or phone' },
+      ]),
+    );
+    expect(refused).toMatchObject({
+      status: HTTP_UNPROCESSABLE,
+      message: 'team_id: Team ID is required; items.0.name: Too long; Give exactly one of email or phone',
+      code: null,
+      fieldErrors: {},
+    });
+    expect(refused.errors.map(({ loc }) => loc)).toEqual([['body', 'team_id'], ['body', 'items', 0, 'name'], []]);
+    // An envelope without reasons keeps its message.
+    expect(new ApiError(HTTP_UNPROCESSABLE, validationBody([]))).toMatchObject({ message: 'Validation error', errors: [] });
   });
 
   it('reads a refused filter’s error as the message, so a list shows why it was refused', () => {

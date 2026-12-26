@@ -116,14 +116,20 @@ export function parseBody<T>(schema: z.ZodType<T>, envelope: object, resource: s
   const body = (resource in envelope ? Reflect.get(envelope, resource) : envelope) as
     object | string | number | boolean | null;
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    throw validationError(`A ${resource} object is required`, resource);
+    throw validationError(`A ${resource} object is required`);
   }
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
     throw new ApiError(STATUS.UNPROCESSABLE, {
       message: 'Validation error',
       code: 'validation_error',
-      errors: parsed.error.issues.map((issue) => ({ loc: issue.path.map(String), msg: issue.message })),
+      // A model's errors name the field alone, as Pydantic's do when the framework validates the
+      // record it took out of the body; `value_error` stands for Pydantic's finer types.
+      errors: parsed.error.issues.map((issue) => ({
+        type: 'value_error',
+        loc: issue.path.map(String),
+        msg: issue.message,
+      })),
     });
   }
   return parsed.data;
@@ -143,7 +149,7 @@ function listWindow(request: NextRequest): { offset: number; limit: number } {
     }
     const value = Number(raw);
     if (!Number.isInteger(value) || value < 0) {
-      throw validationError(`${name} must be a whole number`, name);
+      throw validationError(`${name} must be a whole number`, name, 'query');
     }
     return value;
   };
@@ -221,7 +227,7 @@ function changedAfter(request: NextRequest): number | null {
   }
   const after = stampMicros(raw);
   if (after === null) {
-    throw validationError(`${CHANGED_SINCE} must be a datetime`, CHANGED_SINCE);
+    throw validationError(`${CHANGED_SINCE} must be a datetime`, CHANGED_SINCE, 'query');
   }
   return after;
 }

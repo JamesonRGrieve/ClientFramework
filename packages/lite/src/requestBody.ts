@@ -69,19 +69,20 @@ async function readCapped(request: Request): Promise<string> {
  * Parses a JSON request body into an object, refused as the SaaS server refuses it (probed against
  * server-framework, 2026-11-20): malformed JSON is `400` with the framework's string; JSON that
  * isn't an object is `422` with FastAPI's `dict_type` error; no body is FastAPI's `missing` 422; a
- * body over the cap is `413`.
+ * body over the cap is `413`. The 422s carry each error's `type`, `loc` and `msg` only, never the
+ * value sent (`input`) or `ctx`, which the framework strips (redacted_validation_errors).
  */
 export async function readJsonObject(request: Request): Promise<object> {
   const text = await readCapped(request);
   if (text.trim() === '') {
     throw new ApiError(STATUS.UNPROCESSABLE, [
-      { type: 'missing', loc: ['body'], msg: 'Field required', input: null, ctx: { error: 'Field required' } },
+      { type: 'missing', loc: ['body'], msg: 'Field required' },
     ]);
   }
   const body = parseJson(text);
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
     throw new ApiError(STATUS.UNPROCESSABLE, [
-      { type: 'dict_type', loc: ['body'], msg: 'Input should be a valid dictionary', input: body },
+      { type: 'dict_type', loc: ['body'], msg: 'Input should be a valid dictionary' },
     ]);
   }
   return body;
@@ -90,7 +91,7 @@ export async function readJsonObject(request: Request): Promise<object> {
 export function requiredString(body: object, key: string): string {
   const value = Reflect.get(body, key) as Json | undefined;
   if (typeof value !== 'string' || value === '') {
-    throw validationError(`${key} is required`, key);
+    throw validationError(`${key} is required`, key, 'body', value === undefined ? 'missing' : 'value_error');
   }
   return value;
 }
