@@ -46,12 +46,15 @@ const followLink = async (session?: string): Promise<string | null> => {
     request.cookies.set('zx_session', session);
   }
   const { response } = await middleware(request);
-  for (const { name, value } of response?.cookies.getAll() ?? []) {
+  for (const { name, value } of response.cookies.getAll()) {
     document.cookie = `${name}=${encodeURIComponent(value)}; path=/`;
   }
-  const location = response?.headers.get('location') ?? null;
+  const location = response.headers.get('location');
   return location === null ? null : new URL(location).pathname;
 };
+
+/** The JSON a request was sent with; undefined when it had no text body. */
+const sentJson = (init?: RequestInit): unknown => (typeof init?.body === 'string' ? JSON.parse(init.body) : undefined);
 
 /** The server answering the code with `status`; every other read gets an empty body. What the code was sent with. */
 const serving = (status: number, body: object): RequestInit[] => {
@@ -96,7 +99,7 @@ describe('an invite link’s code, from the link to the answer', () => {
     const sent = serving(HTTP_OK, JOINED);
     const { code, outcome } = await answerOnAccountPage('accept');
     expect(code).toBe(CODE);
-    expect(JSON.parse(String(sent[0]?.body))).toEqual({ invitation_code: CODE, action: 'accept' });
+    expect(sentJson(sent[0])).toEqual({ invitation_code: CODE, action: 'accept' });
     expect(outcome.kind).toBe('joined');
     expect(cookie(INVITATION_COOKIE)).toBeUndefined();
   });
@@ -108,7 +111,7 @@ describe('an invite link’s code, from the link to the answer', () => {
     const sent = serving(HTTP_OK, {});
     const { code, outcome } = await answerOnAccountPage('decline');
     expect(code).toBe(CODE);
-    expect(JSON.parse(String(sent[0]?.body))).toEqual({ invitation_code: CODE, action: 'decline' });
+    expect(sentJson(sent[0])).toEqual({ invitation_code: CODE, action: 'decline' });
     expect(outcome.kind).toBe('declined');
     expect(cookie(INVITATION_COOKIE)).toBeUndefined();
   });
