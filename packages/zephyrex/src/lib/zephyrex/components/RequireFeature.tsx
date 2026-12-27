@@ -33,7 +33,7 @@ export function UpgradePrompt({
     return (
       <p role='note' aria-label='Upgrade' className='text-sm text-muted-foreground'>
         Part of a paid plan.{' '}
-        <Link href={subscribe} className='font-medium text-primary hover:underline'>
+        <Link href={subscribe} className='font-medium text-primary-text hover:underline'>
           See plans
         </Link>
       </p>

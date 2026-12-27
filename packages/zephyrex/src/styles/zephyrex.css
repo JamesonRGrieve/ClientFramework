@@ -28,6 +28,7 @@
   --color-foreground: hsl(var(--foreground));
   --color-primary: hsl(var(--primary));
   --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-primary-text: hsl(var(--primary-text));
   --color-secondary: hsl(var(--secondary));
   --color-secondary-foreground: hsl(var(--secondary-foreground));
   --color-destructive: hsl(var(--destructive));
@@ -280,6 +281,8 @@
     --popover-foreground: 262.1 95% 4%;
     --primary: 262.1 88.3% 57.8%;
     --primary-foreground: 0 0% 100%;
+    /* Primary as text (links): 48%, as 57.8% is 4.48:1 on the card; 4.5:1 on the page and the card. */
+    --primary-text: 262.1 88.3% 48%;
     --secondary: 262.1 28% 70%;
     --secondary-foreground: 0 0% 0%;
     --muted: 224.1 28% 85%;
@@ -332,6 +335,8 @@
     --popover-foreground: 262.1 5% 90%;
     --primary: 262.1 88.3% 57.8%;
     --primary-foreground: 0 0% 100%;
+    /* Primary as text (links): 72%, as 57.8% is 3.4:1 on this page; 4.5:1 on the page and the card. */
+    --primary-text: 262.1 88.3% 72%;
     --secondary: 262.1 28% 10%;
     --secondary-foreground: 0 0% 100%;
     --muted: 224.1 28% 15%;
@@ -387,6 +392,8 @@
     /* 40%, not the dark theme's 57.8%: the light page needs 3:1 for a primary control and 4.5:1 for white text on it. */
     --primary: 0 0% 40%;
     --primary-foreground: 0 0% 100%;
+    /* Primary as text (links): the primary itself already reaches 4.5:1 on the page and the card. */
+    --primary-text: 0 0% 40%;
     --secondary: 0 0% 70%;
     --secondary-foreground: 0 0% 0%;
     --muted: 0 0% 85%;
@@ -425,6 +432,8 @@
     --popover-foreground: 0 0% 90%;
     --primary: 0 0% 57.8%;
     --primary-foreground: 0 0% 100%;
+    /* Primary as text (links): the primary itself already reaches 4.5:1 on the page and the card. */
+    --primary-text: 0 0% 57.8%;
     --secondary: 0 0% 10%;
     --secondary-foreground: 0 0% 100%;
     --muted: 0 0% 15%;

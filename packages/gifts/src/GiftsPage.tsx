@@ -53,7 +53,7 @@ function ShopSearch({ query }: { query: string }): ReactNode {
     return (
       <button
         type='button'
-        className='justify-self-start whitespace-nowrap text-sm font-medium text-primary underline-offset-4 hover:underline'
+        className='justify-self-start whitespace-nowrap text-sm font-medium text-primary-text underline-offset-4 hover:underline'
         onClick={() => setAsked(true)}
         aria-label={`Find it at the shop: ${query}`}
       >

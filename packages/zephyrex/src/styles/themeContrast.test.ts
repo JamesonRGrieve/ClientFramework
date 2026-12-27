@@ -59,6 +59,17 @@ describe('theme contrast for controls', () => {
     expect(contrast(tokens.get('primary') ?? '', background)).toBeGreaterThanOrEqual(NON_TEXT);
   });
 
+  it.each(THEMES)('%s: primary as text (a link) reads on the page and on a card', (theme) => {
+    const tokens = tokensOf(theme);
+    const text = tokens.get('primary-text') ?? '';
+    expect(text).not.toBe('');
+    for (const surface of ['background', 'card']) {
+      const colour = tokens.get(surface) ?? '';
+      expect(colour).not.toBe('');
+      expect(contrast(text, colour)).toBeGreaterThanOrEqual(TEXT);
+    }
+  });
+
   it.each(THEMES)('%s: each person colour carries its initials and stands out from the page', (theme) => {
     const tokens = tokensOf(theme);
     const background = tokens.get('background') ?? '';

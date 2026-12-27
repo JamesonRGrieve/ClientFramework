@@ -177,7 +177,7 @@ function Tonight({ list, nameOf }: { list: WatchList; nameOf: NameOf }): ReactNo
           style={{ backgroundImage: `url(${JSON.stringify(backdrop)})` }}
         />
       )}
-      <h2 className='text-xs font-semibold uppercase tracking-wide text-primary'>Tonight’s pick</h2>
+      <h2 className='text-xs font-semibold uppercase tracking-wide text-primary-text'>Tonight’s pick</h2>
       {pick.error !== undefined && <Problem problem={pick.error.message} />}
       {pick.data !== undefined && title === null && (
         <p className='mt-2 max-w-prose text-sm text-muted-foreground'>
@@ -559,7 +559,7 @@ function FirstList({ start }: { start: ReactNode }): ReactNode {
         <ol className='grid gap-4 sm:grid-cols-3'>
           {STEPS.map((step, index) => (
             <li key={step.title} className='flex gap-3'>
-              <span className='inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary'>
+              <span className='inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary-text'>
                 {String(index + 1)}
               </span>
               <div className='grid gap-0.5'>

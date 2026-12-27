@@ -771,7 +771,7 @@ function FindATime({ people, nameOf }: { people: readonly CalendarPerson[]; name
                       className='flex items-center justify-between gap-3 rounded-md border bg-muted/20 px-3 py-1.5 text-sm tabular-nums hover:border-primary/60 aria-pressed:border-primary aria-pressed:bg-primary/10 sm:w-full'
                     >
                       {timeOf(slot.start)} – {timeOf(slot.end)}
-                      <span className='hidden text-xs text-primary sm:inline'>Book</span>
+                      <span className='hidden text-xs text-primary-text sm:inline'>Book</span>
                     </button>
                   </li>
                 ))}
