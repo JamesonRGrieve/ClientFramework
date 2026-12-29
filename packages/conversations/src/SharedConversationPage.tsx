@@ -107,7 +107,7 @@ export function SharedConversationPage(): ReactElement {
                     <p className='text-sm italic text-muted-foreground'>Edited after it was shared, so not shown.</p>
                   ) : (
                     <div className='min-w-0 wrap-anywhere [&_p]:my-1'>
-                      <MarkdownBlock content={message.content} />
+                      <MarkdownBlock content={message.content} ownMediaOnly />
                     </div>
                   )}
                 </li>

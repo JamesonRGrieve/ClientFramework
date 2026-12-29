@@ -40,4 +40,28 @@ describe('MarkdownBlock', () => {
     }
     expect(screen.getByRole('heading', { name: 'Next section' })).toBeInTheDocument();
   });
+
+  it('loads nothing from another host when told to: a remote image and a video stay links', () => {
+    const { container } = render(
+      <MarkdownBlock
+        ownMediaOnly
+        content={'![tracker](https://evil.example/pixel.png)\n\n[Watch](https://www.youtube.com/watch?v=dQw4w9WgXcQ)'}
+      />,
+    );
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('iframe')).toBeNull();
+    expect(screen.getByRole('link', { name: /tracker \(image on another site, not loaded\)/ })).toHaveAttribute(
+      'href',
+      'https://evil.example/pixel.png',
+    );
+    expect(screen.getByRole('link', { name: 'Watch' })).toHaveAttribute(
+      'href',
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    );
+  });
+
+  it('still shows the app’s own images when told to load nothing from another host', () => {
+    const { container } = render(<MarkdownBlock ownMediaOnly content='![chart](/v1/artifact/a1/file)' />);
+    expect(container.querySelector('img')).toHaveAttribute('alt', 'chart');
+  });
 });

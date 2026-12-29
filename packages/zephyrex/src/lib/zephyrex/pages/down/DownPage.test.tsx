@@ -38,6 +38,7 @@ describe('DownPage', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     document.cookie = 'href=; max-age=0; path=/';
   });
 
@@ -66,5 +67,25 @@ describe('DownPage', () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(assign).toHaveBeenCalledWith(WANTED);
+  });
+
+  it('takes a fragment out of its own address at once, and gives it back to the page asked for', async () => {
+    const replaceState = vi.spyOn(window.history, 'replaceState');
+    vi.stubGlobal('location', {
+      ...window.location,
+      href: 'http://localhost/down#secret',
+      hash: '#secret',
+      pathname: '/down',
+      search: '',
+      assign,
+    });
+    vi.stubGlobal('fetch', answering(WANTED));
+    renderDown();
+    expect(replaceState).toHaveBeenCalledWith(window.history.state, '', '/down');
+    await act(async () => {
+      screen.getByRole('button', { name: 'Try now' }).click();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(assign).toHaveBeenCalledWith(`${WANTED}#secret`);
   });
 });

@@ -6,9 +6,11 @@ export interface ImageProps {
   src?: string;
   alt?: string;
   className?: string;
+  /** Show a remote image as a link to it instead of loading it (MarkdownBlock's `ownMediaOnly`). */
+  ownOnly?: boolean;
 }
 
-export default function MarkdownImage({ src, alt, className, ...props }: ImageProps): ReactNode {
+export default function MarkdownImage({ src, alt, className, ownOnly = false, ...props }: ImageProps): ReactNode {
   if (src === undefined || src === '') {
     return null;
   }
@@ -17,6 +19,13 @@ export default function MarkdownImage({ src, alt, className, ...props }: ImagePr
   // anything remote is shown as-is rather than proxied, so it needs no remotePatterns, and with no
   // Referer, so a host that blocks hotlinking (a fandom or wiki image) still serves it.
   const sameOrigin = src.startsWith('/') && !src.startsWith('//');
+  if (ownOnly && !sameOrigin) {
+    return (
+      <a href={src} className='underline hover:no-underline' target='_blank' rel='noopener noreferrer'>
+        {alt === undefined || alt === '' ? 'An image' : alt} (image on another site, not loaded)
+      </a>
+    );
+  }
 
   return (
     <div className={`relative w-full h-80 ${className ?? ''}`} {...props}>

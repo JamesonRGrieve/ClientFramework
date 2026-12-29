@@ -13,11 +13,20 @@ const getYoutubeId = (url: string): string | null => {
   return id?.length === YOUTUBE_ID_LENGTH ? id : null;
 };
 
-type MarkdownLinkProps = React.AnchorHTMLAttributes<HTMLAnchorElement>;
+type MarkdownLinkProps = React.AnchorHTMLAttributes<HTMLAnchorElement> & {
+  /** False: a YouTube link stays a link rather than loading YouTube's player. Default true. */
+  embed?: boolean;
+};
 
-export default function MarkdownLink({ children, href, className, ...props }: MarkdownLinkProps): ReactNode {
+export default function MarkdownLink({
+  children,
+  href,
+  className,
+  embed = true,
+  ...props
+}: MarkdownLinkProps): ReactNode {
   const isExternal = href !== undefined && href !== '' && !href.startsWith('#');
-  const youtubeId = href === undefined ? null : getYoutubeId(href);
+  const youtubeId = href === undefined || !embed ? null : getYoutubeId(href);
   if (youtubeId !== null) {
     return (
       <div className='w-96'>

@@ -3,7 +3,7 @@
 
 import { safeRedirectPath } from '@zephyrex/auth/lib/redirect';
 import { getCookie } from 'cookies-next/client';
-import { type ReactNode, useCallback } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef } from 'react';
 import { SidebarPage } from '../../../../components/appwrapper/src/SidebarPage';
 import { Button } from '../../../../components/ui/button';
 import { RetryRing } from '../../../../components/ui/retry-ring';
@@ -24,17 +24,27 @@ const interruptedPage = (): string => {
 /**
  * The page the auth middleware sends a visitor to while the API is down. Every 10 s it asks again
  * for the page they wanted; while the middleware still answers with this page the server is still
- * down and the count starts again, and once the page answers it goes there. An app mounts it with
+ * down and the count starts again, and once the page answers it goes there, with the fragment the
+ * visitor came with (kept out of this page's address). An app mounts it with
  * `export { DownPage as default } from 'zephyrex/pages/down'` at `app/down/page.tsx`.
  */
 export function DownPage(): ReactNode {
   const wanted = useBrowserValue(interruptedPage, HOME);
+  // A redirect keeps the address's fragment, which may hold a secret (a share link's token): it is
+  // taken out of this page's address at once, held here only, and given back to the page wanted.
+  const fragment = useRef('');
+  useEffect(() => {
+    if (window.location.hash !== '') {
+      fragment.current = window.location.hash;
+      window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}`);
+    }
+  }, []);
   const retry = useCallback(async (): Promise<void> => {
     const answer = await fetch(wanted, { cache: 'no-store', credentials: 'same-origin' });
     if (new URL(answer.url, window.location.href).pathname === DOWN_PATH) {
       throw new Error('The server is still down');
     }
-    window.location.assign(wanted);
+    window.location.assign(`${wanted}${fragment.current}`);
   }, [wanted]);
   const { secondsLeft, totalSeconds, retrying, retryNow } = useRetryCountdown(retry);
 

@@ -14,9 +14,20 @@ export interface MarkdownBlockProps {
   content: string;
   role?: string;
   createdAt?: string;
+  /**
+   * Load nothing from another host: a remote image is shown as a link to it, and a YouTube link stays
+   * a link. For pages anyone may open (a share link), where an image on a writer's own server would
+   * tell them who read it and when.
+   */
+  ownMediaOnly?: boolean;
 }
 
-export default function MarkdownBlock({ content, role, createdAt }: MarkdownBlockProps): ReactNode {
+export default function MarkdownBlock({
+  content,
+  role,
+  createdAt,
+  ownMediaOnly = false,
+}: MarkdownBlockProps): ReactNode {
   const renderMessage = (message: string): string => {
     return message
       ? message
@@ -69,7 +80,11 @@ export default function MarkdownBlock({ content, role, createdAt }: MarkdownBloc
                   return <p className='my-4'>{children}</p>;
                 },
                 a({ children, ...props }) {
-                  return <MarkdownLink {...props}>{children}</MarkdownLink>;
+                  return (
+                    <MarkdownLink {...props} embed={!ownMediaOnly}>
+                      {children}
+                    </MarkdownLink>
+                  );
                 },
                 // Lists keep a paragraph's space above and below, so a heading after one doesn't sit on it.
                 ul({ children }) {
@@ -103,6 +118,7 @@ export default function MarkdownBlock({ content, role, createdAt }: MarkdownBloc
                 img({ src, alt }) {
                   return (
                     <MarkdownImage
+                      ownOnly={ownMediaOnly}
                       {...(typeof src === 'string' ? { src } : {})}
                       {...(typeof alt === 'string' ? { alt } : {})}
                     />
