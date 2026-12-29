@@ -7,6 +7,7 @@ import { ListStatus } from 'zephyrex/ui/list-status';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { CopyButton } from 'zephyrex/ui/copy-button';
+import MarkdownBlock from 'zephyrex/components/markdown/MarkdownBlock';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
 import {
   type ConflictField,
@@ -171,7 +172,10 @@ function MessageItem({
       {editing ? (
         <MessageEditor message={message} onClose={() => setEditing(false)} />
       ) : (
-        <p className='whitespace-pre-wrap break-words'>{message.content}</p>
+        // Headings, lists and code boxes show as such, not as the marks that make them.
+        <div className='min-w-0 wrap-anywhere [&_p]:my-1'>
+          <MarkdownBlock content={message.content} />
+        </div>
       )}
       {!editing && (
         <div className='flex flex-wrap gap-1'>

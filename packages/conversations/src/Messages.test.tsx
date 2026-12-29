@@ -118,6 +118,24 @@ describe('Messages', () => {
     expect(within(theirs).queryByRole('button', { name: 'Delete' })).toBeNull();
   });
 
+  it('shows a message formatted, not as the marks that format it', async () => {
+    const user = userEvent.setup();
+    const view = renderConversations(<Messages conversationId='plans' viewerId={ME.id} ownerView />);
+    // userEvent reads `[` and `{` as keys, so the text is pasted.
+    await user.click(await view.findByLabelText('Message'));
+    await user.paste('**Ready** now\n\n- oil\n- coal');
+    await user.click(view.getByRole('button', { name: 'Send' }));
+    const strong = await view.findByText('Ready');
+    expect(strong.tagName).toBe('STRONG');
+    const item = strong.closest('li[id^="message-"]');
+    expect(item).not.toBeNull();
+    expect(within(item as HTMLElement).getAllByRole('listitem').map(({ textContent }) => textContent)).toEqual([
+      'oil',
+      'coal',
+    ]);
+    expect(view.queryByText(/\*\*Ready\*\*/)).toBeNull();
+  });
+
   it('sends a message, and a reply to the one chosen', async () => {
     const store = conversationsFixture();
     const user = userEvent.setup();

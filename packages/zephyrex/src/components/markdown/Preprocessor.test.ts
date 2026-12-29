@@ -36,7 +36,10 @@ describe('textToMarkdown', () => {
     expect(textToMarkdown(`${FENCE}\n'´'\n${FENCE}`)).toEqual([{ type: 'codeblock', content: "\n'´'\n" }]);
   });
 
-  it('says a block was left open', () => {
-    expect(() => textToMarkdown(`Text\n${FENCE}js\nopen`)).toThrow('Unterminated codeblock');
+  it('closes a block left open at the end of the text', () => {
+    expect(textToMarkdown(`Text\n${FENCE}js\nopen`)).toEqual([
+      { type: undefined, content: 'Text\n' },
+      { type: 'codeblock', content: 'js\nopen' },
+    ]);
   });
 });
