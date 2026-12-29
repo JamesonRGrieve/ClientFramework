@@ -41,12 +41,15 @@ export function SidebarMain({ children, ...props }: React.ComponentProps<typeof 
   );
 }
 
-/** The app's mark (`config.app.logo`, a placeholder when it has none) and name, the name hidden when collapsed. */
+/**
+ * The app's mark (`config.app.logo`, a placeholder when it has none) and name, the name hidden when collapsed.
+ * Centred in the menu's width with equal space on every side (operator, 2026-12-29, CFCapstone#30).
+ */
 export function SidebarLogo() {
   const { config } = useZephyrexConfig();
   const Logo = config.app.logo;
   return (
-    <div className='flex items-center gap-2 w-full px-2'>
+    <div className='flex items-center justify-center gap-2 w-full p-2'>
       {Logo === undefined ? (
         <div className='flex items-center justify-center rounded-lg aspect-square size-8 bg-sidebar-primary text-sidebar-primary-foreground flex-shrink-0'>
           <FaRobot className='size-4' />
@@ -56,7 +59,7 @@ export function SidebarLogo() {
           <Logo />
         </div>
       )}
-      <div className='text-sm leading-tight text-left w-full hidden md:block group-data-[collapsible=icon]:hidden'>
+      <div className='min-w-0 text-sm leading-tight text-center hidden md:block group-data-[collapsible=icon]:hidden'>
         <span className='font-semibold text-lg truncate block'>{config.app.brandName ?? config.app.name}</span>
       </div>
     </div>

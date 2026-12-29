@@ -14,6 +14,17 @@ describe('SidebarLogo', () => {
     expect(view.getByText('Test App')).toBeInTheDocument();
   });
 
+  it('centres the mark and name, with equal space on every side', () => {
+    const view = render(
+      <TestWrapper>
+        <SidebarLogo />
+      </TestWrapper>,
+    );
+    const row = view.getByText('Test App').closest('div.flex');
+    expect(row).toHaveClass('justify-center', 'p-2');
+    expect(view.getByText('Test App').parentElement).toHaveClass('text-center');
+  });
+
   it("shows the app's logo when it has one", () => {
     const view = render(
       <TestWrapper config={{ app: { name: 'Test App', logo: () => <svg data-testid='logo' /> } }}>
