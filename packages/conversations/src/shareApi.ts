@@ -37,7 +37,7 @@ const SharedSchema = z.object({
   expires_at: stamp,
   token: z.string(),
 });
-export type Shared = z.infer<typeof SharedSchema>;
+type Shared = z.infer<typeof SharedSchema>;
 
 const ShareStatusSchema = z.object({ shared_since: stamp });
 

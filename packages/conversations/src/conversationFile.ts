@@ -8,8 +8,8 @@ import { z } from 'zod';
 import { CONVERSATION_ENDPOINT, type Conversation, ConversationSchema } from './conversationsApi';
 import { titleSlug } from './display';
 
-export const CONVERSATION_FILE_FORMAT = 'zephyrex.conversation';
-export const CONVERSATION_FILE_VERSION = 1;
+const CONVERSATION_FILE_FORMAT = 'zephyrex.conversation';
+const CONVERSATION_FILE_VERSION = 1;
 export const IMPORT_ENDPOINT = `${CONVERSATION_ENDPOINT}/import`;
 
 const stamp = z.string().nullable().optional();

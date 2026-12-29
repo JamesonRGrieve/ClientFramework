@@ -31,7 +31,7 @@ const JSON_FILE = 'application/json';
 const SAVE_FAILURE = 'The conversation could not be saved as a file.';
 
 /** Saves `text` (of `type`) as a file called `name` through the browser's download. */
-export function download(text: string, name: string, type: string): void {
+function download(text: string, name: string, type: string): void {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const link = document.createElement('a');
   link.href = url;
