@@ -14,6 +14,7 @@ import { conversationTitle } from './display';
 import { Messages } from './Messages';
 import { Participants } from './Participants';
 import { CONVERSATIONS_PATH } from './routes';
+import { TranscriptActions } from './transcript';
 
 /** One conversation: its messages, who is in it, and (for a group chat) its details. */
 export function ConversationPage({ params }: { params: Record<string, string> }): ReactElement {
@@ -37,16 +38,18 @@ export function ConversationPage({ params }: { params: Record<string, string> })
   }
 
   const viewerOwns = user !== undefined && user.id === conversation.user_id;
+  const title = conversationTitle(conversation, seats, user?.id);
   return (
     <main className='mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-10'>
       <PageHeader
-        title={conversationTitle(conversation, seats, user?.id)}
+        title={title}
         back={{ href: CONVERSATIONS_PATH, label: 'Conversations' }}
         description={(conversation.description ?? '') === '' ? undefined : conversation.description}
       />
       <Card>
-        <CardHeader>
+        <CardHeader className='flex flex-row flex-wrap items-center justify-between gap-2 space-y-0'>
           <CardTitle>Messages</CardTitle>
+          <TranscriptActions conversationId={conversation.id} title={title} />
         </CardHeader>
         <CardContent>
           <Messages conversationId={conversation.id} viewerId={user?.id} ownerView={viewerOwns} />
