@@ -14,7 +14,7 @@ const CONVERSATION_TARGET = 'conversation';
 
 const optionalText = z.string().nullable().optional();
 
-export const LabelSchema = z.object({
+const LabelSchema = z.object({
   id: z.string(),
   name: z.string(),
   description: optionalText,
@@ -24,7 +24,7 @@ export const LabelSchema = z.object({
 });
 export type Label = z.infer<typeof LabelSchema>;
 
-export const LabelLinkSchema = z.object({
+const LabelLinkSchema = z.object({
   id: z.string(),
   label_id: z.string(),
   target_type: z.string(),
