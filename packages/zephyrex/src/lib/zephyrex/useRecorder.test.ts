@@ -124,6 +124,55 @@ describe('useRecorder', () => {
     expect(onRecorded).not.toHaveBeenCalled();
   });
 
+  it('holds back a recording nothing can be heard on, and says so', async () => {
+    fakeMicrophone();
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        decodeAudioData = async (): Promise<unknown> =>
+          Promise.resolve({ numberOfChannels: 1, getChannelData: () => new Float32Array(160) });
+        close = async (): Promise<void> => Promise.resolve();
+      },
+    );
+    const onRecorded = vi.fn();
+    const { result } = renderHook(() => useRecorder(onRecorded));
+    await act(async () => {
+      await result.current.start();
+    });
+    act(() => {
+      result.current.stop();
+    });
+    await vi.waitFor(() => {
+      expect(result.current.problem).toBe(
+        'Nothing could be heard on the recording, so it was not sent. Check the microphone and record again.',
+      );
+    });
+    expect(onRecorded).not.toHaveBeenCalled();
+  });
+
+  it('hands over a silent recording when asked not to hold it', async () => {
+    fakeMicrophone();
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        decodeAudioData = async (): Promise<unknown> =>
+          Promise.resolve({ numberOfChannels: 1, getChannelData: () => new Float32Array(160) });
+        close = async (): Promise<void> => Promise.resolve();
+      },
+    );
+    const onRecorded = vi.fn();
+    const { result } = renderHook(() => useRecorder(onRecorded, { holdSilence: false }));
+    await act(async () => {
+      await result.current.start();
+    });
+    act(() => {
+      result.current.stop();
+    });
+    await vi.waitFor(() => {
+      expect(onRecorded).toHaveBeenCalled();
+    });
+  });
+
   it('can’t record WAV without Web Audio', () => {
     fakeMicrophone();
     const { result } = renderHook(() => useRecorder(vi.fn(), { format: 'wav' }));

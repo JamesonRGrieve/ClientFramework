@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { canRecord, toBase64, voiceFilename } from './recording';
+import { isSilent } from './silence';
 import { canMakeWav, toWav } from './wav';
 
 /** A finished recording, as a server that transcribes takes it. */
@@ -24,6 +25,11 @@ export type RecordingFormat = 'recorded' | 'wav';
 export interface RecorderOptions {
   /** Default `recorded`. */
   format?: RecordingFormat;
+  /**
+   * Whether a recording nothing can be heard on is held back with a problem instead of handed
+   * over. Default true (AGInteractive#46).
+   */
+  holdSilence?: boolean;
 }
 
 /** `starting` while the browser asks for the microphone; `recording` while it records. */
@@ -45,6 +51,7 @@ export interface Recorder {
 
 const NO_MICROPHONE = 'The microphone could not be used.';
 const UNREADABLE = 'The recording could not be read.';
+const SILENT = 'Nothing could be heard on the recording, so it was not sent. Check the microphone and record again.';
 
 /** Recording support never changes while the page is open, so nothing is subscribed to. */
 const subscribeToNothing = (): (() => void) => () => undefined;
@@ -66,7 +73,7 @@ const release = (stream: MediaStream | null): void => {
  */
 export function useRecorder(
   onRecorded: (recording: Recording) => void | Promise<void>,
-  { format = 'recorded' }: RecorderOptions = {},
+  { format = 'recorded', holdSilence = true }: RecorderOptions = {},
 ): Recorder {
   const wav = format === 'wav';
   const supported = useSyncExternalStore(subscribeToNothing, wav ? canRecordWav : canRecord, notOnServer);
@@ -143,6 +150,12 @@ export function useRecorder(
         }
         const audio = new Blob(chunks, { type: started.mimeType });
         void (async (): Promise<void> => {
+          if (holdSilence && (await isSilent(audio))) {
+            if (mounted.current) {
+              setProblem(SILENT);
+            }
+            return;
+          }
           let recording: Recording;
           try {
             recording = wav
@@ -165,7 +178,7 @@ export function useRecorder(
       started.start();
       setStage('recording');
     },
-    [wav],
+    [wav, holdSilence],
   );
 
   const start = useCallback(async (): Promise<void> => {

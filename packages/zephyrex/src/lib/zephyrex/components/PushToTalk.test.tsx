@@ -52,7 +52,11 @@ function fakeMicrophone(granting: () => Promise<unknown> = async () => Promise.r
 
 /** Web Audio (jsdom has none): every recording decodes to, and resamples to, `samples`. */
 function fakeWebAudio(samples: readonly number[]): void {
-  const buffer = { duration: samples.length / 16_000, getChannelData: () => Float32Array.from(samples) };
+  const buffer = {
+    duration: samples.length / 16_000,
+    numberOfChannels: 1,
+    getChannelData: () => Float32Array.from(samples),
+  };
   vi.stubGlobal(
     'AudioContext',
     class {
