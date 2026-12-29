@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 import { shownTime } from 'zephyrex';
 import { ConversationPage } from './ConversationPage';
+import { readConversationFile } from './conversationFile';
 import type { Message } from './conversationsApi';
 import { renderConversations } from './testing.mocks';
 import { transcriptFileName, transcriptOf } from './transcript';
@@ -36,6 +37,22 @@ describe('transcriptFileName', () => {
   });
 });
 
+/** Downloads the page starts, caught instead of saved: each file's contents and each link clicked. */
+function catchDownloads(): { created: Blob[]; click: MockInstance<() => void> } {
+  const created: Blob[] = [];
+  // jsdom has no object URLs; these stand in, and go again after the test.
+  Object.defineProperty(URL, 'createObjectURL', {
+    configurable: true,
+    value: (blob: Blob): string => {
+      created.push(blob);
+      return 'blob:transcript';
+    },
+  });
+  Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: (): void => undefined });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+  return { created, click };
+}
+
 describe('TranscriptActions', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -47,17 +64,7 @@ describe('TranscriptActions', () => {
     const user = userEvent.setup();
     const writeText = vi.fn(async () => Promise.resolve());
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-    const created: Blob[] = [];
-    // jsdom has no object URLs; these stand in, and go again after the test.
-    Object.defineProperty(URL, 'createObjectURL', {
-      configurable: true,
-      value: (blob: Blob): string => {
-        created.push(blob);
-        return 'blob:transcript';
-      },
-    });
-    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: (): void => undefined });
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const { created, click } = catchDownloads();
     const view = renderConversations(<ConversationPage params={{ conversationId: 'plans' }} />);
 
     await user.click(await view.findByRole('button', { name: 'Copy conversation' }));
@@ -69,5 +76,20 @@ describe('TranscriptActions', () => {
     expect(link.download).toBe('engine-plans.md');
     expect(created[0]?.type).toBe('text/markdown;charset=utf-8');
     expect(await created[0]?.text()).toMatch(/^# Engine plans\n/);
+  });
+
+  it('saves the conversation as a file to load again', async () => {
+    const user = userEvent.setup();
+    const { created, click } = catchDownloads();
+    const view = renderConversations(<ConversationPage params={{ conversationId: 'plans' }} />);
+    await user.click(await view.findByRole('button', { name: 'Save as file' }));
+    await vi.waitFor(() => {
+      expect(click).toHaveBeenCalledTimes(1);
+    });
+    const link = click.mock.contexts[0] as HTMLAnchorElement;
+    expect(link.download).toBe('engine-plans.conversation.json');
+    expect(created[0]?.type).toBe('application/json');
+    const saved = readConversationFile((await created[0]?.text()) ?? '');
+    expect(typeof saved === 'string' ? saved : saved.conversation.name).toBe('Engine plans');
   });
 });

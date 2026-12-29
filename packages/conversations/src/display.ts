@@ -14,9 +14,16 @@ const nameOf = (user: Person | null | undefined): string => {
   return name === '' ? UNSEEN : name;
 };
 
-/** Who wrote a message: its author, or the agent for a message with none. */
-export const authorOf = (message: Pick<Message, 'user_id' | 'user'>): string =>
-  message.user_id === null || message.user_id === undefined ? AGENT : nameOf(message.user);
+/**
+ * Who wrote a message: for one loaded from a file, the name the file gives, marked as imported
+ * (never the account that loaded it); else its author, or the agent for a message with none.
+ */
+export const authorOf = (message: Pick<Message, 'user_id' | 'user' | 'imported_author'>): string =>
+  (message.imported_author ?? '') !== ''
+    ? `${message.imported_author ?? ''} (imported)`
+    : message.user_id === null || message.user_id === undefined
+      ? AGENT
+      : nameOf(message.user);
 
 /** Who sits in a seat. */
 export const seatName = (seat: Pick<Participant, 'user'>): string => nameOf(seat.user);
@@ -32,4 +39,13 @@ export function conversationTitle(
     return others.join(', ');
   }
   return (conversation.name ?? '') === '' ? UNTITLED : (conversation.name ?? UNTITLED);
+}
+
+/** A conversation's title for a file name: lower case, each run of other characters a dash; `conversation` if none is left. */
+export function titleSlug(title: string): string {
+  const slug = title
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug === '' ? 'conversation' : slug;
 }

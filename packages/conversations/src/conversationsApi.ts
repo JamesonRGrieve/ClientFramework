@@ -70,10 +70,25 @@ export const MessageSchema = z.object({
   user: includedUser,
   /** Set by the server when the author edits the text. */
   edited_at: optionalText,
+  /**
+   * For a message loaded from a file: the name the file gives its author. The file can claim any
+   * name, and `user_id` is then only whoever loaded it, so such a message is never shown as theirs.
+   */
+  imported_author: optionalText,
+  /** For a message loaded from a file: when the file says it was written. */
+  written_at: optionalText,
   created_at: optionalText,
   updated_at: optionalText,
 });
 export type Message = z.infer<typeof MessageSchema>;
+
+/** Whether a message came from a loaded file rather than being posted here. */
+export const isImported = ({ imported_author: author }: Pick<Message, 'imported_author'>): boolean =>
+  (author ?? '') !== '';
+
+/** When a message was written: the file's time for an imported one, else when it was posted. */
+export const writtenAt = (message: Pick<Message, 'imported_author' | 'written_at' | 'created_at'>): string | null | undefined =>
+  isImported(message) ? (message.written_at ?? message.created_at) : message.created_at;
 
 const ConversationEnvelopeSchema = z.object({ conversation: ConversationSchema });
 

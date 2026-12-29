@@ -15,6 +15,7 @@ import { useTeammates } from 'zephyrex/pages/team';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { createGroupChat, openDirectMessage, useConversations, useParticipants } from './conversationsApi';
 import { conversationTitle } from './display';
+import { LoadConversation } from './LoadConversation';
 import { PersonPicker } from './PersonPicker';
 import { conversationPagePath } from './routes';
 
@@ -131,6 +132,7 @@ export function ConversationsPage(): ReactElement {
         <CardContent className='grid gap-6'>
           <DirectMessageForm />
           <NewGroupChatForm />
+          <LoadConversation />
           {error !== undefined && <LoadProblem what='the conversations' error={error} onRetry={mutate} />}
           {error === undefined && conversations.length === 0 && (
             <ListStatus loading={isLoading}>You have no conversations yet.</ListStatus>

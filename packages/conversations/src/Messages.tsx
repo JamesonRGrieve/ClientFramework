@@ -23,7 +23,7 @@ import {
   writeProblem,
 } from 'zephyrex';
 import { Textarea } from 'zephyrex/ui/textarea';
-import { type Message, sendMessage, useMessageActions, useMessages } from './conversationsApi';
+import { isImported, type Message, sendMessage, useMessageActions, useMessages, writtenAt } from './conversationsApi';
 import { authorOf } from './display';
 import { MessageFeedback } from './MessageFeedback';
 import { messageLinkPath } from './routes';
@@ -141,7 +141,8 @@ function MessageItem({
   const [editing, setEditing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const fromAgent = message.user_id === null || message.user_id === undefined;
-  const mine = !fromAgent && message.user_id === viewerId;
+  // A message loaded from a file is never the loader's own post, whatever user_id says.
+  const mine = !fromAgent && !isImported(message) && message.user_id === viewerId;
 
   const settleRemove = async (removing: Promise<boolean>): Promise<void> => {
     setProblem(await writeProblem(removing, REMOVE_FAILURE));
@@ -158,7 +159,7 @@ function MessageItem({
       <div className='flex flex-wrap items-baseline gap-2'>
         <span className='font-medium'>{authorOf(message)}</span>
         <span className='text-xs text-muted-foreground'>
-          {shownTime(message.created_at)}
+          {shownTime(writtenAt(message))}
           {(message.edited_at ?? '') !== '' && ' · edited'}
         </span>
       </div>

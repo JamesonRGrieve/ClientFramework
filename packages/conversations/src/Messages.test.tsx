@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import type * as NextNavigation from 'next/navigation.js';
 import { useRouter, useSearchParams } from 'next/navigation.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { shownTime } from 'zephyrex';
 import { conversationsFixture, ME } from './conversations.mocks';
 import { Messages, quoted } from './Messages';
 import { renderConversations } from './testing.mocks';
@@ -135,6 +136,29 @@ describe('Messages', () => {
         .map(({ textContent }) => textContent),
     ).toEqual(['oil', 'coal']);
     expect(view.queryByText(/\*\*Ready\*\*/)).toBeNull();
+  });
+
+  it('shows a loaded message under the name the file gives, marked imported, and never as the loader’s own', async () => {
+    const store = conversationsFixture();
+    store.messages.push({
+      id: 'm-imported',
+      conversation_id: 'plans',
+      parent_id: null,
+      content: 'From the old app.',
+      // The loader: the file's author is only a claim, so this must not make the message theirs.
+      user_id: ME.id,
+      imported_author: 'Ada Lovelace',
+      written_at: '2025-02-01T09:05:00',
+      edited_at: null,
+      created_at: '2026-12-29T10:00:00',
+      updated_at: null,
+    });
+    const view = renderConversations(<Messages conversationId='plans' viewerId={ME.id} ownerView />, store);
+    const item = await itemWith(view, 'From the old app.');
+    expect(within(item).getByText('Ada Lovelace (imported)')).toBeInTheDocument();
+    expect(within(item).queryByText(/Grace/)).toBeNull();
+    expect(within(item).queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(within(item).getByText(shownTime('2025-02-01T09:05:00'), { exact: false })).toBeInTheDocument();
   });
 
   it('sends a message, and a reply to the one chosen', async () => {

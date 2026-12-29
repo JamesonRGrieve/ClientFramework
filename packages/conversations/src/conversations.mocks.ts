@@ -3,7 +3,7 @@
 // the server's routes and access rules (the owner deletes and removes; a participant posts, edits
 // their own and leaves), each change held to the row's version, and the user's teammates.
 import { http, HttpResponse, type RequestHandler } from 'msw';
-import type { Person } from 'zephyrex/pages/team';
+import { type Person, personName } from 'zephyrex/pages/team';
 import { notFound, refuseStale, versionStamp } from 'zephyrex/testing/msw';
 import { z } from 'zod';
 import {
@@ -19,6 +19,7 @@ import {
   VOICE_ENDPOINT,
 } from './conversationsApi';
 import { ARTIFACT_ENDPOINT, type Artifact } from './artifactsApi';
+import { type ConversationFile, ConversationFileSchema, IMPORT_ENDPOINT } from './conversationFile';
 import { type Feedback, FEEDBACK_ENDPOINT, FeedbackSchema } from './feedbackApi';
 
 const HTTP_CREATED = 201;
@@ -291,6 +292,70 @@ export function conversationHandlers(store: ConversationStore = conversationsFix
       const posted = first === null || first === undefined || first === '' ? null : post(found.id, first, null);
       return HttpResponse.json({ conversation: found, message: posted });
     }),
+    // Saving a conversation as a file and loading one: the server's zephyrex.conversation format.
+    http.get(`*${CONVERSATION_ENDPOINT}/:id/export`, ({ params: { id } }) => {
+      const found = mine(id);
+      if (found === undefined) {
+        return notFound();
+      }
+      const rows = store.messages.filter((row) => row.conversation_id === found.id);
+      const authorRef = (row: Message): string => row.user_id ?? 'agent';
+      const authors = [...new Set(rows.map(authorRef))].map((ref) => {
+        const person = visible(ref);
+        return ref === 'agent'
+          ? { ref, kind: 'agent' as const, name: 'Agent' }
+          : { ref, kind: 'user' as const, name: person === null ? 'Someone' : personName(person) };
+      });
+      const file: ConversationFile = {
+        format: 'zephyrex.conversation',
+        version: 1,
+        exported_at: versionStamp(),
+        conversation: {
+          name: found.name ?? null,
+          description: found.description ?? null,
+          is_group_chat: found.is_group_chat,
+          created_at: found.created_at ?? null,
+        },
+        authors,
+        messages: rows.map((row) => ({
+          ref: row.id,
+          author: authorRef(row),
+          parent: row.parent_id ?? null,
+          content: row.content,
+          written_at: row.created_at ?? null,
+          edited_at: row.edited_at ?? null,
+        })),
+      };
+      return HttpResponse.json(file);
+    }),
+    http.post(`*${IMPORT_ENDPOINT}`, async ({ request }) => {
+      const parsed = ConversationFileSchema.safeParse(await request.json());
+      if (!parsed.success) {
+        return refuse(HTTP_UNPROCESSABLE, 'Not a conversation file');
+      }
+      const file = parsed.data;
+      const loaded = {
+        ...conversation(nextId('conversation'), file.conversation.name ?? '', ME.id, file.conversation.is_group_chat),
+        description: file.conversation.description ?? null,
+        created_at: versionStamp(),
+      };
+      store.conversations.push(loaded);
+      seatIn(loaded.id, ME.id);
+      const names = new Map(file.authors.map(({ ref, name }) => [ref, name]));
+      const ids = new Map<string, string>();
+      file.messages.forEach((entry) => {
+        const id = nextId('message');
+        ids.set(entry.ref, id);
+        store.messages.push({
+          ...message(id, loaded.id, ME.id, entry.content),
+          parent_id: entry.parent === null ? null : (ids.get(entry.parent) ?? null),
+          imported_author: names.get(entry.author) ?? 'Someone',
+          written_at: entry.written_at ?? null,
+          created_at: versionStamp(),
+        });
+      });
+      return HttpResponse.json(loaded, { status: HTTP_CREATED });
+    }),
     http.get(`*${CONVERSATION_ENDPOINT}`, () =>
       HttpResponse.json({ conversations: store.conversations.filter((row) => seated(row.id)) }),
     ),
@@ -505,3 +570,26 @@ export function conversationHandlers(store: ConversationStore = conversationsFix
     }),
   ];
 }
+
+/** A conversation saved from another app: two authors, the second replying to the first. */
+export const SAVED_CONVERSATION: ConversationFile = {
+  format: 'zephyrex.conversation',
+  version: 1,
+  exported_at: '2026-12-29T10:00:00',
+  conversation: { name: 'Old plans', description: null, is_group_chat: true, created_at: '2025-02-01T09:00:00' },
+  authors: [
+    { ref: 'a1', kind: 'user', name: 'Ada Lovelace' },
+    { ref: 'a2', kind: 'agent', name: 'Helper' },
+  ],
+  messages: [
+    {
+      ref: 'm1',
+      author: 'a1',
+      parent: null,
+      content: 'Punch the cards.',
+      written_at: '2025-02-01T09:05:00',
+      edited_at: null,
+    },
+    { ref: 'm2', author: 'a2', parent: 'm1', content: 'Done.', written_at: '2025-02-01T09:06:00', edited_at: null },
+  ],
+};
