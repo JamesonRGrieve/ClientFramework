@@ -103,6 +103,12 @@ export interface ZephyrexClientExtension {
    * same path and query. An app can add routes but can't unlist one an extension guards.
    */
   privateRoutes?: string[];
+  /**
+   * Path prefixes of this extension's pages served with `Referrer-Policy: no-referrer` instead of the
+   * framework's `strict-origin-when-cross-origin`: a page whose address carries a secret (a share
+   * link's token after #) sends no Referer onward, not even its origin.
+   */
+  noReferrerRoutes?: string[];
 
   // Providers (React context wrappers)
   providers?: ComponentType<{ children: ReactNode }>[];

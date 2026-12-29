@@ -19,6 +19,9 @@ const THREAD = '/v1/message/p1/thread';
 const OWN_CONVERSATION = '/v1/conversation/c1';
 const PARTICIPANTS = '/v1/conversation/c1/user';
 const OTHER_CONVERSATION = '/v1/conversation/c2';
+const SHARED_STATUS = '/v1/conversation/share/in/c1';
+const SHARES = '/v1/conversation/share';
+const SHARES_LIST = '/v1/conversation/share?conversation_id=c1';
 
 let fake: FakeEventSource;
 let calls: Call[];
@@ -53,12 +56,15 @@ async function feedWithReads(onFrame?: (frame: ConversationFrame) => void) {
       useRead(OWN_CONVERSATION, read);
       useRead(PARTICIPANTS, read);
       useRead(OTHER_CONVERSATION, read);
+      useRead(SHARED_STATUS, read);
+      useRead(SHARES, read, { params: { conversation_id: 'c1' } });
       return feed;
     },
     { wrapper: TestWrapper },
   );
   await waitFor(() => {
     expect(Object.values(counts()).every((extra) => extra === 0)).toBe(true);
+    expect([readsOf(SHARED_STATUS), readsOf(SHARES_LIST)]).toEqual([1, 1]);
   });
   return hook;
 }
@@ -103,6 +109,22 @@ describe('useConversationFeed', () => {
     act(() => fake.latest().frame({ type: 'participant.removed', id: 'cu-9' }));
     await waitFor(() => {
       expect(counts()).toMatchObject({ [OWN_CONVERSATION]: 1, [PARTICIPANTS]: 1, [OTHER_CONVERSATION]: 0, [OWN_LIST]: 0 });
+    });
+  });
+
+  it('asks again whether the conversation is shared, and for the shares, on a share frame and on each open', async () => {
+    serve();
+    await feedWithReads();
+    expect([readsOf(SHARED_STATUS), readsOf(SHARES_LIST)]).toEqual([1, 1]);
+    // A share frame's id is the conversation's.
+    act(() => fake.latest().frame({ type: 'share.created', id: CONVERSATION }));
+    await waitFor(() => {
+      expect([readsOf(SHARED_STATUS), readsOf(SHARES_LIST)]).toEqual([2, 2]);
+    });
+    expect(counts()).toMatchObject({ [OWN_CONVERSATION]: 0, [OWN_LIST]: 0 });
+    act(() => fake.latest().open());
+    await waitFor(() => {
+      expect([readsOf(SHARED_STATUS), readsOf(SHARES_LIST)]).toEqual([3, 3]);
     });
   });
 

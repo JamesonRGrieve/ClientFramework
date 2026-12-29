@@ -13,6 +13,7 @@ import { useConversation, useParticipants } from './conversationsApi';
 import { conversationTitle } from './display';
 import { Messages } from './Messages';
 import { Participants } from './Participants';
+import { ShareConversation, ShareNotice } from './Sharing';
 import { CONVERSATIONS_PATH } from './routes';
 import { TranscriptActions } from './transcript';
 
@@ -46,6 +47,7 @@ export function ConversationPage({ params }: { params: Record<string, string> })
         back={{ href: CONVERSATIONS_PATH, label: 'Conversations' }}
         description={(conversation.description ?? '') === '' ? undefined : conversation.description}
       />
+      <ShareNotice conversationId={conversation.id} />
       <Card>
         <CardHeader className='flex flex-row flex-wrap items-center justify-between gap-2 space-y-0'>
           <CardTitle>Messages</CardTitle>
@@ -75,6 +77,17 @@ export function ConversationPage({ params }: { params: Record<string, string> })
           <Participants key={conversation.id} conversation={conversation} viewerId={user?.id} />
         </CardContent>
       </Card>
+      {viewerOwns && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Share by link</CardTitle>
+            <CardDescription>A read-only copy for people without an account.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ShareConversation conversationId={conversation.id} />
+          </CardContent>
+        </Card>
+      )}
       {(conversation.is_group_chat || viewerOwns) && (
         <Card>
           <CardHeader>

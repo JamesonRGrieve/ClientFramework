@@ -288,6 +288,9 @@ export function createMiddleware(
   const appUri = publicValues['APP_URI'] ?? process.env.NEXT_PUBLIC_APP_URI;
   const proxyTo = apiProxyFor(config);
   const pageHeaders = securityHeaders(security.headers, { production: !development });
+  const noReferrer = (config.extensions ?? []).flatMap((ext: ZephyrexClientExtension) => ext.noReferrerRoutes ?? []);
+  /** Whether `pathname` is one of `prefix`'s pages: the prefix itself, or a path below it. */
+  const under = (pathname: string, prefix: string): boolean => pathname === prefix || pathname.startsWith(`${prefix}/`);
   // The files every site is asked for, fixed when the server starts (security.txt's Expires with it).
   const wellKnown = wellKnownFiles(security, privateRoutesFor(config), appUri);
   const policyFor = policyBuilder(config, security, development, upgradesInsecure(development, appUri));
@@ -310,6 +313,9 @@ export function createMiddleware(
       response.headers.set(CSP_HEADER, policy);
       for (const [name, value] of pageHeaders) {
         response.headers.set(name, value);
+      }
+      if (noReferrer.some((prefix) => under(req.nextUrl.pathname, prefix))) {
+        response.headers.set('Referrer-Policy', 'no-referrer');
       }
       refreshEnvCookie(req, response, publicCookie);
       return response;

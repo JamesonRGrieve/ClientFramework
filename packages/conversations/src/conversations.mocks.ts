@@ -20,6 +20,7 @@ import {
 } from './conversationsApi';
 import { ARTIFACT_ENDPOINT, type Artifact } from './artifactsApi';
 import { type ConversationFile, ConversationFileSchema, IMPORT_ENDPOINT } from './conversationFile';
+import { isLive, type Share, SHARE_ENDPOINT } from './shareApi';
 import { type Feedback, FEEDBACK_ENDPOINT, FeedbackSchema } from './feedbackApi';
 
 const HTTP_CREATED = 201;
@@ -99,6 +100,8 @@ export interface ConversationStore {
   messages: Message[];
   feedbacks: Feedback[];
   artifacts: Artifact[];
+  /** Share links, each with the token a reader opens it by (the server keeps only its digest). */
+  shares: (Share & { token: string })[];
 }
 
 /** A store with nothing in it. */
@@ -108,6 +111,7 @@ export const emptyStore = (): ConversationStore => ({
   messages: [],
   feedbacks: [],
   artifacts: [],
+  shares: [],
 });
 
 const artifact = (id: string, name: string, extra: Partial<Artifact>): Artifact => ({
@@ -175,6 +179,7 @@ export function conversationsFixture(): ConversationStore {
       artifact('a2', 'keys.bin', { encrypted: true, file_size: 2048, mime_type: 'application/octet-stream' }),
       artifact('a3', 'menu.txt', { conversation_id: DIRECT_ID, content: 'Soup.', mime_type: 'text/plain' }),
     ],
+    shares: [],
   };
 }
 
@@ -183,6 +188,9 @@ const visible = (userId: string): Person | null => [ME, ADA, CHARLES].find(({ id
 
 const ConversationBodySchema = z.object({ conversation: ConversationSchema.omit({ id: true }).partial() });
 const MessageBodySchema = z.object({ message: MessageSchema.omit({ id: true }).partial() });
+const ShareBodySchema = z.object({ conversation_id: z.string(), expires_at: z.string().nullable().optional() });
+/** How long a share lasts when the body doesn't say: the server's 30 days. */
+const SHARE_DEFAULT_MS = 30 * 86_400_000;
 const FeedbackBodySchema = z.object({ feedback: FeedbackSchema.omit({ id: true }).partial() });
 const VoiceBodySchema = z.object({
   conversation_id: z.string(),
@@ -242,6 +250,39 @@ export function conversationHandlers(store: ConversationStore = conversationsFix
     return row;
   };
 
+  /** The conversation as the server saves it to a file, or as a share link shows it. */
+  const fileOf = (found: Conversation): ConversationFile => {
+    const rows = store.messages.filter((row) => row.conversation_id === found.id);
+    const authorRef = (row: Message): string => row.user_id ?? 'agent';
+    const authors = [...new Set(rows.map(authorRef))].map((ref) => {
+      const person = visible(ref);
+      return ref === 'agent'
+        ? { ref, kind: 'agent' as const, name: 'Agent' }
+        : { ref, kind: 'user' as const, name: person === null ? 'Someone' : personName(person) };
+    });
+    const file: ConversationFile = {
+      format: 'zephyrex.conversation',
+      version: 1,
+      exported_at: versionStamp(),
+      conversation: {
+        name: found.name ?? null,
+        description: found.description ?? null,
+        is_group_chat: found.is_group_chat,
+        created_at: found.created_at ?? null,
+      },
+      authors,
+      messages: rows.map((row) => ({
+        ref: row.id,
+        author: authorRef(row),
+        parent: row.parent_id ?? null,
+        content: row.content,
+        written_at: row.created_at ?? null,
+        edited_at: row.edited_at ?? null,
+      })),
+    };
+    return file;
+  };
+
   return [
     http.get('*/v1/user', () => HttpResponse.json({ user: { ...ME, email: ME.email ?? '' } })),
     http.get('*/v1/team', () => HttpResponse.json({ teams: [{ id: TEAM_ID, name: 'Engine team' }] })),
@@ -258,6 +299,72 @@ export function conversationHandlers(store: ConversationStore = conversationsFix
       }),
     ),
 
+    // Share links: before the conversation's own `/:id` routes, which would take `/share` for an id.
+    http.post(`*${SHARE_ENDPOINT}/new`, async ({ request }) => {
+      const body = ShareBodySchema.parse(await request.json());
+      const found = mine(body.conversation_id);
+      if (found === undefined) {
+        return notFound();
+      }
+      if (found.user_id !== ME.id) {
+        return refuse(HTTP_FORBIDDEN, 'Only the owner shares a conversation');
+      }
+      const ends =
+        body.expires_at === undefined ? new Date(Date.now() + SHARE_DEFAULT_MS).toISOString() : body.expires_at;
+      if (ends !== null && Date.parse(ends) <= Date.now()) {
+        return refuse(HTTP_UNPROCESSABLE, 'This time has passed');
+      }
+      const share = {
+        id: nextId('share'),
+        conversation_id: found.id,
+        expires_at: ends,
+        created_at: versionStamp(),
+        updated_at: null,
+        token: nextId('token'),
+      };
+      store.shares.push(share);
+      const { created_at: _made, updated_at: _changed, ...answer } = share;
+      return HttpResponse.json(answer, { status: HTTP_CREATED });
+    }),
+    http.post(`*${SHARE_ENDPOINT}/open`, async ({ request }) => {
+      const { token } = z.object({ token: z.string() }).parse(await request.json());
+      const share = store.shares.find((row) => row.token === token && isLive(row));
+      const found = store.conversations.find(({ id }) => id === share?.conversation_id);
+      if (share === undefined || found === undefined) {
+        return refuse(HTTP_NOT_FOUND, 'Nothing is shared here');
+      }
+      return HttpResponse.json(fileOf(found));
+    }),
+    http.get(`*${SHARE_ENDPOINT}/in/:id`, ({ params: { id } }) => {
+      const found = mine(id);
+      if (found === undefined) {
+        return notFound();
+      }
+      const live = store.shares.filter((row) => row.conversation_id === found.id && isLive(row));
+      return HttpResponse.json({ shared_since: live.map(({ created_at: made }) => made).sort()[0] ?? null });
+    }),
+    http.get(`*${SHARE_ENDPOINT}`, ({ request }) => {
+      const conversationId = new URL(request.url).searchParams.get('conversation_id');
+      const own = new Set(store.conversations.filter((row) => row.user_id === ME.id).map(({ id }) => id));
+      return HttpResponse.json({
+        conversation_shares: store.shares
+          .filter((row) => own.has(row.conversation_id) && (conversationId === null || row.conversation_id === conversationId))
+          .map(({ token: _token, ...row }) => row),
+      });
+    }),
+    http.delete(`*${SHARE_ENDPOINT}/:id`, ({ params: { id }, request }) => {
+      const own = new Set(store.conversations.filter((row) => row.user_id === ME.id).map((row) => row.id));
+      const current = store.shares.find((row) => row.id === id && own.has(row.conversation_id));
+      if (current === undefined) {
+        return notFound();
+      }
+      const refused = refuseStale(request, current);
+      if (refused !== null) {
+        return refused;
+      }
+      store.shares = store.shares.filter((row) => row.id !== current.id);
+      return new HttpResponse(null, { status: HTTP_NO_CONTENT });
+    }),
     http.get(`*${PARTICIPANT_ENDPOINT}`, ({ request }) => {
       const conversationId = new URL(request.url).searchParams.get('conversation_id');
       return HttpResponse.json({
@@ -298,35 +405,7 @@ export function conversationHandlers(store: ConversationStore = conversationsFix
       if (found === undefined) {
         return notFound();
       }
-      const rows = store.messages.filter((row) => row.conversation_id === found.id);
-      const authorRef = (row: Message): string => row.user_id ?? 'agent';
-      const authors = [...new Set(rows.map(authorRef))].map((ref) => {
-        const person = visible(ref);
-        return ref === 'agent'
-          ? { ref, kind: 'agent' as const, name: 'Agent' }
-          : { ref, kind: 'user' as const, name: person === null ? 'Someone' : personName(person) };
-      });
-      const file: ConversationFile = {
-        format: 'zephyrex.conversation',
-        version: 1,
-        exported_at: versionStamp(),
-        conversation: {
-          name: found.name ?? null,
-          description: found.description ?? null,
-          is_group_chat: found.is_group_chat,
-          created_at: found.created_at ?? null,
-        },
-        authors,
-        messages: rows.map((row) => ({
-          ref: row.id,
-          author: authorRef(row),
-          parent: row.parent_id ?? null,
-          content: row.content,
-          written_at: row.created_at ?? null,
-          edited_at: row.edited_at ?? null,
-        })),
-      };
-      return HttpResponse.json(file);
+      return HttpResponse.json(fileOf(found));
     }),
     http.post(`*${IMPORT_ENDPOINT}`, async ({ request }) => {
       const parsed = ConversationFileSchema.safeParse(await request.json());

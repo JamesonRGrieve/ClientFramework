@@ -86,6 +86,20 @@ describe('createMiddleware', () => {
     expect((await lan(request())).headers.get('Strict-Transport-Security')).toBeNull();
   });
 
+  it('sends no referrer at all from the pages an extension names, and the usual one elsewhere', async () => {
+    const app = createMiddleware(
+      { ...CONFIG, extensions: [{ name: 'ext', noReferrerRoutes: ['/shared'] }] },
+      { builtinHooks: [] },
+    );
+    const policy = async (path: string): Promise<string | null> =>
+      (await app(request(path))).headers.get('Referrer-Policy');
+    expect(await policy('/shared')).toBe('no-referrer');
+    expect(await policy('/shared/conversation')).toBe('no-referrer');
+    // A prefix names its own pages, not every path that happens to start with the same letters.
+    expect(await policy('/shared-files')).toBe('strict-origin-when-cross-origin');
+    expect(await policy('/team/1')).toBe('strict-origin-when-cross-origin');
+  });
+
   it('answers security.txt from the app’s contact, and robots.txt only when the app asks for it', async () => {
     const app = createMiddleware(
       {
