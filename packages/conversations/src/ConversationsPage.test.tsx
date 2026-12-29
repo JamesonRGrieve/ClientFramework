@@ -29,6 +29,8 @@ describe('ConversationsPage', () => {
   });
 
   it('keeps a favourite at the top, on the user’s own seat, and lets it go again', async () => {
+    const [babbage, plans] = ['Babbage', 'Engine plans'];
+    const star = { name: `Favourite: ${plans}` };
     const store = conversationsFixture();
     const user = userEvent.setup();
     const view = renderConversations(<ConversationsPage />, store);
@@ -38,20 +40,20 @@ describe('ConversationsPage', () => {
         .getAllByRole('link')
         .map(({ textContent }) => textContent);
     await vi.waitFor(() => {
-      expect(titles()).toEqual(['Babbage', 'Engine plans']);
+      expect(titles()).toEqual([babbage, plans]);
     });
-    const star = await within(list).findByRole('button', { name: 'Favourite: Engine plans' });
-    expect(star).toHaveAttribute('aria-pressed', 'false');
-    await user.click(star);
+    const button = await within(list).findByRole('button', star);
+    expect(button).toHaveAttribute('aria-pressed', 'false');
+    await user.click(button);
     await vi.waitFor(() => {
-      expect(titles()).toEqual(['Engine plans', 'Babbage']);
+      expect(titles()).toEqual([plans, babbage]);
     });
-    expect(within(list).getByRole('button', { name: 'Favourite: Engine plans' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(list).getByRole('button', star)).toHaveAttribute('aria-pressed', 'true');
     // Only the user's own seat holds it.
     expect(store.participants.filter(({ favourite }) => favourite === true).map(({ user_id: id }) => id)).toEqual([ME.id]);
-    await user.click(within(list).getByRole('button', { name: 'Favourite: Engine plans' }));
+    await user.click(within(list).getByRole('button', star));
     await vi.waitFor(() => {
-      expect(titles()).toEqual(['Babbage', 'Engine plans']);
+      expect(titles()).toEqual([babbage, plans]);
     });
   });
 
