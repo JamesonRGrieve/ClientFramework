@@ -11,6 +11,7 @@ import {
   createGroupChat,
   openDirectMessage,
   sendMessage,
+  setFavourite,
   useConversation,
   useConversationActions,
   useConversations,
@@ -21,6 +22,7 @@ import {
 } from './conversationsApi';
 
 const client = new ZephyrexClient({ baseUrl: testConfig.server.baseUrl });
+const HTTP_FORBIDDEN = 403;
 
 describe('the conversations API', () => {
   let signOut: () => void = () => undefined;
@@ -112,6 +114,18 @@ describe('the conversations API', () => {
       ['DELETE', `/v1/conversation/plans/participants/${ADA.id}`, undefined, `"${FIXTURE_VERSION}"`],
       ['DELETE', '/v1/message/m3', undefined, `"${rowOf(conversationsFixture().messages, 'm3').created_at ?? ''}"`],
     ]);
+  });
+
+  it('marks a favourite on the user’s own seat, held to the seat as read; another’s seat is refused', async () => {
+    const mine = rowOf(store.participants, `plans:${ME.id}`);
+    await setFavourite(client, mine, true);
+    expect(writesOf(calls)).toEqual([
+      ['PUT', `/v1/conversation/user/plans%3A${ME.id}`, '{"conversation_user":{"favourite":true}}', `"${FIXTURE_VERSION}"`],
+    ]);
+    expect(rowOf(store.participants, `plans:${ME.id}`).favourite).toBe(true);
+    await expect(setFavourite(client, rowOf(store.participants, `plans:${ADA.id}`), true)).rejects.toMatchObject({
+      status: HTTP_FORBIDDEN,
+    });
   });
 
   it('keeps a stale change as a conflict beside the row as it is now', async () => {

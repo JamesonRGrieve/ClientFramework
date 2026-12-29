@@ -13,7 +13,14 @@ import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
 import { shownTime, useClient, useUser, writeProblem } from 'zephyrex';
 import { useTeammates } from 'zephyrex/pages/team';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
-import { createGroupChat, openDirectMessage, useConversations, useParticipants } from './conversationsApi';
+import {
+  createGroupChat,
+  openDirectMessage,
+  type Participant,
+  setFavourite,
+  useConversations,
+  useParticipants,
+} from './conversationsApi';
 import { conversationTitle } from './display';
 import { LoadConversation } from './LoadConversation';
 import { PersonPicker } from './PersonPicker';
@@ -116,11 +123,52 @@ function DirectMessageForm(): ReactElement {
   );
 }
 
-/** The user's conversations, the most recent first, each opening its page; and ways to start one. */
+/** Keeps a conversation among the user's favourites, or not: their own seat's choice (qq #811). */
+function FavouriteButton({ seat, title }: { seat: Participant; title: string }): ReactElement {
+  const client = useClient();
+  const { mutate: refreshSeats } = useParticipants();
+  const [pending, setPending] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const favourite = seat.favourite === true;
+
+  const toggle = async (): Promise<void> => {
+    setPending(true);
+    const failure = await writeProblem(setFavourite(client, seat, !favourite), 'The favourite could not be saved.');
+    setProblem(failure);
+    await refreshSeats();
+    setPending(false);
+  };
+
+  return (
+    <span className='inline-flex items-center gap-1'>
+      <Button
+        type='button'
+        variant='ghost'
+        size='sm'
+        aria-pressed={favourite}
+        aria-label={`Favourite: ${title}`}
+        disabled={pending}
+        onClick={() => void toggle()}
+      >
+        <span aria-hidden='true'>{favourite ? '★' : '☆'}</span>
+      </Button>
+      <ProblemText>{problem}</ProblemText>
+    </span>
+  );
+}
+
+/** The user's conversations, favourites first, each opening its page; and ways to start one. */
 export function ConversationsPage(): ReactElement {
   const { data: conversations = [], error, isLoading, mutate } = useConversations();
   const { data: seats = [] } = useParticipants();
   const { data: user } = useUser();
+  const mySeat = (conversationId: string): Participant | undefined =>
+    seats.find(({ conversation_id: id, user_id: userId }) => id === conversationId && userId === user?.id);
+  // Favourites first; the server's order (most recent first) within each.
+  const listed = [
+    ...conversations.filter(({ id }) => mySeat(id)?.favourite === true),
+    ...conversations.filter(({ id }) => mySeat(id)?.favourite !== true),
+  ];
 
   return (
     <main className='mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-10'>
@@ -139,25 +187,33 @@ export function ConversationsPage(): ReactElement {
           )}
           {conversations.length > 0 && (
             <ul aria-label='Conversations' className='divide-y rounded-md border'>
-              {conversations.map((conversation) => (
-                <li key={conversation.id} className='flex flex-wrap items-baseline justify-between gap-2 px-4 py-3 text-sm'>
-                  <span>
-                    <Link href={conversationPagePath(conversation.id)} className='font-medium hover:underline'>
-                      {conversationTitle(
-                        conversation,
-                        seats.filter(({ conversation_id: id }) => id === conversation.id),
-                        user?.id,
-                      )}
-                    </Link>
-                    <span className='text-muted-foreground'>
-                      {conversation.is_group_chat ? ' · group chat' : ' · direct message'}
+              {listed.map((conversation) => {
+                const title = conversationTitle(
+                  conversation,
+                  seats.filter(({ conversation_id: id }) => id === conversation.id),
+                  user?.id,
+                );
+                const seat = mySeat(conversation.id);
+                return (
+                  <li
+                    key={conversation.id}
+                    className='flex flex-wrap items-baseline justify-between gap-2 px-4 py-3 text-sm'
+                  >
+                    <span>
+                      {seat !== undefined && <FavouriteButton seat={seat} title={title} />}
+                      <Link href={conversationPagePath(conversation.id)} className='font-medium hover:underline'>
+                        {title}
+                      </Link>
+                      <span className='text-muted-foreground'>
+                        {conversation.is_group_chat ? ' · group chat' : ' · direct message'}
+                      </span>
                     </span>
-                  </span>
-                  <span className='text-muted-foreground'>
-                    {shownTime(conversation.updated_at ?? conversation.created_at)}
-                  </span>
-                </li>
-              ))}
+                    <span className='text-muted-foreground'>
+                      {shownTime(conversation.updated_at ?? conversation.created_at)}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </CardContent>

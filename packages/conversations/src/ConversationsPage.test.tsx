@@ -28,6 +28,33 @@ describe('ConversationsPage', () => {
     expect(list).toHaveTextContent('Engine plans · group chat');
   });
 
+  it('keeps a favourite at the top, on the user’s own seat, and lets it go again', async () => {
+    const store = conversationsFixture();
+    const user = userEvent.setup();
+    const view = renderConversations(<ConversationsPage />, store);
+    const list = await view.findByRole('list', { name: 'Conversations' });
+    const titles = (): (string | null)[] =>
+      within(list)
+        .getAllByRole('link')
+        .map(({ textContent }) => textContent);
+    await vi.waitFor(() => {
+      expect(titles()).toEqual(['Babbage', 'Engine plans']);
+    });
+    const star = await within(list).findByRole('button', { name: 'Favourite: Engine plans' });
+    expect(star).toHaveAttribute('aria-pressed', 'false');
+    await user.click(star);
+    await vi.waitFor(() => {
+      expect(titles()).toEqual(['Engine plans', 'Babbage']);
+    });
+    expect(within(list).getByRole('button', { name: 'Favourite: Engine plans' })).toHaveAttribute('aria-pressed', 'true');
+    // Only the user's own seat holds it.
+    expect(store.participants.filter(({ favourite }) => favourite === true).map(({ user_id: id }) => id)).toEqual([ME.id]);
+    await user.click(within(list).getByRole('button', { name: 'Favourite: Engine plans' }));
+    await vi.waitFor(() => {
+      expect(titles()).toEqual(['Babbage', 'Engine plans']);
+    });
+  });
+
   it('starts a group chat and opens it', async () => {
     const store = conversationsFixture();
     const push = vi.fn();

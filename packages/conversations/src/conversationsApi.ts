@@ -54,6 +54,8 @@ export const ParticipantSchema = z.object({
   conversation_id: z.string(),
   user_id: z.string(),
   user: includedUser,
+  /** The seat's holder keeps the conversation among their favourites (their own choice, no one else's). */
+  favourite: z.boolean().optional(),
   created_at: optionalText,
   updated_at: optionalText,
 });
@@ -298,4 +300,12 @@ export function useParticipantActions(conversationId: string): { remove: Guarded
     [client, refreshParticipants, refreshConversations],
   );
   return { remove: useGuardedSave(remove, ParticipantSchema) };
+}
+
+/**
+ * Marks a conversation a favourite of the user's, or not, on their own seat in it, held to the seat
+ * as it was read (qq #811).
+ */
+export async function setFavourite(client: ZephyrexClient, seat: Participant, favourite: boolean): Promise<void> {
+  await client.put(`${PARTICIPANT_ENDPOINT}/${segment(seat.id)}`, { conversation_user: { favourite } }, seat);
 }

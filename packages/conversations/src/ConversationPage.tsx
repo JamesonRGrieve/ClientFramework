@@ -12,6 +12,7 @@ import { ConversationDetails } from './ConversationDetails';
 import { useConversation, useParticipants } from './conversationsApi';
 import { conversationTitle } from './display';
 import { Messages } from './Messages';
+import { ConversationTags } from './ConversationTags';
 import { Participants } from './Participants';
 import { Replying } from './Replying';
 import { ShareConversation, ShareNotice } from './Sharing';
@@ -77,6 +78,15 @@ export function ConversationPage({ params }: { params: Record<string, string> })
         </CardHeader>
         <CardContent>
           <Participants key={conversation.id} conversation={conversation} viewerId={user?.id} />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Tags</CardTitle>
+          <CardDescription>Your own tags for this conversation; others don’t see them.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ConversationTags conversationId={conversation.id} />
         </CardContent>
       </Card>
       {viewerOwns && (

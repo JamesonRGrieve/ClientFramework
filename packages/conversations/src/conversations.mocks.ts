@@ -21,6 +21,7 @@ import {
 import { ARTIFACT_ENDPOINT, type Artifact } from './artifactsApi';
 import { type ConversationFile, ConversationFileSchema, IMPORT_ENDPOINT } from './conversationFile';
 import { type Reply, REPLYING_ENDPOINT, ReplySchema } from './replyingApi';
+import { type Label, LABEL_ENDPOINT, LABEL_LINK_ENDPOINT, type LabelLink, labelName } from './tagsApi';
 import { DEFAULT_SHARE_DAYS, isLive, type Share, SHARE_ENDPOINT, ShareSchema } from './shareApi';
 import { type Feedback, FEEDBACK_ENDPOINT, FeedbackSchema } from './feedbackApi';
 
@@ -105,6 +106,9 @@ export interface ConversationStore {
   shares: (Share & { token: string })[];
   /** Replies agents are writing, by conversation. */
   replying: (Reply & { conversation_id: string })[];
+  /** The user's labels, and their links to conversations. */
+  labels: Label[];
+  labelLinks: LabelLink[];
 }
 
 /** A store with nothing in it. */
@@ -116,6 +120,8 @@ export const emptyStore = (): ConversationStore => ({
   artifacts: [],
   shares: [],
   replying: [],
+  labels: [],
+  labelLinks: [],
 });
 
 const artifact = (id: string, name: string, extra: Partial<Artifact>): Artifact => ({
@@ -185,6 +191,8 @@ export function conversationsFixture(): ConversationStore {
     ],
     shares: [],
     replying: [],
+    labels: [],
+    labelLinks: [],
   };
 }
 
@@ -195,6 +203,8 @@ const ConversationBodySchema = z.object({ conversation: ConversationSchema.omit(
 const MessageBodySchema = z.object({ message: MessageSchema.omit({ id: true }).partial() });
 const ShareBodySchema = z.object({ conversation_id: z.string(), expires_at: z.string().nullable().optional() });
 const DAY_MS = 86_400_000;
+const LabelBodySchema = z.object({ label: z.object({ name: z.string() }) });
+const SeatBodySchema = z.object({ conversation_user: z.object({ favourite: z.boolean() }) });
 const FeedbackBodySchema = z.object({ feedback: FeedbackSchema.omit({ id: true }).partial() });
 const VoiceBodySchema = z.object({
   conversation_id: z.string(),
@@ -303,6 +313,58 @@ export function conversationHandlers(store: ConversationStore = conversationsFix
       }),
     ),
 
+    // Labels: the user's own; a conversation is tagged only if the user can read it.
+    http.get(`*${LABEL_ENDPOINT}`, () => HttpResponse.json({ labels: store.labels })),
+    http.post(`*${LABEL_ENDPOINT}`, async ({ request }) => {
+      const { name } = LabelBodySchema.parse(await request.json()).label;
+      const made: Label = {
+        id: `label-${String(store.labels.length + 1)}`,
+        name: labelName(name),
+        created_at: versionStamp(),
+      };
+      store.labels.push(made);
+      return HttpResponse.json({ label: made });
+    }),
+    http.post(`*${LABEL_ENDPOINT}/:labelId/attach/conversation/:id`, ({ params: { labelId, id } }) => {
+      const found = mine(id);
+      const label = store.labels.find((row) => row.id === labelId);
+      if (found === undefined || label === undefined) {
+        return notFound();
+      }
+      const existing = store.labelLinks.find((row) => row.label_id === label.id && row.target_id === found.id);
+      const link = existing ?? {
+        id: `link-${String(store.labelLinks.length + 1)}`,
+        label_id: label.id,
+        target_type: 'conversation',
+        target_id: found.id,
+        agent_id: null,
+        created_at: versionStamp(),
+      };
+      if (existing === undefined) {
+        store.labelLinks.push(link);
+      }
+      return HttpResponse.json({ label_id: label.id, target_type: 'conversation', target_id: found.id, link_id: link.id });
+    }),
+    http.delete(`*${LABEL_ENDPOINT}/:labelId/attach/conversation/:id`, ({ params: { labelId, id }, request }) => {
+      const current = store.labelLinks.find((row) => row.label_id === labelId && row.target_id === id);
+      if (current === undefined) {
+        return notFound();
+      }
+      const refused = refuseStale(request, current);
+      if (refused !== null) {
+        return refused;
+      }
+      store.labelLinks = store.labelLinks.filter((row) => row.id !== current.id);
+      return HttpResponse.json({ label_id: labelId, target_type: 'conversation', target_id: id, detached: true });
+    }),
+    http.get(`*${LABEL_LINK_ENDPOINT}`, ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      return HttpResponse.json({
+        label_links: store.labelLinks.filter(
+          (row) => row.target_type === query.get('target_type') && row.target_id === query.get('target_id'),
+        ),
+      });
+    }),
     http.get(`*${REPLYING_ENDPOINT}/:id`, ({ params: { id } }) => {
       const found = mine(id);
       if (found === undefined) {
@@ -388,6 +450,24 @@ export function conversationHandlers(store: ConversationStore = conversationsFix
       }
       store.shares = store.shares.filter((row) => row.id !== current.id);
       return new HttpResponse(null, { status: HTTP_NO_CONTENT });
+    }),
+    // A favourite is the seat holder's own: anyone else, the owner included, is refused (403).
+    http.put(`*${PARTICIPANT_ENDPOINT}/:id`, async ({ params: { id }, request }) => {
+      const current = store.participants.find((row) => row.id === id);
+      if (current === undefined) {
+        return notFound();
+      }
+      if (current.user_id !== ME.id) {
+        return refuse(HTTP_FORBIDDEN, 'Only the participant marks their own favourite');
+      }
+      const refused = refuseStale(request, current);
+      if (refused !== null) {
+        return refused;
+      }
+      const { favourite } = SeatBodySchema.parse(await request.json()).conversation_user;
+      const updated = { ...current, favourite, updated_at: versionStamp() };
+      store.participants = store.participants.map((row) => (row.id === current.id ? updated : row));
+      return HttpResponse.json({ conversation_user: withUser(updated) });
     }),
     http.get(`*${PARTICIPANT_ENDPOINT}`, ({ request }) => {
       const conversationId = new URL(request.url).searchParams.get('conversation_id');
