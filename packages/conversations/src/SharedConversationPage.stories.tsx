@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import type { Decorator, Meta, StoryObj } from '@storybook/nextjs';
+import type { Meta, StoryObj } from '@storybook/nextjs';
 import { withZephyrexApi } from 'zephyrex/testing';
 import { conversationHandlers, conversationsFixture, PLANS_ID } from './conversations.mocks';
 import { SharedConversationPage } from './SharedConversationPage';
@@ -8,10 +8,9 @@ const TOKEN = 'story-token';
 
 /** Opens the page at a share link: the token after #, as the link carries it. */
 const atLink =
-  (hash: string): Decorator =>
-  (Story) => {
+  (hash: string): (() => void) =>
+  () => {
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
-    return <Story />;
   };
 
 const store = conversationsFixture();
@@ -34,8 +33,8 @@ export default meta;
 
 type Story = StoryObj<typeof SharedConversationPage>;
 
-export const Shared: Story = { decorators: [atLink(`#${TOKEN}`)] };
+export const Shared: Story = { beforeEach: atLink(`#${TOKEN}`) };
 
-export const Ended: Story = { decorators: [atLink('#an-ended-link')] };
+export const Ended: Story = { beforeEach: atLink('#an-ended-link') };
 
-export const NoToken: Story = { decorators: [atLink('')] };
+export const NoToken: Story = { beforeEach: atLink('') };
