@@ -20,6 +20,7 @@ import {
 } from './conversationsApi';
 import { ARTIFACT_ENDPOINT, type Artifact } from './artifactsApi';
 import { type ConversationFile, ConversationFileSchema, IMPORT_ENDPOINT } from './conversationFile';
+import { type Reply, REPLYING_ENDPOINT, ReplySchema } from './replyingApi';
 import { DEFAULT_SHARE_DAYS, isLive, type Share, SHARE_ENDPOINT, ShareSchema } from './shareApi';
 import { type Feedback, FEEDBACK_ENDPOINT, FeedbackSchema } from './feedbackApi';
 
@@ -102,6 +103,8 @@ export interface ConversationStore {
   artifacts: Artifact[];
   /** Share links, each with the token a reader opens it by (the server keeps only its digest). */
   shares: (Share & { token: string })[];
+  /** Replies agents are writing, by conversation. */
+  replying: (Reply & { conversation_id: string })[];
 }
 
 /** A store with nothing in it. */
@@ -112,6 +115,7 @@ export const emptyStore = (): ConversationStore => ({
   feedbacks: [],
   artifacts: [],
   shares: [],
+  replying: [],
 });
 
 const artifact = (id: string, name: string, extra: Partial<Artifact>): Artifact => ({
@@ -180,6 +184,7 @@ export function conversationsFixture(): ConversationStore {
       artifact('a3', 'menu.txt', { conversation_id: DIRECT_ID, content: 'Soup.', mime_type: 'text/plain' }),
     ],
     shares: [],
+    replying: [],
   };
 }
 
@@ -298,6 +303,15 @@ export function conversationHandlers(store: ConversationStore = conversationsFix
       }),
     ),
 
+    http.get(`*${REPLYING_ENDPOINT}/:id`, ({ params: { id } }) => {
+      const found = mine(id);
+      if (found === undefined) {
+        return notFound();
+      }
+      return HttpResponse.json({
+        replying: store.replying.filter((row) => row.conversation_id === found.id).map((row) => ReplySchema.parse(row)),
+      });
+    }),
     // Share links: before the conversation's own `/:id` routes, which would take `/share` for an id.
     http.post(`*${SHARE_ENDPOINT}/new`, async ({ request }) => {
       const body = ShareBodySchema.parse(await request.json());

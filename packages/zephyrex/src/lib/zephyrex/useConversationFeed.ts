@@ -12,13 +12,15 @@ import { type EventFrame, type EventStreamStatus, type RefusalVerdict, useEventS
 const CONVERSATION_PATH = '/v1/conversation';
 const MESSAGE_PATH = '/v1/message';
 const SHARE_PATH = `${CONVERSATION_PATH}/share`;
+const REPLYING_PATH = '/v1/invocation-instance/replying';
 const THREAD = /^\/v1\/message\/[^/]+\/thread$/;
 const CONVERSATION_DELETED = 'conversation.deleted';
 
 /**
  * One conversation feed frame: what changed, never its content. `type` is `message.created`,
  * `message.updated`, `message.deleted`, `participant.removed`, `conversation.deleted`, `share.created`
- * or `share.deleted` (`id`: the conversation's), or one an
+ * or `share.deleted` (`id`: the conversation's), `reply.started` or `reply.ended` (`id`: the message
+ * answered), or one an
  * extension announces on the same feed; `id` is the record's.
  */
 export const ConversationFrameSchema = z.object({ type: z.string(), id: z.string() });
@@ -60,8 +62,9 @@ function staleReads(conversationId: string, frame: ConversationFrame | null): St
   const messages = (path: string, query: URLSearchParams): boolean =>
     (path === MESSAGE_PATH && query.get('conversation_id') === conversationId) || THREAD.test(path);
   const shares = (path: string): boolean => path === `${SHARE_PATH}/in/${conversationId}` || path === SHARE_PATH;
+  const replying = (path: string): boolean => path === `${REPLYING_PATH}/${conversationId}`;
   if (frame === null) {
-    return (path, query) => ofConversation(path) || messages(path, query) || shares(path);
+    return (path, query) => ofConversation(path) || messages(path, query) || shares(path) || replying(path);
   }
   if (frame.type.startsWith('message.')) {
     // A reply also changes its parent's thread, whose id the frame doesn't carry: every thread is asked again.
@@ -70,6 +73,11 @@ function staleReads(conversationId: string, frame: ConversationFrame | null): St
   }
   if (frame.type === 'participant.removed' || frame.type === CONVERSATION_DELETED) {
     return (path) => ofConversation(path);
+  }
+  if (frame.type.startsWith('reply.')) {
+    // An agent started or ended a reply (`id`: the message answered); one may end without a message,
+    // so the conversation's messages are asked again too.
+    return (path, query) => replying(path) || messages(path, query);
   }
   if (frame.type.startsWith('share.')) {
     // A share made or ended: whether the conversation is shared, and its owner's list of shares.

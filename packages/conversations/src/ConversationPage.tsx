@@ -13,6 +13,7 @@ import { useConversation, useParticipants } from './conversationsApi';
 import { conversationTitle } from './display';
 import { Messages } from './Messages';
 import { Participants } from './Participants';
+import { Replying } from './Replying';
 import { ShareConversation, ShareNotice } from './Sharing';
 import { CONVERSATIONS_PATH } from './routes';
 import { TranscriptActions } from './transcript';
@@ -55,6 +56,7 @@ export function ConversationPage({ params }: { params: Record<string, string> })
         </CardHeader>
         <CardContent>
           <Messages conversationId={conversation.id} viewerId={user?.id} ownerView={viewerOwns} />
+          <Replying conversationId={conversation.id} />
         </CardContent>
       </Card>
       <Card>
