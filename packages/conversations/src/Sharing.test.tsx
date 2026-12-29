@@ -59,10 +59,8 @@ describe('ShareConversation', () => {
 describe('ShareNotice', () => {
   it('tells someone who is not the owner that the conversation is shared', async () => {
     const store = conversationsFixture();
-    const plans = store.conversations.find(({ id }) => id === PLANS_ID);
-    if (plans !== undefined) {
-      plans.user_id = ADA.id;
-    }
+    // Ada owns it; the viewer is only seated in it.
+    store.conversations = store.conversations.map((row) => (row.id === PLANS_ID ? { ...row, user_id: ADA.id } : row));
     store.shares.push({
       id: 'share-9',
       conversation_id: PLANS_ID,

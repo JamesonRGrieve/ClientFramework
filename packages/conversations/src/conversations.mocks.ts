@@ -20,7 +20,7 @@ import {
 } from './conversationsApi';
 import { ARTIFACT_ENDPOINT, type Artifact } from './artifactsApi';
 import { type ConversationFile, ConversationFileSchema, IMPORT_ENDPOINT } from './conversationFile';
-import { isLive, type Share, SHARE_ENDPOINT } from './shareApi';
+import { DEFAULT_SHARE_DAYS, isLive, type Share, SHARE_ENDPOINT, ShareSchema } from './shareApi';
 import { type Feedback, FEEDBACK_ENDPOINT, FeedbackSchema } from './feedbackApi';
 
 const HTTP_CREATED = 201;
@@ -189,8 +189,7 @@ const visible = (userId: string): Person | null => [ME, ADA, CHARLES].find(({ id
 const ConversationBodySchema = z.object({ conversation: ConversationSchema.omit({ id: true }).partial() });
 const MessageBodySchema = z.object({ message: MessageSchema.omit({ id: true }).partial() });
 const ShareBodySchema = z.object({ conversation_id: z.string(), expires_at: z.string().nullable().optional() });
-/** How long a share lasts when the body doesn't say: the server's 30 days. */
-const SHARE_DEFAULT_MS = 30 * 86_400_000;
+const DAY_MS = 86_400_000;
 const FeedbackBodySchema = z.object({ feedback: FeedbackSchema.omit({ id: true }).partial() });
 const VoiceBodySchema = z.object({
   conversation_id: z.string(),
@@ -310,7 +309,7 @@ export function conversationHandlers(store: ConversationStore = conversationsFix
         return refuse(HTTP_FORBIDDEN, 'Only the owner shares a conversation');
       }
       const ends =
-        body.expires_at === undefined ? new Date(Date.now() + SHARE_DEFAULT_MS).toISOString() : body.expires_at;
+        body.expires_at === undefined ? new Date(Date.now() + DEFAULT_SHARE_DAYS * DAY_MS).toISOString() : body.expires_at;
       if (ends !== null && Date.parse(ends) <= Date.now()) {
         return refuse(HTTP_UNPROCESSABLE, 'This time has passed');
       }
@@ -323,8 +322,11 @@ export function conversationHandlers(store: ConversationStore = conversationsFix
         token: nextId('token'),
       };
       store.shares.push(share);
-      const { created_at: _made, updated_at: _changed, ...answer } = share;
-      return HttpResponse.json(answer, { status: HTTP_CREATED });
+      // The made share's answer: the only one with its token.
+      return HttpResponse.json(
+        { id: share.id, conversation_id: share.conversation_id, expires_at: share.expires_at, token: share.token },
+        { status: HTTP_CREATED },
+      );
     }),
     http.post(`*${SHARE_ENDPOINT}/open`, async ({ request }) => {
       const { token } = z.object({ token: z.string() }).parse(await request.json());
@@ -341,15 +343,23 @@ export function conversationHandlers(store: ConversationStore = conversationsFix
         return notFound();
       }
       const live = store.shares.filter((row) => row.conversation_id === found.id && isLive(row));
-      return HttpResponse.json({ shared_since: live.map(({ created_at: made }) => made).sort()[0] ?? null });
+      // Since the oldest live link.
+      const since = live
+        .map(({ created_at: made }) => made ?? '')
+        .sort((a, b) => a.localeCompare(b))
+        .at(0);
+      return HttpResponse.json({ shared_since: since ?? null });
     }),
     http.get(`*${SHARE_ENDPOINT}`, ({ request }) => {
       const conversationId = new URL(request.url).searchParams.get('conversation_id');
       const own = new Set(store.conversations.filter((row) => row.user_id === ME.id).map(({ id }) => id));
       return HttpResponse.json({
         conversation_shares: store.shares
-          .filter((row) => own.has(row.conversation_id) && (conversationId === null || row.conversation_id === conversationId))
-          .map(({ token: _token, ...row }) => row),
+          .filter(
+            (row) => own.has(row.conversation_id) && (conversationId === null || row.conversation_id === conversationId),
+          )
+          // Listed without its token, which only the made share's answer gives.
+          .map((row) => ShareSchema.parse(row)),
       });
     }),
     http.delete(`*${SHARE_ENDPOINT}/:id`, ({ params: { id }, request }) => {

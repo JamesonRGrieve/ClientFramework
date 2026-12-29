@@ -83,12 +83,12 @@ export const MessageSchema = z.object({
 export type Message = z.infer<typeof MessageSchema>;
 
 /** Whether a message came from a loaded file rather than being posted here. */
-export const isImported = ({ imported_author: author }: Pick<Message, 'imported_author'>): boolean =>
-  (author ?? '') !== '';
+export const isImported = ({ imported_author: author }: Pick<Message, 'imported_author'>): boolean => (author ?? '') !== '';
 
 /** When a message was written: the file's time for an imported one, else when it was posted. */
-export const writtenAt = (message: Pick<Message, 'imported_author' | 'written_at' | 'created_at'>): string | null | undefined =>
-  isImported(message) ? (message.written_at ?? message.created_at) : message.created_at;
+export const writtenAt = (
+  message: Pick<Message, 'imported_author' | 'written_at' | 'created_at'>,
+): string | null | undefined => (isImported(message) ? (message.written_at ?? message.created_at) : message.created_at);
 
 const ConversationEnvelopeSchema = z.object({ conversation: ConversationSchema });
 

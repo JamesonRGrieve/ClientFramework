@@ -21,6 +21,8 @@ const ANALYTICS = 'https://analytics.example.org';
 const ROBOTS = '/robots.txt';
 const REGISTER = '/user/register';
 const PROD_ORIGIN = 'https://rpg.example.com';
+/** The framework's Referrer-Policy on every page an extension doesn't name. */
+const USUAL_REFERRER = 'strict-origin-when-cross-origin';
 
 const request = (path = '/team/1', session?: string): NextRequest => {
   const req = new NextRequest(`${ORIGIN}${path}`);
@@ -79,7 +81,7 @@ describe('createMiddleware', () => {
     );
     const response = await app(request());
     expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
-    expect(response.headers.get('Referrer-Policy')).toBe('strict-origin-when-cross-origin');
+    expect(response.headers.get('Referrer-Policy')).toBe(USUAL_REFERRER);
     expect(response.headers.get('Permissions-Policy')).toContain('microphone=(self)');
     expect(response.headers.get('Strict-Transport-Security')).toContain('max-age=');
     const lan = createMiddleware({ ...CONFIG, security: { headers: { hsts: false } } }, { builtinHooks: [] });
@@ -91,13 +93,12 @@ describe('createMiddleware', () => {
       { ...CONFIG, extensions: [{ name: 'ext', noReferrerRoutes: ['/shared'] }] },
       { builtinHooks: [] },
     );
-    const policy = async (path: string): Promise<string | null> =>
-      (await app(request(path))).headers.get('Referrer-Policy');
+    const policy = async (path: string): Promise<string | null> => (await app(request(path))).headers.get('Referrer-Policy');
     expect(await policy('/shared')).toBe('no-referrer');
     expect(await policy('/shared/conversation')).toBe('no-referrer');
     // A prefix names its own pages, not every path that happens to start with the same letters.
-    expect(await policy('/shared-files')).toBe('strict-origin-when-cross-origin');
-    expect(await policy('/team/1')).toBe('strict-origin-when-cross-origin');
+    expect(await policy('/shared-files')).toBe(USUAL_REFERRER);
+    expect(await policy('/team/1')).toBe(USUAL_REFERRER);
   });
 
   it('answers security.txt from the app’s contact, and robots.txt only when the app asks for it', async () => {

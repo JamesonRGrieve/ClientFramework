@@ -57,8 +57,8 @@ export function ShareNotice({ conversationId }: { conversationId: string }): Rea
   }
   return (
     <p role='status' className='rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm'>
-      This conversation is shared by link since {shownTime(since)}. Anyone with the link can read the messages written
-      up to when it was made, with the names of who wrote them.
+      This conversation is shared by link since {shownTime(since)}. Anyone with the link can read the messages written up to
+      when it was made, with the names of who wrote them.
     </p>
   );
 }
@@ -110,9 +110,9 @@ export function ShareConversation({ conversationId }: { conversationId: string }
   return (
     <div className='grid gap-4'>
       <p className='text-sm text-muted-foreground'>
-        Anyone with a link can read this conversation without signing in: the messages written up to when the link is
-        made, and the names of who wrote them. Messages written later are not shown, and one edited later is shown as
-        edited, without its text. Everyone in the conversation is told while a link is live.
+        Anyone with a link can read this conversation without signing in: the messages written up to when the link is made,
+        and the names of who wrote them. Messages written later are not shown, and one edited later is shown as edited,
+        without its text. Everyone in the conversation is told while a link is live.
       </p>
       <fieldset className='grid gap-2'>
         <legend className='text-sm font-medium'>How long a new link lasts</legend>

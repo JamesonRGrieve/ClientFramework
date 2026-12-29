@@ -18,13 +18,7 @@ type MarkdownLinkProps = React.AnchorHTMLAttributes<HTMLAnchorElement> & {
   embed?: boolean;
 };
 
-export default function MarkdownLink({
-  children,
-  href,
-  className,
-  embed = true,
-  ...props
-}: MarkdownLinkProps): ReactNode {
+export default function MarkdownLink({ children, href, className, embed = true, ...props }: MarkdownLinkProps): ReactNode {
   const isExternal = href !== undefined && href !== '' && !href.startsWith('#');
   const youtubeId = href === undefined || !embed ? null : getYoutubeId(href);
   if (youtubeId !== null) {

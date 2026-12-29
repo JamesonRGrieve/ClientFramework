@@ -44,7 +44,8 @@ export function DownPage(): ReactNode {
     if (new URL(answer.url, window.location.href).pathname === DOWN_PATH) {
       throw new Error('The server is still down');
     }
-    window.location.assign(`${wanted}${fragment.current}`);
+    const back = `${wanted}${fragment.current}`;
+    window.location.assign(back);
   }, [wanted]);
   const { secondsLeft, totalSeconds, retrying, retryNow } = useRetryCountdown(retry);
 

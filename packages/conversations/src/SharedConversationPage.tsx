@@ -7,7 +7,7 @@
 import { type ReactElement, useEffect, useRef, useState } from 'react';
 import { ApiError, shownTime, useClient } from 'zephyrex';
 import MarkdownBlock from 'zephyrex/components/markdown/MarkdownBlock';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
+import { Card, CardContent, CardDescription, CardHeader } from 'zephyrex/ui/card';
 import type { ConversationFile } from './conversationFile';
 import { openShare, tokenOf } from './shareApi';
 
@@ -21,16 +21,11 @@ const FAILED = 'The shared conversation could not be opened. Try again later.';
 
 type Opened = { kind: 'loading' } | { kind: 'problem'; text: string } | { kind: 'open'; file: ConversationFile };
 
-/** Why a share didn't open, in words: the server gives the same 404 for every link that opens nothing. */
-function problemOf(error: unknown): string {
-  if (error instanceof ApiError && error.status === HTTP_NOT_FOUND) {
-    return NOT_SHARED;
-  }
-  if (error instanceof ApiError && error.status === HTTP_TOO_MANY) {
-    return TOO_OFTEN;
-  }
-  return FAILED;
-}
+/** Why a share didn't open, in words, by the answer's status: every link that opens nothing is one same 404. */
+const PROBLEMS: ReadonlyMap<number, string> = new Map([
+  [HTTP_NOT_FOUND, NOT_SHARED],
+  [HTTP_TOO_MANY, TOO_OFTEN],
+]);
 
 /** The shared conversation, read-only: each message under who wrote it and when. */
 export function SharedConversationPage(): ReactElement {
@@ -52,18 +47,20 @@ export function SharedConversationPage(): ReactElement {
       return;
     }
     let current = true;
-    openShare(client, shared).then(
-      (file) => {
+    const open = async (): Promise<void> => {
+      try {
+        const loaded = await openShare(client, shared);
         if (current) {
-          setOpened({ kind: 'open', file });
+          setOpened({ kind: 'open', file: loaded });
         }
-      },
-      (error: unknown) => {
+      } catch (error) {
         if (current) {
-          setOpened({ kind: 'problem', text: problemOf(error) });
+          const text = error instanceof ApiError ? PROBLEMS.get(error.status) : undefined;
+          setOpened({ kind: 'problem', text: text ?? FAILED });
         }
-      },
-    );
+      }
+    };
+    void open();
     return () => {
       current = false;
     };
@@ -86,10 +83,8 @@ export function SharedConversationPage(): ReactElement {
     <main className='mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-10'>
       <Card>
         <CardHeader>
-          <CardTitle level={1}>{title}</CardTitle>
-          <CardDescription>
-            A read-only copy, shared by link: the messages written up to when it was shared.
-          </CardDescription>
+          <h1 className='text-lg font-semibold leading-tight tracking-tight'>{title}</h1>
+          <CardDescription>A read-only copy, shared by link: the messages written up to when it was shared.</CardDescription>
         </CardHeader>
         <CardContent>
           {file.messages.length === 0 ? (

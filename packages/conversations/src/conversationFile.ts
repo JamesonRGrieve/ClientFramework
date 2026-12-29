@@ -12,17 +12,17 @@ export const CONVERSATION_FILE_FORMAT = 'zephyrex.conversation';
 export const CONVERSATION_FILE_VERSION = 1;
 export const IMPORT_ENDPOINT = `${CONVERSATION_ENDPOINT}/import`;
 
-const when = z.string().nullable().optional();
+const stamp = z.string().nullable().optional();
 
 export const ConversationFileSchema = z.object({
   format: z.literal(CONVERSATION_FILE_FORMAT),
   version: z.literal(CONVERSATION_FILE_VERSION),
-  exported_at: when,
+  exported_at: stamp,
   conversation: z.object({
     name: z.string().nullable().optional(),
     description: z.string().nullable().optional(),
     is_group_chat: z.boolean(),
-    created_at: when,
+    created_at: stamp,
   }),
   authors: z.array(z.object({ ref: z.string(), kind: z.enum(['user', 'agent']), name: z.string() })),
   messages: z.array(
@@ -31,8 +31,8 @@ export const ConversationFileSchema = z.object({
       author: z.string(),
       parent: z.string().nullable(),
       content: z.string(),
-      written_at: when,
-      edited_at: when,
+      written_at: stamp,
+      edited_at: stamp,
       /** In a shared copy: the message was edited after it was shared, and its text is not given. */
       withheld: z.boolean().optional(),
     }),
@@ -58,17 +58,12 @@ export async function importConversation(client: ZephyrexClient, file: Conversat
 
 /** Why a chosen file can't be loaded, before it is sent: not JSON, or not a conversation file this app reads. */
 export function readConversationFile(text: string): ConversationFile | string {
-  let parsed: unknown;
   try {
-    parsed = JSON.parse(text);
+    const file = ConversationFileSchema.safeParse(JSON.parse(text));
+    return file.success ? file.data : 'That file is not a saved conversation this app can load.';
   } catch {
     return 'That file is not a saved conversation: it is not JSON.';
   }
-  const file = ConversationFileSchema.safeParse(parsed);
-  if (!file.success) {
-    return 'That file is not a saved conversation this app can load.';
-  }
-  return file.data;
 }
 
 /** A file name for a saved conversation, after its title. */

@@ -20,10 +20,7 @@ describe('MarkdownImage', () => {
     for (const src of ['/\\evil.example/p.png', '//evil.example/p.png', '/\\/evil.example/p.png']) {
       const { unmount } = render(<MarkdownImage ownOnly src={src} alt='Pixel' />);
       expect(screen.queryByRole('img')).toBeNull();
-      expect(screen.getByRole('link', { name: /Pixel \(image on another site, not loaded\)/ })).toHaveAttribute(
-        'href',
-        src,
-      );
+      expect(screen.getByRole('link', { name: /Pixel \(image on another site, not loaded\)/ })).toHaveAttribute('href', src);
       unmount();
     }
   });

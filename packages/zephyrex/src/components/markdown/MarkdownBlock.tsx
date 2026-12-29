@@ -22,12 +22,7 @@ export interface MarkdownBlockProps {
   ownMediaOnly?: boolean;
 }
 
-export default function MarkdownBlock({
-  content,
-  role,
-  createdAt,
-  ownMediaOnly = false,
-}: MarkdownBlockProps): ReactNode {
+export default function MarkdownBlock({ content, role, createdAt, ownMediaOnly = false }: MarkdownBlockProps): ReactNode {
   const renderMessage = (message: string): string => {
     return message
       ? message

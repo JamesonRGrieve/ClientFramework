@@ -18,15 +18,15 @@ export const DEFAULT_SHARE_DAYS = 30;
 /** How often an open conversation asks again whether it is shared. */
 const STATUS_REFRESH_MS = 30_000;
 
-const when = z.string().nullable().optional();
+const stamp = z.string().nullable().optional();
 
 /** One of the owner's shares, as listed: never its token. */
 export const ShareSchema = z.object({
   id: z.string(),
   conversation_id: z.string(),
-  expires_at: when,
-  created_at: when,
-  updated_at: when,
+  expires_at: stamp,
+  created_at: stamp,
+  updated_at: stamp,
 });
 export type Share = z.infer<typeof ShareSchema>;
 
@@ -34,12 +34,12 @@ export type Share = z.infer<typeof ShareSchema>;
 const SharedSchema = z.object({
   id: z.string(),
   conversation_id: z.string(),
-  expires_at: when,
+  expires_at: stamp,
   token: z.string(),
 });
 export type Shared = z.infer<typeof SharedSchema>;
 
-const ShareStatusSchema = z.object({ shared_since: when });
+const ShareStatusSchema = z.object({ shared_since: stamp });
 
 const sharePath = (id: string): string => `${SHARE_ENDPOINT}/${encodeURIComponent(id)}`;
 const statusPath = (conversationId: string): string => `${SHARE_ENDPOINT}/in/${encodeURIComponent(conversationId)}`;
@@ -83,7 +83,9 @@ export async function shareConversation(
 ): Promise<Shared> {
   // Left out, not null: the server tells the two apart (its default, or no end).
   const body =
-    expiresAt === undefined ? { conversation_id: conversationId } : { conversation_id: conversationId, expires_at: expiresAt };
+    expiresAt === undefined
+      ? { conversation_id: conversationId }
+      : { conversation_id: conversationId, expires_at: expiresAt };
   return SharedSchema.parse(await client.post(`${SHARE_ENDPOINT}/new`, body));
 }
 
@@ -101,8 +103,7 @@ export async function openShare(client: ZephyrexClient, token: string): Promise<
 }
 
 /** The link a share opens at: the token after #, so it never reaches a server log or a Referer. */
-export const shareLink = (origin: string, token: string): string =>
-  `${origin}${SHARED_PATH}#${encodeURIComponent(token)}`;
+export const shareLink = (origin: string, token: string): string => `${origin}${SHARED_PATH}#${encodeURIComponent(token)}`;
 
 /** The token a share link carries in its fragment, or null when it carries none. */
 export function tokenOf(hash: string): string | null {
