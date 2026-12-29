@@ -129,10 +129,11 @@ describe('Messages', () => {
     expect(strong.tagName).toBe('STRONG');
     const item = strong.closest('li[id^="message-"]');
     expect(item).not.toBeNull();
-    expect(within(item as HTMLElement).getAllByRole('listitem').map(({ textContent }) => textContent)).toEqual([
-      'oil',
-      'coal',
-    ]);
+    expect(
+      within(item as HTMLElement)
+        .getAllByRole('listitem')
+        .map(({ textContent }) => textContent),
+    ).toEqual(['oil', 'coal']);
     expect(view.queryByText(/\*\*Ready\*\*/)).toBeNull();
   });
 

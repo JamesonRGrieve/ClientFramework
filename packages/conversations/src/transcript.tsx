@@ -43,7 +43,13 @@ function download(text: string, name: string): void {
 }
 
 /** Copy the whole conversation, or download it as a Markdown file. Shown once it has messages. */
-export function TranscriptActions({ conversationId, title }: { conversationId: string; title: string }): ReactElement | null {
+export function TranscriptActions({
+  conversationId,
+  title,
+}: {
+  conversationId: string;
+  title: string;
+}): ReactElement | null {
   const { data: messages = [] } = useMessages(conversationId);
   if (messages.length === 0) {
     return null;
