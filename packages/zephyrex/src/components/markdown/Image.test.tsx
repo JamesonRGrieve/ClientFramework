@@ -15,4 +15,21 @@ describe('MarkdownImage', () => {
     const { container } = render(<MarkdownImage alt='Nothing' />);
     expect(container).toBeEmptyDOMElement();
   });
+
+  it('takes no address that names another host for the app’s own, however it starts', () => {
+    for (const src of ['/\\evil.example/p.png', '//evil.example/p.png', '/\\/evil.example/p.png']) {
+      const { unmount } = render(<MarkdownImage ownOnly src={src} alt='Pixel' />);
+      expect(screen.queryByRole('img')).toBeNull();
+      expect(screen.getByRole('link', { name: /Pixel \(image on another site, not loaded\)/ })).toHaveAttribute(
+        'href',
+        src,
+      );
+      unmount();
+    }
+  });
+
+  it('shows the app’s own image when only its own may load', () => {
+    render(<MarkdownImage ownOnly src='/v1/artifact/a1/file' alt='Chart' />);
+    expect(screen.getByRole('img', { name: 'Chart' })).toBeInTheDocument();
+  });
 });
