@@ -89,7 +89,7 @@ describe('TranscriptActions', () => {
     const link = click.mock.contexts[0] as HTMLAnchorElement;
     expect(link.download).toBe('engine-plans.conversation.json');
     expect(created[0]?.type).toBe('application/json');
-    const saved = readConversationFile(await new Response(created[0]).text());
+    const saved = readConversationFile(await (created.at(0) ?? new Blob()).text());
     expect(typeof saved === 'string' ? saved : saved.conversation.name).toBe('Engine plans');
   });
 });
