@@ -38,16 +38,15 @@ describe('AgentAbilities', () => {
     expect(view.getByText('It may use 1 ability.')).toBeInTheDocument();
   });
 
-  it('warns first about an agent that came from a file, and only then', async () => {
+  it('warns first about an agent that came from a file', async () => {
     const view = renderAgents(<AgentAbilities agentId='helper' imported />);
     expect(await view.findByText('It came from a file')).toBeInTheDocument();
-    view.unmount();
-    for (const imported of [false, undefined]) {
-      const plain = renderAgents(<AgentAbilities agentId='helper' imported={imported} />);
-      expect(await plain.findByText('It may use 0 abilities.')).toBeInTheDocument();
-      expect(plain.queryByText('It came from a file')).not.toBeInTheDocument();
-      plain.unmount();
-    }
+  });
+
+  it.each([false, undefined])('gives no such warning when the server says imported is %s', async (imported) => {
+    const view = renderAgents(<AgentAbilities agentId='helper' imported={imported} />);
+    expect(await view.findByText('It may use 0 abilities.')).toBeInTheDocument();
+    expect(view.queryByText('It came from a file')).not.toBeInTheDocument();
   });
 
   it('says, before any tool is granted, that with tools the agent acts with the user’s permissions', async () => {
