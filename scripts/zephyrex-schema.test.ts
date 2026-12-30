@@ -3,6 +3,10 @@
 // infers real types from it, types that name each other included, and its schemas parse what the
 // server sends. The generator's own tests (packages/zephyrex/src/lib/schema) check its text; this one
 // compiles and runs that text, here because the workspace root has the TypeScript compiler.
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import ts from 'typescript';
@@ -120,4 +124,36 @@ export const input: TeamInput = { role: 'OWNER' };
     expect(schemaOf('SearchResultSchema').parse(team)).toEqual(team);
     expect(schemaOf('SearchResultSchema').parse(member)).toEqual(member);
   });
+});
+
+// The command an app gets: the bin over the compiled package (the gate compiles dist/ before tests).
+describe('the zephyrex-schema command', () => {
+  const BIN = fileURLToPath(new URL('../packages/zephyrex/bin/zephyrex-schema.mjs', import.meta.url));
+  const FIXTURE = `${DIR}schema.fixture.json`;
+
+  function run(args: string[]): { status: number | null; output: string } {
+    const result = spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8' });
+    return { status: result.status, output: `${result.stdout}${result.stderr}` };
+  }
+
+  it('writes the module from a saved schema, then finds it current, then finds it stale', () => {
+    const work = mkdtempSync(join(tmpdir(), 'zephyrex-schema-'));
+    try {
+      const out = join(work, 'src', 'schema.generated.ts');
+      const written = run(['--from', FIXTURE, '--out', out]);
+      expect(written).toEqual({ status: 0, output: `Wrote ${out}.\n` });
+      expect(readFileSync(out, 'utf8')).toBe(generateZodModule(parseIntrospection(fixture), { source: FIXTURE }));
+
+      expect(run(['--from', FIXTURE, '--out', out, '--check'])).toEqual({
+        status: 0,
+        output: `${out} matches the schema.\n`,
+      });
+
+      writeFileSync(out, '// an older schema\n');
+      expect(run(['--from', FIXTURE, '--out', out, '--check']).status).toBe(1);
+      expect(run(['--out', out]).status).toBe(2);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  }, 60_000);
 });

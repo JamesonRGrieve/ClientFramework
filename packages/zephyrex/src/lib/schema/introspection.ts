@@ -78,18 +78,60 @@ const AnswerSchema = z.object({
 
 const NOT_A_SCHEMA = 'This is not a GraphQL schema: expected an introspection answer with a __schema.';
 
+/** GraphQL's name grammar: every name the module writes as code must match it. */
+const GRAPHQL_NAME = /^[_A-Za-z][_0-9A-Za-z]*$/;
+
+function checkName(name: string | null | undefined): void {
+  if (name !== undefined && name !== null && !GRAPHQL_NAME.test(name)) {
+    throw new Error(
+      `Refused the schema: ${JSON.stringify(name)} is not a GraphQL name (a letter or _, then letters, digits or _). ` +
+        'Nothing was written.',
+    );
+  }
+}
+
+function checkTypeRef(ref: TypeRef): void {
+  checkName(ref.name);
+  if (ref.ofType !== undefined && ref.ofType !== null) {
+    checkTypeRef(ref.ofType);
+  }
+}
+
+/**
+ * Throws, naming the first offender, unless every name in the schema is a GraphQL name: the roots,
+ * types, fields and input fields (and the types they name), enum values and union members. The
+ * module writes these names as code, so a server that answered `X = run(); //` would otherwise put
+ * code into every app that generates from it.
+ */
+export function assertGraphQLNames(schema: IntrospectionSchema): IntrospectionSchema {
+  for (const root of [schema.queryType, schema.mutationType, schema.subscriptionType]) {
+    checkName(root?.name);
+  }
+  for (const type of schema.types) {
+    checkName(type.name);
+    for (const field of [...(type.fields ?? []), ...(type.inputFields ?? [])]) {
+      checkName(field.name);
+      checkTypeRef(field.type);
+    }
+    for (const named of [...(type.enumValues ?? []), ...(type.possibleTypes ?? [])]) {
+      checkName(named.name);
+    }
+  }
+  return schema;
+}
+
 /** The schema from a saved copy (`{ "__schema": … }`) or a whole answer (`{ "data": { "__schema": … } }`). */
 export function parseIntrospection(json: JsonValue): IntrospectionSchema {
   const saved = SavedSchema.safeParse(json);
   if (saved.success) {
-    return saved.data.__schema;
+    return assertGraphQLNames(saved.data.__schema);
   }
   const answer = AnswerSchema.safeParse(json);
   if (!answer.success) {
     throw new Error(NOT_A_SCHEMA);
   }
   if (answer.data.data) {
-    return answer.data.data.__schema;
+    return assertGraphQLNames(answer.data.data.__schema);
   }
   const messages = (answer.data.errors ?? []).map((error) => error.message);
   if (messages.length === 0) {

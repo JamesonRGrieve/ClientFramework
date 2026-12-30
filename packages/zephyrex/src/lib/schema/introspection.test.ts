@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it, vi } from 'vitest';
-import { fetchIntrospection, INTROSPECTION_QUERY, parseIntrospection } from './introspection';
+import {
+  assertGraphQLNames,
+  fetchIntrospection,
+  INTROSPECTION_QUERY,
+  type IntrospectionSchema,
+  type NamedType,
+  parseIntrospection,
+} from './introspection';
 import fixture from './schema.fixture.json';
 
 const GRAPHQL_URL = 'http://localhost:1996/graphql';
@@ -32,6 +39,56 @@ describe('parseIntrospection', () => {
     expect(() => parseIntrospection({ teams: [] })).toThrow(notASchema);
     expect(() => parseIntrospection({ data: null })).toThrow(notASchema);
     expect(() => parseIntrospection([])).toThrow(notASchema);
+  });
+});
+
+const CODE = 'X = run(); //';
+const refusal = `Refused the schema: ${JSON.stringify(CODE)} is not a GraphQL name`;
+
+/** The fixture with one named type changed. */
+function changing(name: string, change: (type: NamedType) => NamedType): IntrospectionSchema {
+  const schema = parseIntrospection(fixture);
+  return { ...schema, types: schema.types.map((type) => (type.name === name ? change(type) : type)) };
+}
+
+describe('assertGraphQLNames', () => {
+  it('passes a schema whose names are all GraphQL names', () => {
+    const schema = parseIntrospection(fixture);
+    expect(assertGraphQLNames(schema)).toBe(schema);
+  });
+
+  it.each<[string, () => IntrospectionSchema]>([
+    ['a type', () => changing('Role', (type) => ({ ...type, name: CODE }))],
+    [
+      'a field',
+      () => changing('Team', (type) => ({ ...type, fields: [{ name: CODE, type: { kind: 'SCALAR', name: 'ID' } }] })),
+    ],
+    [
+      'an input field',
+      () =>
+        changing('TeamInput', (type) => ({ ...type, inputFields: [{ name: CODE, type: { kind: 'SCALAR', name: 'ID' } }] })),
+    ],
+    [
+      'the type a field names, inside its wrappers',
+      () =>
+        changing('Team', (type) => ({
+          ...type,
+          fields: [
+            { name: 'id', type: { kind: 'NON_NULL', ofType: { kind: 'LIST', ofType: { kind: 'OBJECT', name: CODE } } } },
+          ],
+        })),
+    ],
+    ['an enum value', () => changing('Role', (type) => ({ ...type, enumValues: [{ name: CODE }] }))],
+    ['a union member', () => changing('SearchResult', (type) => ({ ...type, possibleTypes: [{ name: CODE }] }))],
+    ['a root', () => ({ ...parseIntrospection(fixture), queryType: { name: CODE } })],
+  ])('refuses %s that is not a GraphQL name, and names it', (_place, schema) => {
+    expect(() => assertGraphQLNames(schema())).toThrow(refusal);
+  });
+
+  it('refuses such a name while reading the schema, before anything is written', () => {
+    const named = { __schema: { ...fixture.__schema, queryType: { name: '1Query' } } };
+    expect(() => parseIntrospection(named)).toThrow('Refused the schema: "1Query" is not a GraphQL name');
+    expect(() => parseIntrospection({ data: named })).toThrow('Refused the schema: "1Query" is not a GraphQL name');
   });
 });
 

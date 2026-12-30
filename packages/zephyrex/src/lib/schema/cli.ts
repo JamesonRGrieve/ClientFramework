@@ -161,7 +161,8 @@ export async function main(args: readonly string[], io: SchemaIo): Promise<numbe
     const generated = generateZodModule(schema, {
       scalars: { ...DEFAULT_SCALARS, ...options.scalars },
       // The saved copy, when there is one: a later --check --from that copy then reads the same header.
-      source: options.save ?? options.from ?? options.url,
+      // Never the URL: the module is committed, and an address can hold a user name, password or query.
+      source: options.save ?? options.from ?? 'a running server',
     });
     if (options.check) {
       if ((await readIfThere(io, options.out)) !== generated) {

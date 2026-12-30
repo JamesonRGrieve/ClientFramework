@@ -230,6 +230,9 @@ zephyrex-schema --from schema.json --out src/schema.generated.ts --check
 - **Scalars:** the server's own scalars and GraphQL's are known. A scalar the module has no zod type
   for stops the run until you name one, with `--scalar Money=string` (string, number, integer,
   boolean, date, datetime, uuid, json or file).
+- **Safety:** the server's names are written into the module as code, so every type, field, enum
+  value and union member must be a GraphQL name. Any other name stops the run before anything is
+  written. The module's header names the saved file, never the server's address.
 - **Fields:** a nullable output field is `z.nullable`; a nullable input field may also be left out.
   The root Query, Mutation and Subscription types are not written.
 
