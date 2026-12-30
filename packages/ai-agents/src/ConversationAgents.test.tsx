@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nth } from 'zephyrex/testing';
 import { rowOf } from 'zephyrex/testing/msw';
 import { AGENT_ID, agentsFixture } from './agents.mocks';
-import { CONVERSATION_AGENT_ENDPOINT } from './agentsApi';
+import { AGENT_ENDPOINT, CONVERSATION_AGENT_ENDPOINT } from './agentsApi';
 import { ConversationAgents, ConversationAgentsSlot } from './ConversationAgents';
 import { renderAgents, renderAgentsFailing } from './testing.mocks';
 
@@ -69,7 +69,7 @@ describe('ConversationAgents', () => {
 
   it('says no agent is here, and names a seated agent the user can no longer see', async () => {
     const empty = renderAgents(<ConversationAgents conversationId='notes' />);
-    expect(await empty.findByText('No agent takes part in this conversation.')).toBeInTheDocument();
+    expect(await empty.findByText('None of the agents you can see takes part in this conversation.')).toBeInTheDocument();
     empty.unmount();
     const store = agentsFixture();
     store.agents = store.agents.filter(({ id }) => id !== AGENT_ID);
@@ -89,6 +89,27 @@ describe('ConversationAgents', () => {
   });
 });
 
+describe('ConversationAgents while the user’s agents can’t be read', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('says so with a retry, names a seat only as an agent, and offers none until they load', async () => {
+    const user = userEvent.setup();
+    const { view, recover } = renderAgentsFailing(<ConversationAgents conversationId={CHAT} />, AGENT_ENDPOINT);
+    expect(await view.findByRole('alert')).toHaveTextContent('Your agents could not be loaded.');
+    expect(await view.findByRole('list', { name: HERE })).toHaveTextContent('An agent');
+    expect(view.queryByText('An agent you can no longer see')).toBeNull();
+    expect(view.queryByRole('option', { name: 'Helper' })).toBeNull();
+    expect(view.getByRole('button', { name: ADD })).toBeDisabled();
+    recover();
+    await user.click(view.getByRole('button', { name: 'Try again' }));
+    expect(await view.findByRole('link', { name: 'Scribe' })).toBeInTheDocument();
+    expect(view.getByRole('option', { name: 'Helper' })).toBeInTheDocument();
+    expect(view.getByRole('button', { name: ADD })).toBeEnabled();
+  });
+});
+
 describe('ConversationAgentsSlot', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -100,6 +121,7 @@ describe('ConversationAgentsSlot', () => {
     expect(await view.findByRole('list', { name: HERE })).toBeInTheDocument();
     view.unmount();
     const none = renderAgents(<ConversationAgentsSlot pageProps={{}} />);
-    expect(none.container).toBeEmptyDOMElement();
+    expect(none.queryByText('Agents')).toBeNull();
+    expect(none.queryByRole('form', { name: 'Seat an agent here' })).toBeNull();
   });
 });

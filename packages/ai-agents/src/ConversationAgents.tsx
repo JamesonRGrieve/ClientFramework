@@ -17,8 +17,15 @@ import { agentPagePath } from './routes';
 
 const NONE = '';
 
-/** An agent's name as listed, linked to its page; or that the user can no longer see it. */
-function AgentName({ agentId, agent }: { agentId: string; agent: Agent | undefined }): ReactElement {
+/**
+ * An agent's name as listed, linked to its page; until the user's agents have loaded (or when they
+ * could not be), only that it is an agent; once they have, that the user can no longer see it.
+ */
+function AgentName({ agentId, agents }: { agentId: string; agents: readonly Agent[] | undefined }): ReactElement {
+  if (agents === undefined) {
+    return <>An agent</>;
+  }
+  const agent = agents.find(({ id }) => id === agentId);
   return agent === undefined ? (
     <>An agent you can no longer see</>
   ) : (
@@ -34,7 +41,8 @@ export function ConversationAgents({ conversationId }: { conversationId: string 
   const ids = { agent: useId(), auto: useId() };
   const { data: loadedSeats, error: seatsError, mutate: retrySeats } = useConversationAgents(conversationId);
   const seats = loadedSeats ?? [];
-  const { data: agents = [] } = useAgents();
+  const { data: loadedAgents, error: agentsError, mutate: retryAgents } = useAgents();
+  const agents = loadedAgents ?? [];
   const [chosen, setChosen] = useState(NONE);
   const [autoRespond, setAutoRespond] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -56,8 +64,10 @@ export function ConversationAgents({ conversationId }: { conversationId: string 
   return (
     <div className='grid gap-3'>
       {seatsError !== undefined && <LoadProblem what='the agents here' error={seatsError} onRetry={retrySeats} />}
+      {agentsError !== undefined && <LoadProblem what='your agents' error={agentsError} onRetry={retryAgents} />}
+      {/* The seats listed are those of agents the user may see: others may be here unseen. */}
       {seatsError === undefined && loadedSeats !== undefined && seats.length === 0 && (
-        <p className='text-sm text-muted-foreground'>No agent takes part in this conversation.</p>
+        <p className='text-sm text-muted-foreground'>None of the agents you can see takes part in this conversation.</p>
       )}
       {seats.length > 0 && (
         <ul aria-label='Agents here' className='divide-y rounded-md border'>
@@ -66,7 +76,7 @@ export function ConversationAgents({ conversationId }: { conversationId: string 
               key={seat.id}
               seat={seat}
               of={{ conversation_id: conversationId }}
-              title={<AgentName agentId={seat.agent_id} agent={agents.find(({ id }) => id === seat.agent_id)} />}
+              title={<AgentName agentId={seat.agent_id} agents={loadedAgents} />}
               leave='Remove'
             />
           ))}
@@ -104,8 +114,8 @@ export function ConversationAgents({ conversationId }: { conversationId: string 
           <Label htmlFor={ids.auto}>It answers every message</Label>
         </div>
         <div>
-          {/* Until the seats have loaded, an agent already here can't be told apart. */}
-          <Button type='submit' disabled={loadedSeats === undefined}>
+          {/* Until the seats have loaded, an agent already here can't be told apart; until the agents have, there are none to pick. */}
+          <Button type='submit' disabled={loadedSeats === undefined || loadedAgents === undefined}>
             Add
           </Button>
         </div>
