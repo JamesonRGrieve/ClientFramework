@@ -8,11 +8,35 @@ import { Button } from '@jgrieve/forms/components/ui/button';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
 import { GuardedConflict, useClient, writeProblem } from 'zephyrex';
-import { type ConversationSeat, seatInConversation, useConversationSeatActions, useConversationSeats } from './agentsApi';
+import {
+  type ConversationSeat,
+  RESPONSE_STYLES,
+  type ResponseStyle,
+  seatInConversation,
+  useConversationSeatActions,
+  useConversationSeats,
+} from './agentsApi';
 
 const NONE = '';
 const CHANGE_FAILURE = 'The seat could not be changed.';
 const LEAVE_FAILURE = 'It could not leave.';
+const STYLE_LABEL = 'How it answers here';
+
+/** What each response style is called on screen; none leaves the agent's answers as they are. */
+const STYLE_NAMES: Record<ResponseStyle, string> = {
+  short: 'Short',
+  detailed: 'Detailed',
+  simple: 'In simple words',
+  formal: 'Formal',
+};
+const AS_USUAL = 'As it usually does';
+
+/** A style's name on screen, or that it has none. */
+const styleName = (style: ResponseStyle | null | undefined): string =>
+  style === null || style === undefined ? AS_USUAL : STYLE_NAMES[style];
+
+/** The style a picker's value names, or none. */
+const styleOf = (value: string): ResponseStyle | null => RESPONSE_STYLES.find((style) => style === value) ?? null;
 
 /** A conversation's name as listed: a group chat's name, else that it is a direct one. */
 export const conversationName = (conversation: Pick<Conversation, 'name' | 'is_group_chat'> | undefined): string =>
@@ -26,7 +50,7 @@ export const conversationName = (conversation: Pick<Conversation, 'name' | 'is_g
 
 /** One seat: whether the agent takes part and answers every message, each saved guarded by the seat; or leaving. */
 function SeatRow({ seat, conversation }: { seat: ConversationSeat; conversation: Conversation | undefined }): ReactElement {
-  const ids = { active: useId(), auto: useId() };
+  const ids = { active: useId(), auto: useId(), style: useId() };
   const { update, remove } = useConversationSeatActions(seat.agent_id);
   const [problem, setProblem] = useState<string | null>(null);
   const settle = (writing: Promise<boolean>, fallback: string): void => {
@@ -60,6 +84,24 @@ function SeatRow({ seat, conversation }: { seat: ConversationSeat; conversation:
           />
           <Label htmlFor={ids.auto}>Answers every message</Label>
         </div>
+        <div className='flex items-center gap-2'>
+          <Label htmlFor={ids.style}>{STYLE_LABEL}</Label>
+          <select
+            id={ids.style}
+            className='rounded-md border bg-background px-2 py-1 text-sm'
+            value={seat.response_style ?? NONE}
+            onChange={(event) =>
+              settle(update.save(seat, { response_style: styleOf(event.target.value) }), CHANGE_FAILURE)
+            }
+          >
+            <option value={NONE}>{AS_USUAL}</option>
+            {RESPONSE_STYLES.map((style) => (
+              <option key={style} value={style}>
+                {STYLE_NAMES[style]}
+              </option>
+            ))}
+          </select>
+        </div>
       </fieldset>
       <GuardedConflict
         action={update}
@@ -70,6 +112,7 @@ function SeatRow({ seat, conversation }: { seat: ConversationSeat; conversation:
             label: 'Answers every message',
             format: ({ auto_respond: auto }) => (auto === true ? 'Yes' : 'No'),
           },
+          { key: 'response_style', label: STYLE_LABEL, format: ({ response_style: style }) => styleName(style) },
         ]}
         onResolve={(writing) => settle(writing, CHANGE_FAILURE)}
       />

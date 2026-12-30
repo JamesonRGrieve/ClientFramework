@@ -45,6 +45,22 @@ describe('AgentConversations', () => {
     expect(await view.findByText('It takes part in no conversations.')).toBeInTheDocument();
   });
 
+  it('sets how it answers here, and puts it back as it usually does', async () => {
+    const store = agentsFixture();
+    const user = userEvent.setup();
+    const view = renderAgents(<AgentConversations agentId={AGENT_ID} />, store);
+    const style = await view.findByLabelText('How it answers here');
+    expect(style).toHaveValue('');
+    await user.selectOptions(style, 'In simple words');
+    await vi.waitFor(() => {
+      expect(rowOf(store.seats, 'seat-1').response_style).toBe('simple');
+    });
+    await user.selectOptions(style, 'As it usually does');
+    await vi.waitFor(() => {
+      expect(rowOf(store.seats, 'seat-1').response_style).toBeNull();
+    });
+  });
+
   it('joins the conversation chosen, asking for one first', async () => {
     const store = agentsFixture();
     const user = userEvent.setup();

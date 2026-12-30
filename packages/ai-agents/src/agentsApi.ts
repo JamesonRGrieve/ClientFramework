@@ -91,13 +91,18 @@ export const AgentContextPromptSchema = z.object({
 });
 export type AgentContextPrompt = z.infer<typeof AgentContextPromptSchema>;
 
-/** The agent's seat in a conversation: whether it takes part, and whether it answers every message. */
+/** How an agent's answers in one conversation may sound, as the server names them; none leaves them as they are. */
+export const RESPONSE_STYLES = ['short', 'detailed', 'simple', 'formal'] as const;
+export type ResponseStyle = (typeof RESPONSE_STYLES)[number];
+
+/** The agent's seat in a conversation: whether it takes part, whether it answers every message, and how it sounds there. */
 export const ConversationSeatSchema = z.object({
   id: z.string(),
   agent_id: z.string(),
   conversation_id: z.string(),
   active: z.boolean(),
   auto_respond: z.boolean(),
+  response_style: z.enum(RESPONSE_STYLES).nullable().optional(),
   ...versioned,
 });
 export type ConversationSeat = z.infer<typeof ConversationSeatSchema>;
@@ -130,11 +135,11 @@ const contextPrompts = recordApi<AgentContextPrompt, { agent_id: string; prompt_
   resource: 'agent_context_prompt',
   schema: AgentContextPromptSchema,
 });
-/** A seat is made for an agent in a conversation; a change turns it, or its answering, on or off. */
+/** A seat is made for an agent in a conversation; a change turns it, or its answering, on or off, or sets how it sounds. */
 const seats = recordApi<
   ConversationSeat,
   { agent_id: string; conversation_id: string; active: boolean; auto_respond: boolean },
-  Partial<Pick<ConversationSeat, 'active' | 'auto_respond'>>
+  Partial<Pick<ConversationSeat, 'active' | 'auto_respond' | 'response_style'>>
 >({ endpoint: CONVERSATION_AGENT_ENDPOINT, resource: 'conversation_agent', schema: ConversationSeatSchema });
 
 /** Favourites first, then by name. */
