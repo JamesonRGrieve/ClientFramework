@@ -6,12 +6,14 @@ import { ZephyrexClient } from 'zephyrex';
 import { testConfig, withSession } from 'zephyrex/testing';
 import { type Call, fetchFrom, recordingFetch, rowOf, writesOf } from 'zephyrex/testing/msw';
 import { gatheringsFixture, gatheringsHandlers, ME, seenBy } from './gatherings.mocks';
-import { detailsOf, GATHERINGS_ENDPOINT, gatheringsApi, STALE_GATHERING, TOO_MANY_NOTICES } from './gatheringsApi';
+import { detailsOf, GATHERINGS_ENDPOINT, gatheringsApi, settle, STALE_GATHERING, TOO_MANY_NOTICES } from './gatheringsApi';
 
 const client = new ZephyrexClient({ baseUrl: testConfig.server.baseUrl });
 const HTTP_TOO_MANY_REQUESTS = 429;
 const DINNER = 'g-dinner';
 const PICNIC = 'g-picnic';
+const PIE = 'Bringing pie';
+const FAILED = 'Failed.';
 
 describe('the gatherings API', () => {
   let signOut: () => void = () => undefined;
@@ -33,14 +35,14 @@ describe('the gatherings API', () => {
 
   it('answers for the user against the gathering as read, and the answer leaves its version alone', async () => {
     const seen = seenBy(rowOf(store.gatherings, DINNER), ME);
-    const answered = await gatheringsApi.answer(client, seen, 'yes', 'Bringing pie');
-    expect(answered.you).toMatchObject({ answer: 'yes', note: 'Bringing pie', has_place: true });
+    const answered = await gatheringsApi.answer(client, seen, 'yes', PIE);
+    expect(answered.you).toMatchObject({ answer: 'yes', note: PIE, has_place: true });
     expect(answered.updated_at).toBe(seen.updated_at);
     expect(writesOf(calls)).toEqual([
       [
         'POST',
         `${GATHERINGS_ENDPOINT}/${DINNER}/answer`,
-        JSON.stringify({ answer: 'yes', note: 'Bringing pie' }),
+        JSON.stringify({ answer: 'yes', note: PIE }),
         `"${seen.updated_at ?? ''}"`,
       ],
     ]);
@@ -104,5 +106,11 @@ describe('the gatherings API', () => {
     );
     const seen = seenBy(rowOf(store.gatherings, PICNIC), ME);
     await expect(gatheringsApi.invite(client, seen, ['u-new'])).rejects.toThrow(TOO_MANY_NOTICES);
+  });
+
+  it('settles a write into its answer, or the reason it failed in words to show', async () => {
+    expect(await settle(Promise.resolve(1), FAILED)).toEqual({ ok: true, value: 1 });
+    expect(await settle(Promise.reject(new Error('Called off')), FAILED)).toEqual({ ok: false, problem: 'Called off' });
+    expect(await settle(Promise.reject(new Error('')), FAILED)).toEqual({ ok: false, problem: FAILED });
   });
 });

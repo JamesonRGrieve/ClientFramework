@@ -108,6 +108,18 @@ async function guardedPost<T>(
 const guarded = async (client: ZephyrexClient, seen: Gathering, action: string, body: JsonBody): Promise<Gathering> =>
   guardedPost(client, seen, action, body, GatheringSchema);
 
+/** A write's outcome for the page: what the server answered, or why it failed in words to show. */
+export type Settled<T> = { ok: true; value: T } | { ok: false; problem: string };
+
+/** Waits for `writing`, turning a failure into its message (or `fallback` when it has none). */
+export async function settle<T>(writing: Promise<T>, fallback: string): Promise<Settled<T>> {
+  try {
+    return { ok: true, value: await writing };
+  } catch (error) {
+    return { ok: false, problem: error instanceof Error && error.message !== '' ? error.message : fallback };
+  }
+}
+
 export const gatheringsApi = {
   /** Makes a gathering with the caller as its host, inviting `user_ids`. */
   create: async (client: ZephyrexClient, gathering: NewGathering): Promise<Gathering> =>

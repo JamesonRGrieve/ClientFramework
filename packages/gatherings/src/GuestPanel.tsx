@@ -2,7 +2,7 @@
 'use client';
 
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
-import { useClient, writeProblem } from 'zephyrex';
+import { useClient } from 'zephyrex';
 import { chipGroup } from 'zephyrex/hooks/chipKeys';
 import { Button } from 'zephyrex/ui/button';
 import { ChoiceChip } from 'zephyrex/ui/choice-chip';
@@ -10,7 +10,7 @@ import { Input } from 'zephyrex/ui/input';
 import { Label } from 'zephyrex/ui/label';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Textarea } from 'zephyrex/ui/textarea';
-import { gatheringsApi } from './gatheringsApi';
+import { gatheringsApi, settle } from './gatheringsApi';
 import {
   ANSWERS,
   type Answer,
@@ -28,7 +28,7 @@ interface GuestPanelProps {
   /** The user's own entry on it. */
   you: GuestEntry;
   /** Whether it is over or called off: then nothing can be answered or proposed. */
-  closed: boolean;
+  ended: boolean;
   /** Shows the gathering as the server now answers it (or reads it again when a write failed). */
   onChanged: (gathering?: Gathering) => void;
 }
@@ -36,7 +36,7 @@ interface GuestPanelProps {
 const PROPOSAL_STATUS = { pending: 'Waiting for the host', accepted: 'Accepted', declined: 'Declined' } as const;
 
 /** Yes, maybe or no, with a note for the host. */
-function AnswerForm({ gathering, you, onChanged }: Omit<GuestPanelProps, 'closed'>): ReactElement {
+function AnswerForm({ gathering, you, onChanged }: Omit<GuestPanelProps, 'ended'>): ReactElement {
   const client = useClient();
   const id = useId();
   const [chosen, setChosen] = useState<Answer | undefined>(you.answer === 'invited' ? undefined : you.answer);
@@ -50,8 +50,11 @@ function AnswerForm({ gathering, you, onChanged }: Omit<GuestPanelProps, 'closed
       return;
     }
     const answering = gatheringsApi.answer(client, gathering, chosen, note.trim() === '' ? null : note.trim());
-    void answering.then(onChanged, () => onChanged());
-    void writeProblem(answering, 'Your answer could not be sent.').then(setProblem);
+    void (async (): Promise<void> => {
+      const answered = await settle(answering, 'Your answer could not be sent.');
+      setProblem(answered.ok ? null : answered.problem);
+      onChanged(answered.ok ? answered.value : undefined);
+    })();
   };
 
   return (
@@ -106,16 +109,16 @@ function ProposeForm({ gathering, onChanged }: Pick<GuestPanelProps, 'gathering'
       ends_at: fromLocalInput(ends),
       note: note.trim() === '' ? null : note.trim(),
     });
-    void proposing.then(
-      (changed) => {
+    void (async (): Promise<void> => {
+      const proposed = await settle(proposing, 'The time could not be proposed.');
+      setProblem(proposed.ok ? null : proposed.problem);
+      if (proposed.ok) {
         setStarts('');
         setEnds('');
         setNote('');
-        onChanged(changed);
-      },
-      () => onChanged(),
-    );
-    void writeProblem(proposing, 'The time could not be proposed.').then(setProblem);
+      }
+      onChanged(proposed.ok ? proposed.value : undefined);
+    })();
   };
 
   if (pending >= LIMITS.pendingProposals) {
@@ -157,13 +160,13 @@ function ProposeForm({ gathering, onChanged }: Pick<GuestPanelProps, 'gathering'
 }
 
 /** A guest's side of a gathering: where they stand, their answer, and other times they proposed. */
-export function GuestPanel({ gathering, you, closed, onChanged }: GuestPanelProps): ReactElement {
+export function GuestPanel({ gathering, you, ended, onChanged }: GuestPanelProps): ReactElement {
   return (
     <div className='grid gap-4'>
       <p role='status' className='text-sm font-medium'>
         {standing(you)}
       </p>
-      {!closed && <AnswerForm key={gathering.updated_at ?? ''} gathering={gathering} you={you} onChanged={onChanged} />}
+      {!ended && <AnswerForm key={gathering.updated_at ?? ''} gathering={gathering} you={you} onChanged={onChanged} />}
       {gathering.proposals.length > 0 && (
         <ul aria-label='Times you proposed' className='grid gap-1 text-sm'>
           {gathering.proposals.map((proposal) => (
@@ -173,7 +176,7 @@ export function GuestPanel({ gathering, you, closed, onChanged }: GuestPanelProp
           ))}
         </ul>
       )}
-      {!closed && <ProposeForm gathering={gathering} onChanged={onChanged} />}
+      {!ended && <ProposeForm gathering={gathering} onChanged={onChanged} />}
     </div>
   );
 }

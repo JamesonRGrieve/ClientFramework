@@ -9,6 +9,7 @@ import { renderGatherings } from './testing.mocks';
 
 const SAVE = 'Save it';
 const SAVE_BUTTON = { name: SAVE };
+const PLACES = 'Places (blank for no limit)';
 
 describe('GatheringForm', () => {
   afterEach(() => {
@@ -29,11 +30,11 @@ describe('GatheringForm', () => {
     await user.click(view.getByRole('button', SAVE_BUTTON));
     expect(view.getByText('It has to end after it starts.')).toBeInTheDocument();
     fireEvent.change(view.getByLabelText('Ends'), { target: { value: '2027-03-01T21:00' } });
-    await user.type(view.getByLabelText('Places (blank for no limit)'), '0');
+    await user.type(view.getByLabelText(PLACES), '0');
     await user.click(view.getByRole('button', SAVE_BUTTON));
     expect(view.getByText('Places is a whole number, at least 1, or blank for no limit.')).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
-    await user.clear(view.getByLabelText('Places (blank for no limit)'));
+    await user.clear(view.getByLabelText(PLACES));
     await user.click(view.getByLabelText('Guests see who else is invited'));
     await user.click(view.getByRole('button', SAVE_BUTTON));
     expect(onSubmit).toHaveBeenCalledWith(
@@ -52,7 +53,7 @@ describe('GatheringForm', () => {
       <GatheringForm initial={rowOf(gatheringsFixture().gatherings, 'g-picnic')} submitLabel={SAVE} onSubmit={vi.fn()} />,
     );
     expect(view.getByLabelText('Title')).toHaveValue('Picnic in the park');
-    expect(view.getByLabelText('Places (blank for no limit)')).toHaveValue(2);
+    expect(view.getByLabelText(PLACES)).toHaveValue(2);
     expect(view.queryByRole('group', { name: 'Invite' })).not.toBeInTheDocument();
     expect(view.getByText(/also shows the answers already given/)).toBeInTheDocument();
   });

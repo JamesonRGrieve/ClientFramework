@@ -13,7 +13,7 @@ const cy = seenBy(rowOf(held, 'g-picnic'), 'u-cy');
 const meta: Meta<typeof GuestPanel> = {
   title: 'gatherings/GuestPanel',
   component: GuestPanel,
-  args: { gathering: dinner, you: guestOf(rowOf(held, 'g-dinner'), ME), closed: false, onChanged: fn() },
+  args: { gathering: dinner, you: guestOf(rowOf(held, 'g-dinner'), ME), ended: false, onChanged: fn() },
   parameters: { nextjs: { appDirectory: true }, layout: 'padded', msw: { handlers: gatheringsHandlers() } },
   decorators: [withSignedIn, withZephyrexApi],
 };
@@ -28,4 +28,4 @@ export const NotAnswered: Story = {};
 export const InLine: Story = { args: { gathering: cy, you: guestOf(rowOf(held, 'g-picnic'), 'u-cy') } };
 
 /** Over or called off: only where they stood. */
-export const Closed: Story = { args: { closed: true } };
+export const Closed: Story = { args: { ended: true } };

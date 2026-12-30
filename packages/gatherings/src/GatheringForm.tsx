@@ -2,13 +2,12 @@
 'use client';
 
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
-import { writeProblem } from 'zephyrex';
 import { Button } from 'zephyrex/ui/button';
 import { Input } from 'zephyrex/ui/input';
 import { Label } from 'zephyrex/ui/label';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { Textarea } from 'zephyrex/ui/textarea';
-import type { NewGathering } from './gatheringsApi';
+import { type NewGathering, settle } from './gatheringsApi';
 import { fromLocalInput, type Gathering, type GatheringPerson, LIMITS, toLocalInput } from './gatheringsModel';
 
 export interface GatheringFormProps {
@@ -87,14 +86,15 @@ export function GatheringForm({ initial, people, submitLabel, onSubmit }: Gather
       guests_see_each_other: seeEachOther,
       user_ids: [...invited],
     });
-    void writeProblem(sending, 'It could not be saved.').then((failed) => {
+    void (async (): Promise<void> => {
+      const sent = await settle(sending, 'It could not be saved.');
       setBusy(false);
-      setProblem(failed);
-      if (failed === null && initial === undefined) {
+      setProblem(sent.ok ? null : sent.problem);
+      if (sent.ok && initial === undefined) {
         setDraft(draftOf(undefined));
         setInvited(new Set());
       }
-    });
+    })();
   };
 
   return (

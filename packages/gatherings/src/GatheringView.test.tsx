@@ -11,6 +11,7 @@ const PICNIC = 'g-picnic';
 const DINNER = 'g-dinner';
 const GOING = { name: 'Going' };
 const SEND = { name: 'Send answer' };
+const SAVE_DETAILS = 'Save the details';
 
 describe('GatheringView, for the host', () => {
   afterEach(() => {
@@ -60,13 +61,13 @@ describe('GatheringView, for the host', () => {
       expect(rowOf(store.gatherings, PICNIC).guests.map(({ user_id: id }) => id)).toEqual(['u-bo', 'u-cy']);
     });
     await user.click(view.getByRole('button', { name: 'Change the details' }));
-    const form = view.getByRole('form', { name: 'Save the details' });
+    const form = view.getByRole('form', { name: SAVE_DETAILS });
     const place = within(form).getByLabelText('Place');
     await user.clear(place);
     await user.type(place, 'The river valley');
-    await user.click(within(form).getByRole('button', { name: 'Save the details' }));
+    await user.click(within(form).getByRole('button', { name: SAVE_DETAILS }));
     expect(await view.findByText('The river valley')).toBeInTheDocument();
-    expect(view.queryByRole('form', { name: 'Save the details' })).not.toBeInTheDocument();
+    expect(view.queryByRole('form', { name: SAVE_DETAILS })).not.toBeInTheDocument();
   });
 
   it('calls it off after asking, then offers to try the calendars that still show it', async () => {

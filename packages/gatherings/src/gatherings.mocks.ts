@@ -25,13 +25,13 @@ export interface GatheringsStore {
   booked: Record<string, string[]>;
 }
 
-const guest = (user_id: string, answer: GuestEntry['answer'], answered_at: string | null = null): GuestEntry => ({
-  user_id,
+const guest = (userId: string, answer: GuestEntry['answer'], answeredAt: string | null = null): GuestEntry => ({
+  user_id: userId,
   answer,
   note: null,
   has_place: false,
   waitlist_position: null,
-  answered_at,
+  answered_at: answeredAt,
 });
 
 /** Places in the order guests said yes, the rest in line; the counts to match. */
@@ -65,7 +65,7 @@ function seated(gathering: Gathering): Gathering {
   };
 }
 
-const gathering = (fields: Partial<Gathering> & Pick<Gathering, 'id' | 'title' | 'starts_at' | 'ends_at'>): Gathering =>
+const stored = (fields: Partial<Gathering> & Pick<Gathering, 'id' | 'title' | 'starts_at' | 'ends_at'>): Gathering =>
   seated({
     place: null,
     details: null,
@@ -91,7 +91,7 @@ const gathering = (fields: Partial<Gathering> & Pick<Gathering, 'id' | 'title' |
 export function gatheringsFixture(): GatheringsStore {
   return {
     gatherings: [
-      gathering({
+      stored({
         id: 'g-picnic',
         title: 'Picnic in the park',
         place: 'Hawrelak Park',
@@ -116,7 +116,7 @@ export function gatheringsFixture(): GatheringsStore {
           },
         ],
       }),
-      gathering({
+      stored({
         id: 'g-dinner',
         title: 'Dinner at Ada’s',
         place: '12 Elm Street',
@@ -125,7 +125,7 @@ export function gatheringsFixture(): GatheringsStore {
         host_id: 'u-ada',
         guests: [guest(ME, 'invited'), guest('u-bo', 'yes', '2026-12-03T10:00:00Z')],
       }),
-      gathering({
+      stored({
         id: 'g-party',
         title: 'New Year party',
         starts_at: '2026-01-01T03:00:00Z',
@@ -185,8 +185,8 @@ const AnswerSchema = z.object({ answer: z.enum(ANSWERS), note: z.string().nullis
 const ProposalSchema = z.object({ starts_at: z.string(), ends_at: z.string(), note: z.string().nullish() });
 
 export function gatheringsHandlers(store: GatheringsStore = gatheringsFixture(), viewer: string = ME): RequestHandler[] {
-  const find = (id: string | readonly string[] | undefined): Gathering | undefined =>
-    store.gatherings.find((held) => held.id === id);
+  const lookup = (id: string | readonly string[] | undefined): Gathering | undefined =>
+    store.gatherings.find((row) => row.id === id);
   const visible = (held: Gathering | undefined): held is Gathering =>
     held !== undefined && (held.host_id === viewer || held.guests.some(({ user_id: id }) => id === viewer));
   const view = (held: Gathering): Gathering => seenBy(held, viewer, store.booked[held.id]);
@@ -201,7 +201,7 @@ export function gatheringsHandlers(store: GatheringsStore = gatheringsFixture(),
     id: string | readonly string[] | undefined,
     as: 'host' | 'guest' | 'calling off',
   ): { held: Gathering } | { refused: Response } => {
-    const held = find(id);
+    const held = lookup(id);
     if (!visible(held)) {
       return { refused: notFound() };
     }
@@ -233,7 +233,7 @@ export function gatheringsHandlers(store: GatheringsStore = gatheringsFixture(),
     }),
     http.post(`*${GATHERINGS_ENDPOINT}`, async ({ request }) => {
       const body = NewSchema.parse(await request.json());
-      const made = gathering({
+      const made = stored({
         id: `g-${String(store.gatherings.length + 1)}`,
         title: body.title,
         place: body.place ?? null,
@@ -250,12 +250,12 @@ export function gatheringsHandlers(store: GatheringsStore = gatheringsFixture(),
       store.gatherings = [...store.gatherings, made];
       return HttpResponse.json(view(made), { status: 201 });
     }),
-    http.get(`*${GATHERINGS_ENDPOINT}/:id`, ({ params }) => {
-      const held = find(params.id);
+    http.get(`*${GATHERINGS_ENDPOINT}/:id`, ({ params: { id } }) => {
+      const held = lookup(id);
       return visible(held) ? HttpResponse.json(view(held)) : notFound();
     }),
-    http.post(`*${GATHERINGS_ENDPOINT}/:id/details`, async ({ request, params }) => {
-      const found = acting(request, params.id, 'host');
+    http.post(`*${GATHERINGS_ENDPOINT}/:id/details`, async ({ request, params: { id } }) => {
+      const found = acting(request, id, 'host');
       if ('refused' in found) {
         return found.refused;
       }
@@ -266,10 +266,24 @@ export function gatheringsHandlers(store: GatheringsStore = gatheringsFixture(),
       const guests = moved
         ? found.held.guests.map((entry) => ({ ...entry, answer: 'invited' as const }))
         : found.held.guests;
-      return keep({ ...found.held, ...changes, guests }, true);
+      const was = found.held;
+      return keep(
+        {
+          ...was,
+          title: changes.title ?? was.title,
+          place: changes.place === undefined ? was.place : changes.place,
+          details: changes.details === undefined ? was.details : changes.details,
+          starts_at: changes.starts_at ?? was.starts_at,
+          ends_at: changes.ends_at ?? was.ends_at,
+          capacity: changes.capacity === undefined ? was.capacity : changes.capacity,
+          guests_see_each_other: changes.guests_see_each_other ?? was.guests_see_each_other,
+          guests,
+        },
+        true,
+      );
     }),
-    http.post(`*${GATHERINGS_ENDPOINT}/:id/cancel`, ({ request, params }) => {
-      const found = acting(request, params.id, 'calling off');
+    http.post(`*${GATHERINGS_ENDPOINT}/:id/cancel`, ({ request, params: { id } }) => {
+      const found = acting(request, id, 'calling off');
       if ('refused' in found) {
         return found.refused;
       }
@@ -278,8 +292,8 @@ export function gatheringsHandlers(store: GatheringsStore = gatheringsFixture(),
         ? keep({ ...found.held, cancelled_at: versionStamp() }, true)
         : keep({ ...found.held, calendars_failed: 0 }, false);
     }),
-    http.post(`*${GATHERINGS_ENDPOINT}/:id/invite`, async ({ request, params }) => {
-      const found = acting(request, params.id, 'host');
+    http.post(`*${GATHERINGS_ENDPOINT}/:id/invite`, async ({ request, params: { id } }) => {
+      const found = acting(request, id, 'host');
       if ('refused' in found) {
         return found.refused;
       }
@@ -288,16 +302,16 @@ export function gatheringsHandlers(store: GatheringsStore = gatheringsFixture(),
       const added = ids.filter((id) => !known.has(id)).map((id) => guest(id, 'invited'));
       return keep({ ...found.held, guests: [...found.held.guests, ...added] }, true);
     }),
-    http.post(`*${GATHERINGS_ENDPOINT}/:id/uninvite`, async ({ request, params }) => {
-      const found = acting(request, params.id, 'host');
+    http.post(`*${GATHERINGS_ENDPOINT}/:id/uninvite`, async ({ request, params: { id } }) => {
+      const found = acting(request, id, 'host');
       if ('refused' in found) {
         return found.refused;
       }
       const { user_id: gone } = z.object({ user_id: z.string() }).parse(await request.json());
       return keep({ ...found.held, guests: found.held.guests.filter(({ user_id: id }) => id !== gone) }, true);
     }),
-    http.post(`*${GATHERINGS_ENDPOINT}/:id/answer`, async ({ request, params }) => {
-      const found = acting(request, params.id, 'guest');
+    http.post(`*${GATHERINGS_ENDPOINT}/:id/answer`, async ({ request, params: { id } }) => {
+      const found = acting(request, id, 'guest');
       if ('refused' in found) {
         return found.refused;
       }
@@ -307,8 +321,8 @@ export function gatheringsHandlers(store: GatheringsStore = gatheringsFixture(),
       );
       return keep({ ...found.held, guests }, false);
     }),
-    http.post(`*${GATHERINGS_ENDPOINT}/:id/proposals`, async ({ request, params }) => {
-      const found = acting(request, params.id, 'guest');
+    http.post(`*${GATHERINGS_ENDPOINT}/:id/proposals`, async ({ request, params: { id } }) => {
+      const found = acting(request, id, 'guest');
       if ('refused' in found) {
         return found.refused;
       }
@@ -324,30 +338,33 @@ export function gatheringsHandlers(store: GatheringsStore = gatheringsFixture(),
       };
       return keep({ ...found.held, proposals: [...found.held.proposals, proposal] }, false);
     }),
-    http.post(`*${GATHERINGS_ENDPOINT}/:id/proposals/:proposal/answer`, async ({ request, params }) => {
-      const found = acting(request, params.id, 'host');
-      if ('refused' in found) {
-        return found.refused;
-      }
-      const proposal = found.held.proposals.find(({ id }) => id === params.proposal);
-      if (proposal?.status !== 'pending') {
-        return proposal === undefined ? notFound() : refuse(HTTP_CONFLICT, 'That proposal was already answered');
-      }
-      const { accept } = z.object({ accept: z.boolean() }).parse(await request.json());
-      const proposals = found.held.proposals.map((row) =>
-        row.id === proposal.id ? { ...row, status: accept ? ('accepted' as const) : ('declined' as const) } : row,
-      );
-      const moved = accept
-        ? {
-            starts_at: proposal.starts_at,
-            ends_at: proposal.ends_at,
-            guests: found.held.guests.map((entry) => ({ ...entry, answer: 'invited' as const })),
-          }
-        : {};
-      return keep({ ...found.held, ...moved, proposals }, accept);
-    }),
-    http.post(`*${GATHERINGS_ENDPOINT}/:id/book`, ({ request, params }) => {
-      const held = find(params.id);
+    http.post(
+      `*${GATHERINGS_ENDPOINT}/:id/proposals/:proposal/answer`,
+      async ({ request, params: { id, proposal: proposalId } }) => {
+        const found = acting(request, id, 'host');
+        if ('refused' in found) {
+          return found.refused;
+        }
+        const proposal = found.held.proposals.find(({ id: rowId }) => rowId === proposalId);
+        if (proposal?.status !== 'pending') {
+          return proposal === undefined ? notFound() : refuse(HTTP_CONFLICT, 'That proposal was already answered');
+        }
+        const { accept } = z.object({ accept: z.boolean() }).parse(await request.json());
+        const proposals = found.held.proposals.map((row) =>
+          row.id === proposal.id ? { ...row, status: accept ? ('accepted' as const) : ('declined' as const) } : row,
+        );
+        const moved = accept
+          ? {
+              starts_at: proposal.starts_at,
+              ends_at: proposal.ends_at,
+              guests: found.held.guests.map((entry) => ({ ...entry, answer: 'invited' as const })),
+            }
+          : {};
+        return keep({ ...found.held, ...moved, proposals }, accept);
+      },
+    ),
+    http.post(`*${GATHERINGS_ENDPOINT}/:id/book`, ({ request, params: { id } }) => {
+      const held = lookup(id);
       if (!visible(held)) {
         return notFound();
       }

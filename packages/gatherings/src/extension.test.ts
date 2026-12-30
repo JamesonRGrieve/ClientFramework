@@ -4,14 +4,15 @@ import { createElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { gatheringsExtension as registered } from 'zephyrex/extensions';
 import { GatheringsRoute, gatheringsExtension } from './extension';
+import { GATHERINGS_PATH } from './routes';
 import { renderGatherings } from './testing.mocks';
 
 describe('gatheringsExtension', () => {
   it('is the registered gatherings extension, with its page and a menu entry', () => {
     expect(gatheringsExtension).toMatchObject({ name: 'gatherings', serverExtension: 'gatherings' });
     expect(gatheringsExtension.displayName).toBe(registered.displayName);
-    expect(gatheringsExtension.pages).toEqual([{ path: '/gatherings', component: GatheringsRoute }]);
-    expect(gatheringsExtension.navItems).toEqual([{ title: 'Gatherings', url: '/gatherings' }]);
+    expect(gatheringsExtension.pages).toEqual([{ path: GATHERINGS_PATH, component: GatheringsRoute }]);
+    expect(gatheringsExtension.navItems).toEqual([{ title: 'Gatherings', url: GATHERINGS_PATH }]);
   });
 
   it('mounts the gatherings page', async () => {
@@ -21,6 +22,6 @@ describe('gatheringsExtension', () => {
   });
 
   it('keeps its pages behind sign-in', () => {
-    expect(gatheringsExtension.privateRoutes).toEqual(['/gatherings']);
+    expect(gatheringsExtension.privateRoutes).toEqual([GATHERINGS_PATH]);
   });
 });

@@ -2,12 +2,12 @@
 'use client';
 
 import { type ReactElement, useState } from 'react';
-import { useClient, writeProblem } from 'zephyrex';
+import { useClient } from 'zephyrex';
 import { Button } from 'zephyrex/ui/button';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { GuestPanel } from './GuestPanel';
-import { gatheringsApi, useGathering } from './gatheringsApi';
+import { gatheringsApi, settle, useGathering } from './gatheringsApi';
 import { type Gathering, type GatheringPerson, gatheringIcs, isClosed, whenLabel } from './gatheringsModel';
 import { HostPanel, nameOf } from './HostPanel';
 
@@ -41,17 +41,17 @@ function AddToCalendar({ gathering, onBooked }: { gathering: Gathering; onBooked
   const [problem, setProblem] = useState<string | null>(null);
   const file = `data:text/calendar;charset=utf-8,${encodeURIComponent(gatheringIcs(gathering))}`;
 
-  const book = (): void => {
-    const booking = gatheringsApi.book(client, gathering);
-    void booking.then((booked) => {
+  const book = async (): Promise<void> => {
+    const booking = await settle(gatheringsApi.book(client, gathering), 'It could not be added to your calendar.');
+    setProblem(booking.ok ? null : booking.problem);
+    if (booking.ok) {
       setSaid(
-        booked.booked.length > 0
+        booking.value.booked.length > 0
           ? 'It is in your calendar, and it will follow any change.'
           : 'You have no connected calendar that takes it. Download the file instead: that copy will not follow changes.',
       );
-      onBooked();
-    }, onBooked);
-    void writeProblem(booking, 'It could not be added to your calendar.').then(setProblem);
+    }
+    onBooked();
   };
 
   return (
@@ -60,7 +60,7 @@ function AddToCalendar({ gathering, onBooked }: { gathering: Gathering; onBooked
         {gathering.in_your_calendar ? (
           <span className='text-sm'>It is in your calendar.</span>
         ) : (
-          <Button type='button' variant='outline' onClick={book}>
+          <Button type='button' variant='outline' onClick={() => void book()}>
             Add to calendar
           </Button>
         )}
@@ -87,7 +87,7 @@ export function GatheringView({ id, people, onChanged }: GatheringViewProps): Re
   if (gathering === undefined) {
     return <p className='text-sm text-muted-foreground'>Loading the gathering…</p>;
   }
-  const closed = isClosed(gathering);
+  const ended = isClosed(gathering);
   const changed = (next?: Gathering): void => {
     void (next === undefined ? mutate() : mutate(next, { revalidate: false }));
     onChanged?.();
@@ -111,11 +111,11 @@ export function GatheringView({ id, people, onChanged }: GatheringViewProps): Re
         {(gathering.details ?? '') !== '' && <p className='whitespace-pre-line text-sm'>{gathering.details}</p>}
         <p className='text-sm text-muted-foreground'>{countsLabel(gathering)}</p>
       </div>
-      {!closed && <AddToCalendar gathering={gathering} onBooked={() => changed()} />}
+      {!ended && <AddToCalendar gathering={gathering} onBooked={() => changed()} />}
       {you === null ? (
-        <HostPanel gathering={gathering} people={people} closed={closed} onChanged={changed} />
+        <HostPanel gathering={gathering} people={people} ended={ended} onChanged={changed} />
       ) : (
-        <GuestPanel gathering={gathering} you={you} closed={closed} onChanged={changed} />
+        <GuestPanel gathering={gathering} you={you} ended={ended} onChanged={changed} />
       )}
     </section>
   );

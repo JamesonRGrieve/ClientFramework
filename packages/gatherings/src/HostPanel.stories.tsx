@@ -11,7 +11,7 @@ const picnic = rowOf(gatheringsFixture().gatherings, 'g-picnic');
 const meta: Meta<typeof HostPanel> = {
   title: 'gatherings/HostPanel',
   component: HostPanel,
-  args: { gathering: picnic, people: PEOPLE, closed: false, onChanged: fn() },
+  args: { gathering: picnic, people: PEOPLE, ended: false, onChanged: fn() },
   parameters: { nextjs: { appDirectory: true }, layout: 'padded', msw: { handlers: gatheringsHandlers() } },
   decorators: [withSignedIn, withZephyrexApi],
 };

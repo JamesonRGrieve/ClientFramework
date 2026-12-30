@@ -7,6 +7,7 @@ import { GatheringsPage } from './GatheringsPage';
 import { renderGatherings } from './testing.mocks';
 
 const LIST = { name: 'Your gatherings' };
+const BOARD_GAMES = 'Board games';
 
 describe('GatheringsPage', () => {
   afterEach(() => {
@@ -37,16 +38,16 @@ describe('GatheringsPage', () => {
     expect(await view.findByText('Nothing to come yet.')).toBeInTheDocument();
     await user.click(view.getByRole('button', { name: 'New gathering' }));
     const form = view.getByRole('form', { name: 'Make the gathering' });
-    await user.type(within(form).getByLabelText('Title'), 'Board games');
+    await user.type(within(form).getByLabelText('Title'), BOARD_GAMES);
     fireEvent.change(within(form).getByLabelText('Starts'), { target: { value: '2027-03-01T19:00' } });
     fireEvent.change(within(form).getByLabelText('Ends'), { target: { value: '2027-03-01T22:00' } });
     await user.type(within(form).getByLabelText('Places (blank for no limit)'), '4');
     await user.click(within(form).getByLabelText('Bo'));
     await user.click(within(form).getByRole('button', { name: 'Make the gathering' }));
-    expect(await view.findByRole('heading', { name: 'Board games', level: 2 })).toBeInTheDocument();
+    expect(await view.findByRole('heading', { name: BOARD_GAMES, level: 2 })).toBeInTheDocument();
     expect(store.gatherings).toHaveLength(1);
     expect(store.gatherings[0]).toMatchObject({ capacity: 4, guests: [expect.objectContaining({ user_id: 'u-bo' })] });
-    expect(await view.findByRole('list', LIST)).toHaveTextContent('Board games');
+    expect(await view.findByRole('list', LIST)).toHaveTextContent(BOARD_GAMES);
   });
 
   it('opens a gathering from the list', async () => {

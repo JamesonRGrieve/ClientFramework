@@ -2,11 +2,11 @@
 'use client';
 
 import { type ReactElement, useState } from 'react';
-import { useClient, writeProblem } from 'zephyrex';
+import { useClient } from 'zephyrex';
 import { Button } from 'zephyrex/ui/button';
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { GatheringForm } from './GatheringForm';
-import { detailsOf, gatheringsApi } from './gatheringsApi';
+import { detailsOf, gatheringsApi, settle } from './gatheringsApi';
 import { type Gathering, type GatheringPerson, LIMITS, standing, whenLabel } from './gatheringsModel';
 
 interface HostPanelProps {
@@ -14,7 +14,7 @@ interface HostPanelProps {
   /** People the host may invite, as the app knows them; also how guests are named. */
   people: readonly GatheringPerson[];
   /** Whether it is over or called off: then no one more is invited and no time is accepted. */
-  closed: boolean;
+  ended: boolean;
   /** Shows the gathering as the server now answers it (or reads it again when a write failed). */
   onChanged: (gathering?: Gathering) => void;
 }
@@ -24,7 +24,7 @@ export const nameOf = (people: readonly GatheringPerson[], userId: string): stri
   people.find(({ id }) => id === userId)?.name ?? 'Someone you can no longer see';
 
 /** The host's side of a gathering: who answered what, inviting more, other times proposed, and changing or calling it off. */
-export function HostPanel({ gathering, people, closed, onChanged }: HostPanelProps): ReactElement {
+export function HostPanel({ gathering, people, ended, onChanged }: HostPanelProps): ReactElement {
   const client = useClient();
   const [problem, setProblem] = useState<string | null>(null);
   const [toInvite, setToInvite] = useState<ReadonlySet<string>>(new Set());
@@ -36,14 +36,14 @@ export function HostPanel({ gathering, people, closed, onChanged }: HostPanelPro
 
   /** Sends a change; shows the gathering as it now stands, or why it was refused (and reads it again). */
   const act = (writing: Promise<Gathering>, fallback: string, after?: () => void): void => {
-    void writing.then(
-      (changed) => {
+    void (async (): Promise<void> => {
+      const done = await settle(writing, fallback);
+      setProblem(done.ok ? null : done.problem);
+      if (done.ok) {
         after?.();
-        onChanged(changed);
-      },
-      () => onChanged(),
-    );
-    void writeProblem(writing, fallback).then(setProblem);
+      }
+      onChanged(done.ok ? done.value : undefined);
+    })();
   };
 
   return (
@@ -58,7 +58,7 @@ export function HostPanel({ gathering, people, closed, onChanged }: HostPanelPro
                 <span className='font-medium'>{nameOf(people, guest.user_id)}</span>: {standing(guest)}
                 {(guest.note ?? '') !== '' && <span className='block text-muted-foreground'>“{guest.note}”</span>}
               </span>
-              {!closed && (
+              {!ended && (
                 <Button
                   type='button'
                   size='sm'
@@ -75,7 +75,7 @@ export function HostPanel({ gathering, people, closed, onChanged }: HostPanelPro
           ))}
         </ul>
       )}
-      {!closed && others.length > 0 && gathering.guests.length < LIMITS.guests && (
+      {!ended && others.length > 0 && gathering.guests.length < LIMITS.guests && (
         <fieldset className='grid gap-1'>
           <legend className='text-sm font-medium'>Invite more</legend>
           {others.map((person) => (
@@ -120,7 +120,7 @@ export function HostPanel({ gathering, people, closed, onChanged }: HostPanelPro
                 <span className='font-medium'>{nameOf(people, proposal.user_id)}</span> proposes {whenLabel(proposal)}
               </span>
               {(proposal.note ?? '') !== '' && <span className='text-muted-foreground'>“{proposal.note}”</span>}
-              {!closed && (
+              {!ended && (
                 <span className='flex gap-2'>
                   <Button
                     type='button'
@@ -150,7 +150,7 @@ export function HostPanel({ gathering, people, closed, onChanged }: HostPanelPro
           ))}
         </ul>
       )}
-      {pending.length > 0 && !closed && (
+      {pending.length > 0 && !ended && (
         <p className='text-sm text-muted-foreground'>Accepting a time moves the gathering and asks everyone again.</p>
       )}
       {(gathering.cancelled_at ?? null) !== null && gathering.calendars_failed > 0 && (
@@ -171,7 +171,7 @@ export function HostPanel({ gathering, people, closed, onChanged }: HostPanelPro
         </div>
       )}
       <ProblemText>{problem}</ProblemText>
-      {!closed && (
+      {!ended && (
         <div className='flex flex-wrap gap-2'>
           <Button type='button' variant='outline' aria-expanded={editing} onClick={() => setEditing((open) => !open)}>
             Change the details
@@ -198,18 +198,18 @@ export function HostPanel({ gathering, people, closed, onChanged }: HostPanelPro
           )}
         </div>
       )}
-      {editing && !closed && (
+      {editing && !ended && (
         <GatheringForm
           key={gathering.updated_at ?? ''}
           initial={gathering}
           submitLabel='Save the details'
           onSubmit={async (values) => {
-            const changed = await gatheringsApi.change(client, gathering, detailsOf(values)).catch((error: unknown) => {
-              onChanged();
-              throw error;
-            });
+            const saved = await settle(gatheringsApi.change(client, gathering, detailsOf(values)), 'It could not be saved.');
+            onChanged(saved.ok ? saved.value : undefined);
+            if (!saved.ok) {
+              throw new Error(saved.problem);
+            }
             setEditing(false);
-            onChanged(changed);
           }}
         />
       )}
