@@ -7,6 +7,7 @@ import { ROTATION_ENDPOINT } from './agentsApi';
 import { renderAgents, renderAgentsFailing } from './testing.mocks';
 
 const PICKER = 'Thinks with';
+const FAST = 'Fast models';
 
 /** Each rotation id given, as useRotationName names it, one per list item. */
 function Names({ ids }: { ids: readonly (string | null)[] }): ReactElement {
@@ -27,7 +28,7 @@ describe('useRotationName', () => {
 
   it('names a rotation, the default models, and one no longer among the rotations, never by id', async () => {
     const view = renderAgents(<Names ids={['fast', null, 'gone']} />);
-    expect(await view.findByText('Fast models')).toBeInTheDocument();
+    expect(await view.findByText(FAST)).toBeInTheDocument();
     expect(view.getByText('The default models')).toBeInTheDocument();
     expect(view.getByText('A rotation you can no longer see')).toBeInTheDocument();
     expect(view.queryByText('gone')).toBeNull();
@@ -54,9 +55,9 @@ describe('RotationPicker', () => {
     const onChange = vi.fn();
     const user = userEvent.setup();
     const view = renderAgents(<RotationPicker value={null} onChange={onChange} />);
-    expect(await view.findByRole('option', { name: 'Fast models' })).toBeInTheDocument();
+    expect(await view.findByRole('option', { name: FAST })).toBeInTheDocument();
     expect(view.getByLabelText(PICKER)).toHaveValue('');
-    await user.selectOptions(view.getByLabelText(PICKER), 'Fast models');
+    await user.selectOptions(view.getByLabelText(PICKER), FAST);
     expect(onChange).toHaveBeenLastCalledWith('fast');
   });
 
