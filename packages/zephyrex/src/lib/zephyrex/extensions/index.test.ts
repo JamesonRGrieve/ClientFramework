@@ -51,6 +51,7 @@ const SERVER_EXTENSIONS = [
   'forward_auth_consumer',
   'forward_auth_provider',
   'genealogy',
+  'gatherings',
   'gifts',
   'health',
   'kerberos_consumer',

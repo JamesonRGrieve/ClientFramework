@@ -56,6 +56,12 @@ export const agreementsExtension = entry(
   'Agreements',
   'Written agreements between people, confirmed by each of them and revisited together',
 );
+// Gatherings: @zephyrex/gatherings extends this with the page for someone's gatherings.
+export const gatheringsExtension = entry(
+  'gatherings',
+  'Gatherings',
+  'Events a host invites people to: yes, maybe or no, a waitlist, other times proposed, and calendars',
+);
 // Gifts: @zephyrex/gifts extends this with the page for someone's gift list.
 export const giftsExtension = entry(
   'gifts',
@@ -186,6 +192,7 @@ export const registryOnlyExtensions: readonly ZephyrexClientExtension[] = [
   radiusProviderExtension,
   calendarExtension,
   agreementsExtension,
+  gatheringsExtension,
   giftsExtension,
   liveSyncExtension,
   mapsExtension,
