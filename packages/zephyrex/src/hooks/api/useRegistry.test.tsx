@@ -8,7 +8,8 @@ import { configureApiClient } from '@/lib/api/client';
 import { withoutSession } from '@/testing/session';
 
 const HTTP_OK = 200;
-const NO_ROWS = {};
+/** Every list's plural, with no rows. */
+const NO_ROWS = { extensions: [], abilities: [], rotations: [], rotation_provider_instances: [] };
 
 const fresh = ({ children }: { children: ReactNode }): ReactNode => (
   <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>{children}</SWRConfig>
@@ -58,8 +59,8 @@ describe('the registry hooks', () => {
     });
     expect([...asked].sort()).toEqual([
       '/v1/rotation',
-      '/v1/rotation?include_deleted=true',
       '/v1/rotation/provider/instance?include_deleted=true',
+      '/v1/rotation?include_deleted=true',
     ]);
   });
 

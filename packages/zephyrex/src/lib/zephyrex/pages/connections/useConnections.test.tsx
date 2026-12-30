@@ -15,7 +15,7 @@ const json = (body: object, status = HTTP_OK): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 /** What the server answers on each path, as its list routes do. */
-const ANSWERS: Record<string, object> = {
+const ANSWERS: Partial<Record<string, object>> = {
   '/v1/user': { user: { id: 'u-me', email: 'me@example.com' } },
   '/v1/extension': { extensions: [{ id: 'ext-email', name: 'email' }] },
   '/v1/ability': { abilities: [{ id: 'ab-send', extension_id: 'ext-email', name: 'send' }] },
@@ -91,9 +91,12 @@ describe('useConnections', () => {
     rotationsDown = true;
     const { result } = renderHook(() => useConnections(), { wrapper });
     await waitFor(() => {
-      expect(result.current.problems.map(({ what }) => what)).toEqual(['your rotations']);
+      expect(result.current.problems.map(({ what }) => what)).toEqual(['the rotations you can use']);
     });
     expect(result.current.catalog.rotations).toEqual([]);
+    // A failed read has not answered: the empty rotations say nothing.
+    expect(result.current.answered.has('rotations')).toBe(false);
+    expect(result.current.answered.has('members')).toBe(true);
     rotationsDown = false;
     await result.current.problems[0]?.retry();
     await waitFor(() => {

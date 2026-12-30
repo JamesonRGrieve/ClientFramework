@@ -11,8 +11,18 @@ interface Sent {
   body: string | null;
 }
 
-/** A RegistryApi whose every request is answered with `answer` (no rows); each call is recorded. */
-function recording(answer: object = {}): { registry: RegistryApi; sent: Sent[] } {
+/** Every list's plural, with no rows: what each route answers when there is nothing to list. */
+const NO_ROWS = {
+  extensions: [],
+  abilities: [],
+  providers: [],
+  provider_instances: [],
+  rotations: [],
+  rotation_provider_instances: [],
+};
+
+/** A RegistryApi whose every request is answered with `answer`; each call is recorded. */
+function recording(answer: object = NO_ROWS): { registry: RegistryApi; sent: Sent[] } {
   const sent: Sent[] = [];
   const fetchImpl = vi.fn<typeof fetch>(async (input, init) => {
     sent.push({
@@ -75,8 +85,9 @@ describe('RegistryApi', () => {
     expect((await searched.registry.searchAbilities({})).data.items.map(({ name }) => name)).toEqual(['send']);
   });
 
-  it('reads an answer without the plural as no rows', async () => {
+  it('refuses an answer without the plural, so a wrong key or route never reads as no rows', async () => {
     const { registry } = recording({ items: [{ id: 'x' }] });
-    expect((await registry.listExtensions()).data).toEqual({ items: [] });
+    await expect(registry.listExtensions()).rejects.toThrow('The answer to /v1/extension has no extensions');
+    await expect(registry.searchRotations({})).rejects.toThrow('The answer to /v1/rotation/search has no rotations');
   });
 });

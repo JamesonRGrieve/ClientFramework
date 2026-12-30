@@ -11,17 +11,20 @@ import {
 
 const CREATED = '2026-12-30T00:00:00Z';
 const EMAIL = 'ext-email';
-const AI = 'ext-ai';
+const AI_EXTENSION = 'ext-ai';
+const READ_INBOX = 'Read the inbox';
+const WORK_SENDGRID = 'Work SendGrid';
+const SPARE_MAIL = 'Spare mail';
 
 const CATALOG: ConnectionsCatalog = {
   extensions: [
     { id: EMAIL, name: 'email' },
-    { id: AI, name: 'ai' },
+    { id: AI_EXTENSION, name: 'ai' },
   ],
   abilities: [
     { id: 'ab-send', extension_id: EMAIL, name: 'send' },
-    { id: 'ab-inbox', extension_id: EMAIL, name: 'inbox', friendly_name: 'Read the inbox' },
-    { id: 'ab-chat', extension_id: AI, name: 'chat' },
+    { id: 'ab-inbox', extension_id: EMAIL, name: 'inbox', friendly_name: READ_INBOX },
+    { id: 'ab-chat', extension_id: AI_EXTENSION, name: 'chat' },
   ],
   providers: [
     { id: 'p-sg', name: 'sendgrid', friendly_name: 'SendGrid' },
@@ -31,7 +34,7 @@ const CATALOG: ConnectionsCatalog = {
   providerExtensions: [
     { id: 'pe-sg', provider_id: 'p-sg', extension_id: EMAIL },
     { id: 'pe-imap', provider_id: 'p-imap', extension_id: EMAIL },
-    { id: 'pe-oai', provider_id: 'p-oai', extension_id: AI },
+    { id: 'pe-oai', provider_id: 'p-oai', extension_id: AI_EXTENSION },
   ],
   providerAbilities: [
     { id: 'pea-sg-send', provider_extension_id: 'pe-sg', ability_id: 'ab-send' },
@@ -40,7 +43,7 @@ const CATALOG: ConnectionsCatalog = {
     { id: 'pea-oai-chat', provider_extension_id: 'pe-oai', ability_id: 'ab-chat' },
   ],
   instances: [
-    { id: 'i-sg', name: 'Work SendGrid', provider_id: 'p-sg', created_at: CREATED },
+    { id: 'i-sg', name: WORK_SENDGRID, provider_id: 'p-sg', created_at: CREATED },
     { id: 'i-imap', name: 'Home mail', provider_id: 'p-imap', created_at: CREATED },
     { id: 'i-oai', name: 'GPT', provider_id: 'p-oai', enabled: false, created_at: CREATED },
   ],
@@ -50,8 +53,8 @@ const CATALOG: ConnectionsCatalog = {
   ],
   rotations: [
     { id: 'r-mail', name: 'Mail', extension_id: EMAIL },
-    { id: 'r-ai', name: 'Thinking', extension_id: AI },
-    { id: 'r-spare', name: 'Spare mail', extension_id: EMAIL },
+    { id: 'r-ai', name: 'Thinking', extension_id: AI_EXTENSION },
+    { id: 'r-spare', name: SPARE_MAIL, extension_id: EMAIL },
   ],
   members: [
     { id: 'm1', rotation_id: 'r-mail', provider_instance_id: 'i-sg' },
@@ -74,8 +77,8 @@ describe('scopeConnections', () => {
   it('lists everything, by name, while nothing is chosen', () => {
     const scoped = scope({});
     expect(providerNames(scoped)).toEqual(['imap', 'openai', 'sendgrid']);
-    expect(instanceNames(scoped)).toEqual(['GPT', 'Home mail', 'Work SendGrid']);
-    expect(rotationNames(scoped)).toEqual(['Mail', 'Spare mail', 'Thinking']);
+    expect(instanceNames(scoped)).toEqual(['GPT', 'Home mail', WORK_SENDGRID]);
+    expect(rotationNames(scoped)).toEqual(['Mail', SPARE_MAIL, 'Thinking']);
     expect(scoped.options.abilities.map(({ name }) => name)).toEqual(['chat', 'inbox', 'send']);
     expect(scoped.instances.every(({ abilityOn }) => abilityOn === null)).toBe(true);
   });
@@ -90,9 +93,9 @@ describe('scopeConnections', () => {
     const scoped = scope({ extensionId: EMAIL });
     expect(scoped.options.abilities.map(({ name }) => name)).toEqual(['inbox', 'send']);
     expect(providerNames(scoped)).toEqual(['imap', 'sendgrid']);
-    expect(instanceNames(scoped)).toEqual(['Home mail', 'Work SendGrid']);
+    expect(instanceNames(scoped)).toEqual(['Home mail', WORK_SENDGRID]);
     // Spare mail has no instance yet, but it was made for email.
-    expect(rotationNames(scoped)).toEqual(['Mail', 'Spare mail']);
+    expect(rotationNames(scoped)).toEqual(['Mail', SPARE_MAIL]);
   });
 
   it('narrows to an ability: only the providers offering it, and whether it is on for each instance', () => {
@@ -105,15 +108,15 @@ describe('scopeConnections', () => {
     const send = scope({ extensionId: EMAIL, abilityId: 'ab-send' });
     expect(send.instances.map(({ instance, abilityOn }) => [instance.name, abilityOn])).toEqual([
       ['Home mail', false],
-      ['Work SendGrid', false],
+      [WORK_SENDGRID, false],
     ]);
   });
 
   it('narrows the providers to an instance’s own, and offers the rotations it is in', () => {
     const scoped = scope({ instanceId: 'i-sg' });
     expect(providerNames(scoped)).toEqual(['sendgrid']);
-    expect(instanceNames(scoped)).toEqual(['Work SendGrid']);
-    expect(scoped.options.instances.map(({ name }) => name)).toEqual(['GPT', 'Home mail', 'Work SendGrid']);
+    expect(instanceNames(scoped)).toEqual([WORK_SENDGRID]);
+    expect(scoped.options.instances.map(({ name }) => name)).toEqual(['GPT', 'Home mail', WORK_SENDGRID]);
     expect(scoped.options.rotations.map(({ name }) => name)).toEqual(['Mail']);
   });
 
@@ -123,7 +126,7 @@ describe('scopeConnections', () => {
     expect(instanceNames(thinking)).toEqual(['GPT']);
     expect(providerNames(thinking)).toEqual(['openai']);
     const mail = scope({ extensionId: EMAIL, rotationId: 'r-mail' });
-    expect(mail.rotations[0]?.instances.map(({ name }) => name)).toEqual(['Home mail', 'Work SendGrid']);
+    expect(mail.rotations[0]?.instances.map(({ name }) => name)).toEqual(['Home mail', WORK_SENDGRID]);
   });
 
   it('skips members whose instance the user can no longer see', () => {
@@ -141,7 +144,7 @@ describe('chooseConnection', () => {
   it('brings an ability’s extension with it', () => {
     expect(chooseConnection(CATALOG, NO_CONNECTION_SELECTION, { abilityId: 'ab-chat' })).toEqual({
       ...NO_CONNECTION_SELECTION,
-      extensionId: AI,
+      extensionId: AI_EXTENSION,
       abilityId: 'ab-chat',
     });
   });
@@ -153,9 +156,9 @@ describe('chooseConnection', () => {
       instanceId: 'i-imap',
       rotationId: 'r-mail',
     };
-    expect(chooseConnection(CATALOG, chosen, { extensionId: AI })).toEqual({
+    expect(chooseConnection(CATALOG, chosen, { extensionId: AI_EXTENSION })).toEqual({
       ...NO_CONNECTION_SELECTION,
-      extensionId: AI,
+      extensionId: AI_EXTENSION,
     });
     // All extensions keeps the instance and rotation, which any extension allows, but not the ability.
     expect(chooseConnection(CATALOG, chosen, { extensionId: null })).toEqual({
@@ -181,9 +184,7 @@ describe('chooseConnection', () => {
 
 describe('abilityLabel', () => {
   it('prefers the friendly name', () => {
-    expect(abilityLabel({ id: 'a', extension_id: EMAIL, name: 'inbox', friendly_name: 'Read the inbox' })).toBe(
-      'Read the inbox',
-    );
+    expect(abilityLabel({ id: 'a', extension_id: EMAIL, name: 'inbox', friendly_name: READ_INBOX })).toBe(READ_INBOX);
     expect(abilityLabel({ id: 'a', extension_id: EMAIL, name: 'inbox', friendly_name: '' })).toBe('inbox');
   });
 });

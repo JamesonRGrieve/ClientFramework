@@ -31,7 +31,7 @@ export default function ExtensionsCatalogPage(): JSX.Element {
           <CardContent>
             {extensions.error ? (
               <p className='text-sm text-destructive'>Failed to load: {extensions.error.message}</p>
-            ) : !extensions.data?.items.length ? (
+            ) : extensions.data === undefined || extensions.data.items.length === 0 ? (
               <p className='text-sm text-muted-foreground'>No extensions reported.</p>
             ) : (
               <Table>
@@ -65,7 +65,7 @@ export default function ExtensionsCatalogPage(): JSX.Element {
           <CardContent>
             {abilities.error ? (
               <p className='text-sm text-destructive'>Failed to load: {abilities.error.message}</p>
-            ) : !abilities.data?.items.length ? (
+            ) : abilities.data === undefined || abilities.data.items.length === 0 ? (
               <p className='text-sm text-muted-foreground'>No abilities reported.</p>
             ) : (
               <Table>

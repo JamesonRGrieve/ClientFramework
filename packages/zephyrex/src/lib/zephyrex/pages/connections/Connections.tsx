@@ -15,7 +15,7 @@ import {
   NO_CONNECTION_SELECTION,
   scopeConnections,
 } from './connectionsModel';
-import { useConnections } from './useConnections';
+import { type ConnectionsPart, useConnections } from './useConnections';
 
 const ANY = '';
 
@@ -63,9 +63,17 @@ function Level({
   );
 }
 
+/** What a part shows while a read behind it has not answered, or failed. */
+const NOT_KNOWN = 'Not known yet';
+
 const listed = (labels: readonly string[], none: string): string => (labels.length === 0 ? none : labels.join(', '));
 
 const NOT_SHOWN = 'None you can see';
+
+/** The reads a section's rows are found through, whatever is chosen. */
+const SCOPE_PARTS: readonly ConnectionsPart[] = ['providerExtensions', 'providerAbilities', 'instances', 'members'];
+const PROVIDER_PARTS: readonly ConnectionsPart[] = ['providers', ...SCOPE_PARTS];
+const ROTATION_PARTS: readonly ConnectionsPart[] = ['rotations', ...SCOPE_PARTS];
 
 /**
  * The services the app connects to, in three parts: which providers serve which extensions and
@@ -73,7 +81,10 @@ const NOT_SHOWN = 'None you can see';
  * extension, to one of its abilities, to an instance offering it, to a rotation it is in.
  */
 export function Connections(): ReactElement {
-  const { catalog, loading, problems } = useConnections();
+  const { catalog, answered, loading, problems } = useConnections();
+  const known = (parts: readonly ConnectionsPart[]): boolean => parts.every((part) => answered.has(part));
+  /** `text` once every read in `parts` has answered; until then, that it isn't known. */
+  const once = (parts: readonly ConnectionsPart[], text: string): string => (known(parts) ? text : NOT_KNOWN);
   const [choice, setChoice] = useState<ConnectionSelection>(NO_CONNECTION_SELECTION);
   // Each render settles the choice against what has loaded, so a choice made before a read answers is kept.
   const selection = useMemo(() => chooseConnection(catalog, choice, {}), [catalog, choice]);
@@ -150,7 +161,7 @@ export function Connections(): ReactElement {
       </Card>
       {loading && (
         <p role='status' className='text-sm text-muted-foreground'>
-          Loading your connections…
+          Loading the connections…
         </p>
       )}
 
@@ -163,7 +174,7 @@ export function Connections(): ReactElement {
         </CardHeader>
         <CardContent className='overflow-x-auto'>
           {scoped.providers.length === 0 ? (
-            <p className='text-sm text-muted-foreground'>No provider serves this.</p>
+            <p className='text-sm text-muted-foreground'>{once(PROVIDER_PARTS, 'No provider serves this.')}</p>
           ) : (
             <Table aria-label='Providers'>
               <TableHeader>
@@ -180,13 +191,13 @@ export function Connections(): ReactElement {
                     <TableCell>
                       {listed(
                         extensions.map((extension) => extension.name),
-                        NOT_SHOWN,
+                        once(['extensions'], NOT_SHOWN),
                       )}
                     </TableCell>
                     <TableCell>
                       {listed(
                         abilities.map((ability) => abilityLabel(ability)),
-                        NOT_SHOWN,
+                        once(['abilities'], NOT_SHOWN),
                       )}
                     </TableCell>
                   </TableRow>
@@ -199,9 +210,9 @@ export function Connections(): ReactElement {
 
       <Card>
         <CardHeader>
-          <CardTitle>Provider instances</CardTitle>
+          <CardTitle>Provider instances you can use</CardTitle>
           <CardDescription>
-            Your connections to those providers. Open one to change its settings, or{' '}
+            Connections to those providers, yours or shared with you. Open one to see its settings, or{' '}
             <Link href='/provider' className='underline underline-offset-2'>
               add one
             </Link>
@@ -210,7 +221,7 @@ export function Connections(): ReactElement {
         </CardHeader>
         <CardContent className='overflow-x-auto'>
           {scoped.instances.length === 0 ? (
-            <p className='text-sm text-muted-foreground'>You have no provider instance here.</p>
+            <p className='text-sm text-muted-foreground'>{once(SCOPE_PARTS, 'No provider instance you can use is here.')}</p>
           ) : (
             <Table aria-label='Provider instances'>
               <TableHeader>
@@ -230,10 +241,14 @@ export function Connections(): ReactElement {
                         {instance.name}
                       </Link>
                     </TableCell>
-                    <TableCell>{provider === null ? 'A provider you can no longer see' : providerLabel(provider)}</TableCell>
+                    <TableCell>
+                      {provider === null ? once(['providers'], 'A provider you can no longer see') : providerLabel(provider)}
+                    </TableCell>
                     <TableCell>{instance.model_name ?? 'The provider’s default'}</TableCell>
                     <TableCell>{instance.enabled === false ? 'Turned off' : 'On'}</TableCell>
-                    {abilityOn !== null && <TableCell>{abilityOn ? 'On for it' : 'Off for it'}</TableCell>}
+                    {abilityOn !== null && (
+                      <TableCell>{abilityOn ? 'On for it' : once(['instanceAbilities'], 'Off for it')}</TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>
@@ -244,12 +259,14 @@ export function Connections(): ReactElement {
 
       <Card>
         <CardHeader>
-          <CardTitle>Rotations</CardTitle>
-          <CardDescription>Your rotations: the instances taken in turn for the work they share.</CardDescription>
+          <CardTitle>Rotations you can use</CardTitle>
+          <CardDescription>Instances taken in turn for the work they share.</CardDescription>
         </CardHeader>
         <CardContent className='overflow-x-auto'>
           {scoped.rotations.length === 0 ? (
-            <p className='text-sm text-muted-foreground'>No rotation of yours uses these.</p>
+            <p className='text-sm text-muted-foreground'>
+              {once(ROTATION_PARTS, 'No rotation you can use takes these in.')}
+            </p>
           ) : (
             <Table aria-label='Rotations'>
               <TableHeader>
@@ -273,12 +290,13 @@ export function Connections(): ReactElement {
                     <TableCell>
                       {rotation.extension_id === undefined || rotation.extension_id === null
                         ? 'Any'
-                        : (extensionName.get(rotation.extension_id) ?? 'An extension you can no longer see')}
+                        : (extensionName.get(rotation.extension_id) ??
+                          once(['extensions'], 'An extension you can no longer see'))}
                     </TableCell>
                     <TableCell>
                       {listed(
                         instances.map((instance) => instance.name),
-                        'No instance you can see',
+                        once(['instances'], 'No instance you can see'),
                       )}
                     </TableCell>
                   </TableRow>

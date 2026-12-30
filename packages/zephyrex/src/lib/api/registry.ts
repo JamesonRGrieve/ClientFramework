@@ -64,17 +64,23 @@ export interface RotationProviderInstance {
 /** A list or search answer: the rows under the resource's plural. */
 type Listed<T> = Readonly<Partial<Record<string, readonly T[]>>>;
 
-/** `response` with its rows, under `plural`, as a page; none when the answer has no such key. */
-const asPage = <T>(response: ApiResponse<Listed<T>>, plural: string): ApiResponse<Page<T>> => ({
-  ...response,
-  data: { items: response.data[plural] ?? [] },
-});
+/**
+ * `response` with its rows, under `plural`, as a page. An answer without that key is an error, not
+ * an empty page: a wrong key or route would otherwise read as "nothing there".
+ */
+const asPage = <T>(response: ApiResponse<Listed<T>>, path: string, plural: string): ApiResponse<Page<T>> => {
+  const items = response.data[plural];
+  if (items === undefined) {
+    throw new Error(`The answer to ${path} has no ${plural}`);
+  }
+  return { ...response, data: { items } };
+};
 
 export class RegistryApi {
   constructor(private readonly client: ApiClient) {}
 
   private async list<T>(path: string, plural: string, options?: RequestOptions): Promise<ApiResponse<Page<T>>> {
-    return asPage(await this.client.get<Listed<T>>(path, options), plural);
+    return asPage(await this.client.get<Listed<T>>(path, options), path, plural);
   }
 
   /** POSTs `criteria` under the resource's key to its search route, paging and order in the query. */
@@ -84,10 +90,8 @@ export class RegistryApi {
     criteria: SearchCriteria,
     query?: SearchQuery,
   ): Promise<ApiResponse<Page<T>>> {
-    return asPage(
-      await this.client.post<Listed<T>>(`/v1/${resource}/search`, { [resource]: criteria }, { query: { ...query } }),
-      plural,
-    );
+    const path = `/v1/${resource}/search`;
+    return asPage(await this.client.post<Listed<T>>(path, { [resource]: criteria }, { query: { ...query } }), path, plural);
   }
 
   async listExtensions(): Promise<ApiResponse<Page<Extension>>> {

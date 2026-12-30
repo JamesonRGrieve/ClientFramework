@@ -15,11 +15,13 @@ const ROTATIONS_PATH = '/v1/rotation';
 const INSTANCES_TABLE = 'Provider instances';
 const WORK_SENDGRID = 'Work SendGrid';
 const HOME_MAIL = 'Home mail';
+const INSTANCES_PATH = '/v1/provider/instance';
+const NOT_KNOWN = 'Not known yet';
 
 const json = (body: object, status = HTTP_OK): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-const ANSWERS: Record<string, object> = {
+const ANSWERS: Partial<Record<string, object>> = {
   '/v1/user': { user: { id: 'u-me', email: 'me@example.com' } },
   '/v1/extension': {
     extensions: [
@@ -56,7 +58,7 @@ const ANSWERS: Record<string, object> = {
       { id: 'pea-oai-chat', provider_extension_id: 'pe-oai', ability_id: 'ab-chat' },
     ],
   },
-  '/v1/provider/instance': {
+  [INSTANCES_PATH]: {
     provider_instances: [
       { id: 'i-sg', name: WORK_SENDGRID, provider_id: 'p-sg', created_at: CREATED },
       { id: 'i-imap', name: HOME_MAIL, provider_id: 'p-imap', model_name: null, created_at: CREATED },
@@ -100,16 +102,25 @@ const renderConnections = (): ReturnType<typeof render> =>
 describe('Connections', () => {
   let signOut: () => void = () => undefined;
   let rotationsDown: boolean;
+  /** Paths that answer 503. */
+  let down: Set<string>;
+  /** While set, the instance read waits on it before answering. */
+  let instancesHeld: Promise<void> | null;
 
   beforeEach(() => {
     signOut = withSession();
     rotationsDown = false;
+    down = new Set();
+    instancesHeld = null;
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: URL | string) => {
         const { pathname } = new URL(String(input));
-        if (pathname === ROTATIONS_PATH && rotationsDown) {
+        if ((pathname === ROTATIONS_PATH && rotationsDown) || down.has(pathname)) {
           return Promise.resolve(json({ detail: 'Server unavailable' }, HTTP_UNAVAILABLE));
+        }
+        if (pathname === INSTANCES_PATH) {
+          await instancesHeld;
         }
         const answer = ANSWERS[pathname];
         return Promise.resolve(answer === undefined ? json({ detail: 'Not found' }, HTTP_NOT_FOUND) : json(answer));
@@ -191,8 +202,39 @@ describe('Connections', () => {
   it('says what failed to load, and still shows the rest', async () => {
     rotationsDown = true;
     const view = renderConnections();
-    expect(await view.findByText('Your rotations could not be loaded.')).toBeInTheDocument();
+    expect(await view.findByText('The rotations you can use could not be loaded.')).toBeInTheDocument();
     expect(await view.findByRole('link', { name: 'GPT' })).toBeInTheDocument();
-    expect(view.getByText('No rotation of yours uses these.')).toBeInTheDocument();
+    // Without the rotations, whether there are any isn't known; only that list says so.
+    expect(view.queryByText('No rotation you can use takes these in.')).toBeNull();
+    expect(view.getByText(NOT_KNOWN)).toBeInTheDocument();
+  });
+
+  it('says nothing is there only once the reads behind it have answered', async () => {
+    let release: () => void = () => undefined;
+    instancesHeld = new Promise((resolve) => {
+      release = resolve;
+    });
+    const view = renderConnections();
+    expect(await view.findByRole('cell', { name: 'IMAP' })).toBeInTheDocument();
+    expect(view.queryByText('No provider instance you can use is here.')).toBeNull();
+    expect(view.getAllByText(NOT_KNOWN).length).toBeGreaterThan(0);
+    release();
+    expect(await view.findByRole('link', { name: 'GPT' })).toBeInTheDocument();
+    expect(view.queryByText(NOT_KNOWN)).toBeNull();
+  });
+
+  it('says a cell is not known while the read behind it failed', async () => {
+    const user = userEvent.setup();
+    down = new Set(['/v1/provider', '/v1/extension/ability/provider/instance']);
+    const view = renderConnections();
+    expect(await view.findByText('The providers could not be loaded.')).toBeInTheDocument();
+    await view.findByRole('link', { name: 'GPT' });
+    const instances = within(view.getByRole('table', { name: INSTANCES_TABLE }));
+    // No provider read: not "a provider you can no longer see".
+    expect(instances.getAllByRole('cell', { name: NOT_KNOWN })).toHaveLength(3);
+    expect(instances.queryByText('A provider you can no longer see')).toBeNull();
+    await user.selectOptions(view.getByLabelText('Ability'), 'ab-chat');
+    // No instance-ability read: not "off for it".
+    expect(within(view.getByRole('table', { name: INSTANCES_TABLE })).queryByText('Off for it')).toBeNull();
   });
 });

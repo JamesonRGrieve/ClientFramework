@@ -37,8 +37,16 @@ interface ConnectionsProblem {
   retry: () => Promise<unknown>;
 }
 
+/** The part of the catalog each read fills. */
+export type ConnectionsPart = keyof ConnectionsCatalog;
+
 interface ConnectionsRead {
   catalog: ConnectionsCatalog;
+  /**
+   * The parts whose read has answered. Until then (or after it failed) the catalog holds that part
+   * as empty, which says nothing about whether there are any.
+   */
+  answered: ReadonlySet<ConnectionsPart>;
   /** Some read has not answered yet. */
   loading: boolean;
   problems: ConnectionsProblem[];
@@ -98,21 +106,22 @@ export function useConnections(): ConnectionsRead {
     ],
   );
 
-  const reads: [string, Read][] = [
-    ['the extensions', extensions],
-    ['the abilities', abilities],
-    ['the providers', providers],
-    ['which extensions each provider supports', links],
-    ['which abilities each provider offers', providerAbilities],
-    ['your provider instances', instances],
-    ['which abilities are on for your instances', instanceAbilities],
-    ['your rotations', rotations],
-    ['the instances in your rotations', members],
+  const reads: [ConnectionsPart, string, Read][] = [
+    ['extensions', 'the extensions', extensions],
+    ['abilities', 'the abilities', abilities],
+    ['providers', 'the providers', providers],
+    ['providerExtensions', 'which extensions each provider supports', links],
+    ['providerAbilities', 'which abilities each provider offers', providerAbilities],
+    ['instances', 'the provider instances you can use', instances],
+    ['instanceAbilities', 'which abilities are on for those instances', instanceAbilities],
+    ['rotations', 'the rotations you can use', rotations],
+    ['members', 'the instances in those rotations', members],
   ];
   return {
     catalog,
-    loading: reads.some(([, read]) => read.data === undefined && read.error === undefined),
-    problems: reads.flatMap(([what, read]) =>
+    answered: new Set(reads.flatMap(([part, , read]) => (read.data === undefined ? [] : [part]))),
+    loading: reads.some(([, , read]) => read.data === undefined && read.error === undefined),
+    problems: reads.flatMap(([, what, read]) =>
       read.error === undefined ? [] : [{ what, retry: async () => read.mutate() }],
     ),
   };
