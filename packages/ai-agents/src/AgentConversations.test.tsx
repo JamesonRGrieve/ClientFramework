@@ -2,13 +2,16 @@
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { rowOf } from 'zephyrex/testing/msw';
-import { AgentConversations, conversationName } from './AgentConversations';
+import { AgentConversations, conversationName, ownStyleName } from './AgentConversations';
 import { AGENT_ID, agentsFixture } from './agents.mocks';
 import { CONVERSATION_AGENT_ENDPOINT } from './agentsApi';
 import { renderAgents, renderAgentsFailing } from './testing.mocks';
 
 const JOIN = 'Join';
 const PICKER = 'Join a conversation';
+const OWN_STYLE = 'Its own style here';
+const NO_OWN = 'No prompt of its own';
+const UNSEEN = 'A prompt you can no longer see';
 
 describe('conversationName', () => {
   it('names a group chat by its name, and one without', () => {
@@ -16,6 +19,21 @@ describe('conversationName', () => {
     expect(conversationName({ name: '', is_group_chat: true })).toBe('Untitled chat');
     expect(conversationName({ name: null, is_group_chat: false })).toBe('Direct conversation');
     expect(conversationName(undefined)).toBe('A conversation you can no longer see');
+  });
+});
+
+describe('ownStyleName', () => {
+  const prompts = [
+    { id: 'style', name: 'House style' },
+    { id: 'blank', name: null },
+  ];
+
+  it('names none, a listed prompt, an untitled one, and one the user cannot see', () => {
+    expect(ownStyleName(null, prompts)).toBe(NO_OWN);
+    expect(ownStyleName(undefined, prompts)).toBe(NO_OWN);
+    expect(ownStyleName('style', prompts)).toBe('House style');
+    expect(ownStyleName('blank', prompts)).toBe('Untitled prompt');
+    expect(ownStyleName('hidden', prompts)).toBe(UNSEEN);
   });
 });
 
@@ -59,6 +77,32 @@ describe('AgentConversations', () => {
     await vi.waitFor(() => {
       expect(rowOf(store.seats, 'seat-1').response_style).toBeNull();
     });
+  });
+
+  it('gives it a style prompt of its own here, and takes it away', async () => {
+    const store = agentsFixture();
+    const user = userEvent.setup();
+    const view = renderAgents(<AgentConversations agentId={AGENT_ID} />, store);
+    const own = await view.findByLabelText(OWN_STYLE);
+    expect(own).toHaveValue('');
+    await user.selectOptions(own, await view.findByRole('option', { name: 'Brief' }));
+    await vi.waitFor(() => {
+      expect(rowOf(store.seats, 'seat-1').prompt_id).toBe('brief');
+    });
+    await user.selectOptions(own, NO_OWN);
+    await vi.waitFor(() => {
+      expect(rowOf(store.seats, 'seat-1').prompt_id).toBeNull();
+    });
+  });
+
+  it('keeps a style prompt the user can no longer see, saying so', async () => {
+    const store = agentsFixture();
+    store.seats = store.seats.map((seat) => ({ ...seat, prompt_id: 'hidden' }));
+    const view = renderAgents(<AgentConversations agentId={AGENT_ID} />, store);
+    await vi.waitFor(() => {
+      expect(view.getByLabelText(OWN_STYLE)).toHaveValue('hidden');
+    });
+    expect(view.getByRole('option', { name: UNSEEN })).toBeInTheDocument();
   });
 
   it('joins the conversation chosen, asking for one first', async () => {

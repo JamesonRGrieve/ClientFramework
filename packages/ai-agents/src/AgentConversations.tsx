@@ -3,6 +3,7 @@
 
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ProblemText } from 'zephyrex/ui/problem-text';
+import { type Prompt, usePrompts } from '@zephyrex/ai-prompts';
 import { type Conversation, useConversations } from '@zephyrex/conversations';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Label } from '@jgrieve/forms/components/ui/label';
@@ -22,6 +23,9 @@ const NONE = '';
 const CHANGE_FAILURE = 'The seat could not be changed.';
 const LEAVE_FAILURE = 'It could not leave.';
 const STYLE_LABEL = 'How it answers here';
+const OWN_STYLE_LABEL = 'Its own style here';
+const NO_OWN_STYLE = 'No prompt of its own';
+const UNSEEN_PROMPT = 'A prompt you can no longer see';
 
 /** What each response style is called on screen; none leaves the agent's answers as they are. */
 const STYLE_NAMES: Record<ResponseStyle, string> = {
@@ -35,6 +39,15 @@ const AS_USUAL = 'As it usually does';
 /** A style's name on screen, or that it has none. */
 const styleName = (style: ResponseStyle | null | undefined): string =>
   style === null || style === undefined ? AS_USUAL : STYLE_NAMES[style];
+
+/** A seat's own style prompt by name: none, one listed, or one the user can't see (the server leaves its text out for them). */
+export function ownStyleName(promptId: string | null | undefined, prompts: readonly Pick<Prompt, 'id' | 'name'>[]): string {
+  if (promptId === null || promptId === undefined || promptId === NONE) {
+    return NO_OWN_STYLE;
+  }
+  const prompt = prompts.find(({ id }) => id === promptId);
+  return prompt === undefined ? UNSEEN_PROMPT : (prompt.name ?? '') === '' ? 'Untitled prompt' : (prompt.name ?? '');
+}
 
 /** The style a picker's value names, or none. */
 const styleOf = (value: string): ResponseStyle | null => RESPONSE_STYLES.find((style) => style === value) ?? null;
@@ -65,8 +78,11 @@ export function SeatRow({
   title: ReactNode;
   leave: string;
 }): ReactElement {
-  const ids = { active: useId(), auto: useId(), style: useId() };
+  const ids = { active: useId(), auto: useId(), style: useId(), own: useId() };
   const { update, remove } = useSeatActions(of);
+  const { data: prompts = [] } = usePrompts();
+  const ownPrompt = seat.prompt_id ?? NONE;
+  const ownUnseen = ownPrompt !== NONE && !prompts.some(({ id }) => id === ownPrompt);
   const [problem, setProblem] = useState<string | null>(null);
   const settle = (writing: Promise<boolean>, fallback: string): void => {
     void writeProblem(writing, fallback).then(setProblem);
@@ -115,6 +131,28 @@ export function SeatRow({
             ))}
           </select>
         </div>
+        <div className='flex items-center gap-2'>
+          <Label htmlFor={ids.own}>{OWN_STYLE_LABEL}</Label>
+          <select
+            id={ids.own}
+            className='rounded-md border bg-background px-2 py-1 text-sm'
+            value={ownPrompt}
+            onChange={(event) =>
+              settle(
+                update.save(seat, { prompt_id: event.target.value === NONE ? null : event.target.value }),
+                CHANGE_FAILURE,
+              )
+            }
+          >
+            <option value={NONE}>{NO_OWN_STYLE}</option>
+            {ownUnseen && <option value={ownPrompt}>{UNSEEN_PROMPT}</option>}
+            {prompts.map((prompt) => (
+              <option key={prompt.id} value={prompt.id}>
+                {ownStyleName(prompt.id, prompts)}
+              </option>
+            ))}
+          </select>
+        </div>
       </fieldset>
       <GuardedConflict
         action={update}
@@ -126,6 +164,11 @@ export function SeatRow({
             format: ({ auto_respond: auto }) => (auto === true ? 'Yes' : 'No'),
           },
           { key: 'response_style', label: STYLE_LABEL, format: ({ response_style: style }) => styleName(style) },
+          {
+            key: 'prompt_id',
+            label: OWN_STYLE_LABEL,
+            format: ({ prompt_id: promptId }) => ownStyleName(promptId, prompts),
+          },
         ]}
         onResolve={(writing) => settle(writing, CHANGE_FAILURE)}
       />
