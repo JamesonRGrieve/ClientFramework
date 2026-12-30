@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { rowOf } from 'zephyrex/testing/msw';
 import { gatheringsFixture, guestOf, ME, seenBy } from './gatherings.mocks';
+import type { Gathering } from './gatheringsModel';
 import { GuestPanel } from './GuestPanel';
 import { renderGatherings } from './testing.mocks';
 
@@ -17,7 +18,7 @@ describe('GuestPanel', () => {
   it('answers and hands the gathering as it now stands to the page', async () => {
     const store = gatheringsFixture();
     const held = rowOf(store.gatherings, DINNER);
-    const onChanged = vi.fn();
+    const onChanged = vi.fn<(changed?: Gathering) => void>();
     const user = userEvent.setup();
     const view = renderGatherings(
       <GuestPanel gathering={seenBy(held, ME)} you={guestOf(held, ME)} ended={false} onChanged={onChanged} />,
@@ -26,7 +27,7 @@ describe('GuestPanel', () => {
     await user.click(view.getByRole('radio', { name: 'Maybe' }));
     await user.click(view.getByRole('button', { name: 'Send answer' }));
     await vi.waitFor(() => {
-      expect(onChanged).toHaveBeenCalledWith(expect.objectContaining({ you: expect.objectContaining({ answer: 'maybe' }) }));
+      expect(onChanged.mock.lastCall?.[0]?.you?.answer).toBe('maybe');
     });
   });
 
