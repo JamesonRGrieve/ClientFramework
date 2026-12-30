@@ -16,6 +16,7 @@ const OWNERS = 'Whose agents';
 const ME = 'u-me';
 const OPERATIONS = 'Operations';
 const A_TEAM = 'A team';
+const GONE_TEAM = 'A team you can no longer see';
 
 const json = (body: object, status = HTTP_OK): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -97,7 +98,7 @@ describe('RecordSidebar', () => {
     const view = renderSidebar();
     const owners = await view.findByLabelText(OWNERS);
     expect(await view.findByRole('option', { name: OPERATIONS })).toBeInTheDocument();
-    expect(view.getByRole('option', { name: 'A team you can no longer see' })).toBeInTheDocument();
+    expect(view.getByRole('option', { name: GONE_TEAM })).toBeInTheDocument();
     await user.selectOptions(owners, OPERATIONS);
     expect(view.getByLabelText(PICKER)).toHaveValue('');
     expect(view.getByRole('option', { name: 'Clerk' })).toBeInTheDocument();
@@ -134,7 +135,7 @@ describe('RecordSidebar', () => {
     const view = renderSidebar();
     await view.findByLabelText(OWNERS);
     expect(view.getAllByRole('option', { name: A_TEAM })).toHaveLength(2);
-    expect(view.queryByRole('option', { name: 'A team you can no longer see' })).toBeNull();
+    expect(view.queryByRole('option', { name: GONE_TEAM })).toBeNull();
     release();
     expect(await view.findByRole('option', { name: OPERATIONS })).toBeInTheDocument();
   });
@@ -145,7 +146,7 @@ describe('RecordSidebar', () => {
     await view.findByLabelText(OWNERS);
     expect(await view.findByText('Your teams could not be loaded.')).toBeInTheDocument();
     expect(view.getAllByRole('option', { name: A_TEAM })).toHaveLength(2);
-    expect(view.queryByRole('option', { name: 'A team you can no longer see' })).toBeNull();
+    expect(view.queryByRole('option', { name: GONE_TEAM })).toBeNull();
   });
 
   it('shows the record’s settings between choosing it and its functions', () => {
