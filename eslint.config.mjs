@@ -43,7 +43,9 @@ const SOURCE_FILES = ['**/*.{js,jsx,mjs,ts,tsx,mts,cts}'];
 const CODE_FILES = ['src/**/*.ts', 'src/**/*.tsx', 'packages/*/src/**/*.ts', 'packages/*/src/**/*.tsx'];
 
 // Node build scripts and the ratchets: scripts/, and packages/zephyrex/gates, which ships to apps.
-const NODE_FILES = ['scripts/**/*.{mjs,mts}', 'packages/zephyrex/gates/**/*.mjs'];
+const REPO_TOOL_FILES = ['scripts/**/*.{mjs,mts}', 'packages/zephyrex/gates/**/*.mjs'];
+// Everything linted as Node: those, and the commands zephyrex ships in bin/ (zephyrex-schema).
+const NODE_FILES = [...REPO_TOOL_FILES, 'packages/zephyrex/bin/**/*.mjs'];
 
 // eslintrc merged an entry that sets only a severity into an earlier entry with options, keeping
 // the options (ESLint still does so across flat config objects); a spread replaces the entry
@@ -678,7 +680,8 @@ config.push(
     // tree or the script's own temp dir, never from input; and the commands a ratchet runs come
     // from that ratchet's own constants. Both rules guard against input these files never take,
     // so they are off here and stay on everywhere else (Zephyrex Client, 2026-12-09).
-    files: [...NODE_FILES, 'scripts/**/*.test.ts'],
+    // Not bin/: its commands read and write the paths the person running them names.
+    files: [...REPO_TOOL_FILES, 'scripts/**/*.test.ts'],
     rules: {
       'security/detect-non-literal-fs-filename': 'off',
       'security/detect-child-process': 'off',
