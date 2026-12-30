@@ -30,6 +30,12 @@ describe('AgentPage', () => {
     expect(view.getByRole('link', { name: 'Agents' })).toHaveAttribute('href', '/agents');
   });
 
+  it('anchors its details for the sidebar’s link to them', async () => {
+    const view = renderAgents(<AgentPage params={{ agentId: AGENT_ID }} />);
+    const details = await view.findByRole('heading', { name: 'Details', level: 3 });
+    expect(details.closest('#details')).not.toBeNull();
+  });
+
   it('links a context prompt to the agent', async () => {
     const store = agentsFixture();
     const user = userEvent.setup();

@@ -57,6 +57,7 @@ const EXPORTS = [
   'providersInExtension',
   'publicEnv',
   'RateLimitBanner',
+  'RecordSidebar',
   'RateLimitError',
   'recordApi',
   'RequireFeature',

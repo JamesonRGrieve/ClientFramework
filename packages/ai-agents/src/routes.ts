@@ -5,6 +5,9 @@ import { ACTIVITY_PARAM, linkTo } from 'zephyrex';
 export const AGENTS_PATH = '/agents';
 export const PROJECTS_PATH = '/projects';
 
+/** The name an agent's page takes injected content under (an extension's `pageSlots`), handed `{ agentId }`. */
+export const AGENT_PAGE = 'agent';
+
 export const agentPagePath = (agentId: string): string => `${AGENTS_PATH}/${encodeURIComponent(agentId)}`;
 /** A link that opens an agent's page at one activity, its turn opened: `?activity=<id>`. */
 export const activityLinkPath = (agentId: string, activityId: string): string =>

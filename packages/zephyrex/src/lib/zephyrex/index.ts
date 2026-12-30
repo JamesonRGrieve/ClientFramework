@@ -172,6 +172,8 @@ export { ConflictPanel } from './components/ConflictPanel';
 export type { ConflictField } from './components/ConflictPanel';
 export { GuardedConflict } from './components/GuardedConflict';
 export type { GuardedConflictProps } from './components/GuardedConflict';
+export { RecordSidebar } from './components/RecordSidebar';
+export type { RecordSidebarAction, RecordSidebarProps, SwitchableRecord } from './components/RecordSidebar';
 
 // Page Injection
 export { PageSlotsProvider, usePageSlots, PageWithSlots } from './PageSlots';

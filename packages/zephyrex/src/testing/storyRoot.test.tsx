@@ -5,7 +5,8 @@ import { deleteCookie } from 'cookies-next/client';
 import type { ReactElement, ReactNode } from 'react';
 import { useSWRConfig } from 'swr';
 import { describe, expect, it, vi } from 'vitest';
-import { ServerPage, STORY_CONFIG, withSignedIn, withSignedOut, ZephyrexStoryRoot } from './storyRoot';
+import { ServerPage, STORY_CONFIG, withContextSidebar, withSignedIn, withSignedOut, ZephyrexStoryRoot } from './storyRoot';
+import { SidebarContent } from '@/components/appwrapper/src/SidebarContentManager';
 import { useZephyrexConfig } from '@/lib/zephyrex/ZephyrexProvider';
 
 function ConfigProbe(): ReactElement {
@@ -79,5 +80,23 @@ describe('ServerPage', () => {
     });
     expect(await view.findByRole('heading', { name: 'Team management' })).toBeInTheDocument();
     expect(page).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('withContextSidebar', () => {
+  it('shows what the story puts in the context sidebar beside it', async () => {
+    function Page(): ReactElement {
+      return (
+        <>
+          <p>The page</p>
+          <SidebarContent title='Agent management'>
+            <p>The switcher</p>
+          </SidebarContent>
+        </>
+      );
+    }
+    const view = render(withContextSidebar(Page));
+    expect(view.getByText('The page')).toBeInTheDocument();
+    expect(await view.findByRole('complementary', { name: 'Agent management' })).toHaveTextContent('The switcher');
   });
 });

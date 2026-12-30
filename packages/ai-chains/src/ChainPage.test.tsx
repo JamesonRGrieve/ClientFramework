@@ -18,6 +18,12 @@ describe('ChainPage', () => {
     expect(view.getByRole('link', { name: 'Chains' })).toHaveAttribute('href', '/chains');
   });
 
+  it('anchors its details for the sidebar’s link to them', async () => {
+    const view = renderChains(<ChainPage params={{ chainId: CHAIN_ID }} />);
+    const details = await view.findByRole('heading', { name: 'Details', level: 3 });
+    expect(details.closest('#details')).not.toBeNull();
+  });
+
   it('says when the chain does not exist or is not the user’s', async () => {
     const view = renderChains(<ChainPage params={{ chainId: 'gone' }} />);
     expect(await view.findByText(/This chain does not exist or is not yours to see\./)).toBeInTheDocument();

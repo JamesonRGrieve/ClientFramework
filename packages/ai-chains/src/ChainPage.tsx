@@ -5,26 +5,31 @@ import { PageHeader } from 'zephyrex/ui/page-header';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import Link from 'next/link.js';
 import type { ReactElement, ReactNode } from 'react';
+import { PageWithSlots } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { ChainDetails } from './ChainDetails';
 import { ChainRuns } from './ChainRuns';
+import { CHAIN_DETAILS_ANCHOR, ChainSidebar } from './ChainSidebar';
 import { useChain } from './chainsApi';
 import { ChainSteps } from './ChainSteps';
-import { CHAINS_PATH } from './routes';
+import { CHAIN_PAGE, CHAINS_PATH } from './routes';
 import { RunChain } from './RunChain';
 
 /** A titled card on the chain's page. */
 function Section({
   title,
   description,
+  id,
   children,
 }: {
   title: string;
   description?: string;
+  /** Its anchor on the page, for a link to it. */
+  id?: string;
   children: ReactNode;
 }): ReactElement {
   return (
-    <Card>
+    <Card id={id}>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         {description !== undefined && <CardDescription>{description}</CardDescription>}
@@ -54,24 +59,31 @@ export function ChainPage({ params }: { params: Record<string, string> }): React
   }
 
   return (
-    <main className='mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-10'>
-      <PageHeader
-        title={chain.name}
-        back={{ href: CHAINS_PATH, label: 'Chains' }}
-        description={(chain.description ?? '') === '' ? undefined : chain.description}
-      />
-      <Section title='Run it' description='It runs as you, within its bounds.'>
-        <RunChain chainId={chain.id} />
-      </Section>
-      <Section title='Steps' description='Run lowest position first; a condition may jump.'>
-        <ChainSteps chainId={chain.id} />
-      </Section>
-      <Section title='Runs' description='How each run went, and the steps it executed.'>
-        <ChainRuns chainId={chain.id} />
-      </Section>
-      <Section title='Details'>
-        <ChainDetails key={chain.id} chain={chain} />
-      </Section>
-    </main>
+    <PageWithSlots
+      name={CHAIN_PAGE}
+      pageProps={{ chainId: chain.id }}
+      sidebar={<ChainSidebar chainId={chain.id} />}
+      sidebarTitle='Chain management'
+    >
+      <main className='mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-10'>
+        <PageHeader
+          title={chain.name}
+          back={{ href: CHAINS_PATH, label: 'Chains' }}
+          description={(chain.description ?? '') === '' ? undefined : chain.description}
+        />
+        <Section title='Run it' description='It runs as you, within its bounds.'>
+          <RunChain chainId={chain.id} />
+        </Section>
+        <Section title='Steps' description='Run lowest position first; a condition may jump.'>
+          <ChainSteps chainId={chain.id} />
+        </Section>
+        <Section title='Runs' description='How each run went, and the steps it executed.'>
+          <ChainRuns chainId={chain.id} />
+        </Section>
+        <Section title='Details' id={CHAIN_DETAILS_ANCHOR}>
+          <ChainDetails key={chain.id} chain={chain} />
+        </Section>
+      </main>
+    </PageWithSlots>
   );
 }

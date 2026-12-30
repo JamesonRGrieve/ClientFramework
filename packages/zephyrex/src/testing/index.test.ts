@@ -17,6 +17,7 @@ describe('zephyrex/testing', () => {
         'renderWithAuthentication',
         'testConfig',
         'withAuthentication',
+        'withContextSidebar',
         'withSession',
         'withoutSession',
         'withSignedIn',

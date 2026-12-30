@@ -6,14 +6,15 @@ import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { AgentMemories } from '@zephyrex/ai-memories';
 import Link from 'next/link.js';
 import type { ReactElement, ReactNode } from 'react';
-import { useClient } from 'zephyrex';
+import { PageWithSlots, useClient } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { AgentAbilities } from './AgentAbilities';
 import { AgentConversations } from './AgentConversations';
 import { AgentDetails } from './AgentDetails';
+import { AGENT_DETAILS_ANCHOR, AgentSidebar } from './AgentSidebar';
 import { linkContextPrompt, useAgent, useAgentContextPromptActions, useAgentContextPrompts } from './agentsApi';
 import { PromptLinks } from './PromptLinks';
-import { AGENTS_PATH } from './routes';
+import { AGENT_PAGE, AGENTS_PATH } from './routes';
 import { ShortTermMemory } from './ShortTermMemory';
 import { TakeTurn } from './TakeTurn';
 import { Triggers } from './Triggers';
@@ -23,14 +24,17 @@ import { Turns } from './Turns';
 function Section({
   title,
   description,
+  id,
   children,
 }: {
   title: string;
   description?: string;
+  /** Its anchor on the page, for a link to it. */
+  id?: string;
   children: ReactNode;
 }): ReactElement {
   return (
-    <Card>
+    <Card id={id}>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         {description !== undefined && <CardDescription>{description}</CardDescription>}
@@ -76,35 +80,42 @@ export function AgentPage({ params }: { params: Record<string, string> }): React
   }
 
   return (
-    <main className='mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-10'>
-      <PageHeader title={agent.name} back={{ href: AGENTS_PATH, label: 'Agents' }} />
-      <Section title='Run it'>
-        <TakeTurn agentId={agent.id} />
-      </Section>
-      <Section title='Turns' description='What it was asked, how it went, and what it did.'>
-        <Turns agentId={agent.id} />
-      </Section>
-      <Section title='Triggers' description='What makes it take a turn by itself.'>
-        <Triggers agentId={agent.id} />
-      </Section>
-      <Section title='Abilities' description='It may use only what is ticked here.'>
-        <AgentAbilities agentId={agent.id} />
-      </Section>
-      <Section title='Context' description='Prompts put into every one of its turns, in this order.'>
-        <AgentContext agentId={agent.id} />
-      </Section>
-      <Section title='Working memory' description='Kept short and put into every turn.'>
-        <ShortTermMemory agentId={agent.id} />
-      </Section>
-      <Section title='Long-term memory' description='Kept for good and recalled when related.'>
-        <AgentMemories agentId={agent.id} />
-      </Section>
-      <Section title='Conversations'>
-        <AgentConversations agentId={agent.id} />
-      </Section>
-      <Section title='Details'>
-        <AgentDetails key={agent.id} agent={agent} />
-      </Section>
-    </main>
+    <PageWithSlots
+      name={AGENT_PAGE}
+      pageProps={{ agentId: agent.id }}
+      sidebar={<AgentSidebar agentId={agent.id} />}
+      sidebarTitle='Agent management'
+    >
+      <main className='mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-10'>
+        <PageHeader title={agent.name} back={{ href: AGENTS_PATH, label: 'Agents' }} />
+        <Section title='Run it'>
+          <TakeTurn agentId={agent.id} />
+        </Section>
+        <Section title='Turns' description='What it was asked, how it went, and what it did.'>
+          <Turns agentId={agent.id} />
+        </Section>
+        <Section title='Triggers' description='What makes it take a turn by itself.'>
+          <Triggers agentId={agent.id} />
+        </Section>
+        <Section title='Abilities' description='It may use only what is ticked here.'>
+          <AgentAbilities agentId={agent.id} />
+        </Section>
+        <Section title='Context' description='Prompts put into every one of its turns, in this order.'>
+          <AgentContext agentId={agent.id} />
+        </Section>
+        <Section title='Working memory' description='Kept short and put into every turn.'>
+          <ShortTermMemory agentId={agent.id} />
+        </Section>
+        <Section title='Long-term memory' description='Kept for good and recalled when related.'>
+          <AgentMemories agentId={agent.id} />
+        </Section>
+        <Section title='Conversations'>
+          <AgentConversations agentId={agent.id} />
+        </Section>
+        <Section title='Details' id={AGENT_DETAILS_ANCHOR}>
+          <AgentDetails key={agent.id} agent={agent} />
+        </Section>
+      </main>
+    </PageWithSlots>
   );
 }

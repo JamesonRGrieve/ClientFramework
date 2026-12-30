@@ -9,4 +9,4 @@ export { loaded } from './loaded';
 export { nth } from './nth';
 export { withoutSession, withSession } from './session';
 export { TestWrapper, testConfig, wrapperWith } from './TestWrapper';
-export { STORY_CONFIG, ZephyrexStoryRoot, withSignedIn, withZephyrexApi } from './storyRoot';
+export { STORY_CONFIG, ZephyrexStoryRoot, withContextSidebar, withSignedIn, withZephyrexApi } from './storyRoot';
