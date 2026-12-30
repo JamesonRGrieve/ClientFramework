@@ -2,6 +2,8 @@
 
 /** A Provider supports an Extension (GET /v1/provider/extension). */
 export interface ProviderExtensionLink {
+  /** The link's own id, which the abilities a provider offers for the extension name. */
+  id?: string | undefined;
   provider_id: string;
   extension_id: string;
 }

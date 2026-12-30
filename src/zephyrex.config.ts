@@ -4,6 +4,7 @@ import {
   AlertOctagon,
   BookOpen,
   Boxes,
+  Cable,
   Gauge,
   HelpCircle,
   KeyRound,
@@ -32,11 +33,12 @@ const config: ZephyrexConfig = {
     defaultTheme: process.env.NEXT_PUBLIC_THEME_DEFAULT_MODE === 'light' ? 'light' : 'dark',
   },
   auth: {
-    privateRoutes: (process.env.PRIVATE_ROUTES ?? '/team,/provider,/admin').split(','),
+    privateRoutes: (process.env.PRIVATE_ROUTES ?? '/team,/provider,/connections,/admin').split(','),
     landingOnly: process.env.LANDING_ONLY === 'true',
   },
   // The pages this template mounts under src/app; an app lists its own.
   navItems: [
+    { title: 'Connections', url: '/connections', icon: Cable },
     { title: 'Providers', url: '/provider', icon: Server },
     { title: 'Team', url: '/team', icon: Users },
     {

@@ -16,7 +16,11 @@ const USAGE_PATH = '/v1/provider/instance/usage';
 
 const optionalText = z.string().nullable().optional();
 
-const ProviderExtensionLinkSchema = z.object({ provider_id: z.string(), extension_id: z.string() });
+const ProviderExtensionLinkSchema = z.object({
+  id: z.string().optional(),
+  provider_id: z.string(),
+  extension_id: z.string(),
+});
 
 const ProviderInstanceSchema = z.object({
   id: z.string(),

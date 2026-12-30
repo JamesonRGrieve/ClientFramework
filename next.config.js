@@ -34,7 +34,7 @@ const nextConfig = {
     NEXT_PUBLIC_ADSENSE_ACCOUNT: process.env.ADSENSE_ACCOUNT || '',
     NEXT_PUBLIC_ENV: ENV,
     NEXT_PUBLIC_LOG_VERBOSITY_CLIENT: process.env.NEXT_PUBLIC_LOG_VERBOSITY_CLIENT || '3',
-    PRIVATE_ROUTES: process.env.PRIVATE_ROUTES || '/team,/provider',
+    PRIVATE_ROUTES: process.env.PRIVATE_ROUTES || '/team,/provider,/connections',
   },
   devIndicators: {
     position: 'bottom-right',

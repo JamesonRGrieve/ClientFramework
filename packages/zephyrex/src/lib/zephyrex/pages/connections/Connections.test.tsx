@@ -1,0 +1,198 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { render, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Connections } from './Connections';
+import { withSession } from '@/testing/session';
+import { TestWrapper } from '@/testing/TestWrapper';
+
+const HTTP_OK = 200;
+const HTTP_NOT_FOUND = 404;
+const HTTP_UNAVAILABLE = 503;
+const CREATED = '2026-12-30T00:00:00Z';
+const EMAIL = 'ext-email';
+const ROTATIONS_PATH = '/v1/rotation';
+const INSTANCES_TABLE = 'Provider instances';
+const WORK_SENDGRID = 'Work SendGrid';
+const HOME_MAIL = 'Home mail';
+
+const json = (body: object, status = HTTP_OK): Response =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+const ANSWERS: Record<string, object> = {
+  '/v1/user': { user: { id: 'u-me', email: 'me@example.com' } },
+  '/v1/extension': {
+    extensions: [
+      { id: EMAIL, name: 'email' },
+      { id: 'ext-ai', name: 'ai' },
+    ],
+  },
+  '/v1/ability': {
+    abilities: [
+      { id: 'ab-send', extension_id: EMAIL, name: 'send' },
+      { id: 'ab-inbox', extension_id: EMAIL, name: 'inbox', friendly_name: 'Read the inbox' },
+      { id: 'ab-chat', extension_id: 'ext-ai', name: 'chat' },
+    ],
+  },
+  '/v1/provider': {
+    providers: [
+      { id: 'p-sg', name: 'sendgrid', friendly_name: 'SendGrid' },
+      { id: 'p-imap', name: 'imap', friendly_name: 'IMAP' },
+      { id: 'p-oai', name: 'openai', friendly_name: 'OpenAI' },
+    ],
+  },
+  '/v1/provider/extension': {
+    provider_extensions: [
+      { id: 'pe-sg', provider_id: 'p-sg', extension_id: EMAIL },
+      { id: 'pe-imap', provider_id: 'p-imap', extension_id: EMAIL },
+      { id: 'pe-oai', provider_id: 'p-oai', extension_id: 'ext-ai' },
+    ],
+  },
+  '/v1/extension/ability/provider': {
+    provider_extension_abilities: [
+      { id: 'pea-sg-send', provider_extension_id: 'pe-sg', ability_id: 'ab-send' },
+      { id: 'pea-imap-send', provider_extension_id: 'pe-imap', ability_id: 'ab-send' },
+      { id: 'pea-imap-inbox', provider_extension_id: 'pe-imap', ability_id: 'ab-inbox' },
+      { id: 'pea-oai-chat', provider_extension_id: 'pe-oai', ability_id: 'ab-chat' },
+    ],
+  },
+  '/v1/provider/instance': {
+    provider_instances: [
+      { id: 'i-sg', name: WORK_SENDGRID, provider_id: 'p-sg', created_at: CREATED },
+      { id: 'i-imap', name: HOME_MAIL, provider_id: 'p-imap', model_name: null, created_at: CREATED },
+      { id: 'i-oai', name: 'GPT', provider_id: 'p-oai', model_name: 'gpt-5', enabled: false, created_at: CREATED },
+    ],
+  },
+  '/v1/extension/ability/provider/instance': {
+    provider_instance_extension_abilities: [
+      { id: 'ia-inbox', provider_instance_id: 'i-imap', provider_extension_ability_id: 'pea-imap-inbox', state: true },
+    ],
+  },
+  [ROTATIONS_PATH]: {
+    rotations: [
+      { id: 'r-mail', name: 'Mail', extension_id: EMAIL, description: 'Outgoing mail, shared out' },
+      { id: 'r-ai', name: 'Thinking', extension_id: 'ext-ai' },
+    ],
+  },
+  '/v1/rotation/provider/instance': {
+    rotation_provider_instances: [
+      { id: 'm1', rotation_id: 'r-mail', provider_instance_id: 'i-sg' },
+      { id: 'm2', rotation_id: 'r-mail', provider_instance_id: 'i-imap' },
+      { id: 'm3', rotation_id: 'r-ai', provider_instance_id: 'i-oai' },
+    ],
+  },
+};
+
+/** The first cell of each row of the table named `name`. */
+const firstCells = (view: ReturnType<typeof render>, name: string): string[] =>
+  within(view.getByRole('table', { name }))
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) => within(row).getAllByRole('cell')[0]?.textContent ?? '');
+
+const renderConnections = (): ReturnType<typeof render> =>
+  render(
+    <TestWrapper>
+      <Connections />
+    </TestWrapper>,
+  );
+
+describe('Connections', () => {
+  let signOut: () => void = () => undefined;
+  let rotationsDown: boolean;
+
+  beforeEach(() => {
+    signOut = withSession();
+    rotationsDown = false;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: URL | string) => {
+        const { pathname } = new URL(String(input));
+        if (pathname === ROTATIONS_PATH && rotationsDown) {
+          return Promise.resolve(json({ detail: 'Server unavailable' }, HTTP_UNAVAILABLE));
+        }
+        const answer = ANSWERS[pathname];
+        return Promise.resolve(answer === undefined ? json({ detail: 'Not found' }, HTTP_NOT_FOUND) : json(answer));
+      }),
+    );
+  });
+
+  afterEach(() => {
+    signOut();
+    vi.unstubAllGlobals();
+  });
+
+  it('lists the providers, the instances and the rotations', async () => {
+    const view = renderConnections();
+    expect(await view.findByRole('link', { name: 'GPT' })).toBeInTheDocument();
+    expect(firstCells(view, 'Providers')).toEqual(['IMAP', 'OpenAI', 'SendGrid']);
+    expect(firstCells(view, INSTANCES_TABLE)).toEqual(['GPT', HOME_MAIL, WORK_SENDGRID]);
+    expect(firstCells(view, 'Rotations')).toEqual(['MailOutgoing mail, shared out', 'Thinking']);
+    const providers = within(view.getByRole('table', { name: 'Providers' }));
+    expect(providers.getByRole('cell', { name: 'Read the inbox, send' })).toBeInTheDocument();
+    expect(view.getByRole('link', { name: WORK_SENDGRID })).toHaveAttribute('href', '/provider/i-sg');
+    expect(view.getByRole('cell', { name: 'gpt-5' })).toBeInTheDocument();
+    expect(view.getByRole('cell', { name: 'Turned off' })).toBeInTheDocument();
+  });
+
+  it('narrows to an extension, then to one of its abilities', async () => {
+    const user = userEvent.setup();
+    const view = renderConnections();
+    await view.findByRole('link', { name: 'GPT' });
+    await user.selectOptions(view.getByLabelText('Extension'), EMAIL);
+    expect(firstCells(view, 'Providers')).toEqual(['IMAP', 'SendGrid']);
+    expect(firstCells(view, INSTANCES_TABLE)).toEqual([HOME_MAIL, WORK_SENDGRID]);
+    expect(firstCells(view, 'Rotations')).toEqual(['MailOutgoing mail, shared out']);
+    const abilities = within(view.getByLabelText('Ability')).getAllByRole('option');
+    expect(abilities.map((option) => option.textContent)).toEqual(['All abilities', 'Read the inbox', 'send']);
+
+    await user.selectOptions(view.getByLabelText('Ability'), 'ab-inbox');
+    expect(firstCells(view, 'Providers')).toEqual(['IMAP']);
+    const instances = within(view.getByRole('table', { name: INSTANCES_TABLE }));
+    expect(instances.getByRole('columnheader', { name: 'Ability' })).toBeInTheDocument();
+    expect(instances.getByRole('cell', { name: 'On for it' })).toBeInTheDocument();
+  });
+
+  it('brings the extension along when an ability is chosen first', async () => {
+    const user = userEvent.setup();
+    const view = renderConnections();
+    await view.findByRole('link', { name: 'GPT' });
+    await user.selectOptions(view.getByLabelText('Ability'), 'ab-chat');
+    expect(view.getByLabelText('Extension')).toHaveValue('ext-ai');
+    expect(firstCells(view, INSTANCES_TABLE)).toEqual(['GPT']);
+    expect(
+      within(view.getByRole('table', { name: INSTANCES_TABLE })).getByRole('cell', { name: 'Off for it' }),
+    ).toBeInTheDocument();
+  });
+
+  it('narrows to an instance and its rotations, then shows everything again', async () => {
+    const user = userEvent.setup();
+    const view = renderConnections();
+    await view.findByRole('link', { name: 'GPT' });
+    await user.selectOptions(view.getByLabelText('Provider instance'), 'i-sg');
+    expect(firstCells(view, 'Providers')).toEqual(['SendGrid']);
+    const rotations = within(view.getByLabelText('Rotation')).getAllByRole('option');
+    expect(rotations.map((option) => option.textContent)).toEqual(['All rotations', 'Mail']);
+
+    await user.click(view.getByRole('button', { name: 'Show everything' }));
+    expect(firstCells(view, INSTANCES_TABLE)).toEqual(['GPT', HOME_MAIL, WORK_SENDGRID]);
+    expect(view.queryByRole('button', { name: 'Show everything' })).toBeNull();
+  });
+
+  it('narrows the instances to a rotation’s', async () => {
+    const user = userEvent.setup();
+    const view = renderConnections();
+    await view.findByRole('link', { name: 'GPT' });
+    await user.selectOptions(view.getByLabelText('Rotation'), 'r-mail');
+    expect(firstCells(view, INSTANCES_TABLE)).toEqual([HOME_MAIL, WORK_SENDGRID]);
+    expect(firstCells(view, 'Providers')).toEqual(['IMAP', 'SendGrid']);
+  });
+
+  it('says what failed to load, and still shows the rest', async () => {
+    rotationsDown = true;
+    const view = renderConnections();
+    expect(await view.findByText('Your rotations could not be loaded.')).toBeInTheDocument();
+    expect(await view.findByRole('link', { name: 'GPT' })).toBeInTheDocument();
+    expect(view.getByText('No rotation of yours uses these.')).toBeInTheDocument();
+  });
+});
