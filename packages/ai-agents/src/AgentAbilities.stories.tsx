@@ -15,3 +15,6 @@ export default meta;
 type Story = StoryObj<typeof AgentAbilities>;
 
 export const OneGranted: Story = { args: { agentId: AGENT_ID } };
+
+/** An agent loaded from a file, or cloned from one: the warning comes first. */
+export const Imported: Story = { args: { agentId: AGENT_ID, imported: true } };

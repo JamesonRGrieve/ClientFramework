@@ -26,6 +26,7 @@ const STYLE_LABEL = 'How it answers here';
 const OWN_STYLE_LABEL = 'Its own style here';
 const NO_OWN_STYLE = 'No prompt of its own';
 const UNSEEN_PROMPT = 'A prompt you can no longer see';
+const UNLISTED_PROMPT = 'A prompt of its own';
 
 /** What each response style is called on screen; none leaves the agent's answers as they are. */
 const STYLE_NAMES: Record<ResponseStyle, string> = {
@@ -40,13 +41,23 @@ const AS_USUAL = 'As it usually does';
 const styleName = (style: ResponseStyle | null | undefined): string =>
   style === null || style === undefined ? AS_USUAL : STYLE_NAMES[style];
 
-/** A seat's own style prompt by name: none, one listed, or one the user can't see (the server leaves its text out for them). */
-export function ownStyleName(promptId: string | null | undefined, prompts: readonly Pick<Prompt, 'id' | 'name'>[]): string {
+/**
+ * A seat's own style prompt by name: none, one listed, or one the user can't see (the server leaves
+ * its text out for them). Until the user's prompts have loaded (`undefined`: loading, or the read
+ * failed), a prompt not yet known is only said to be one of its own.
+ */
+export function ownStyleName(
+  promptId: string | null | undefined,
+  prompts: readonly Pick<Prompt, 'id' | 'name'>[] | undefined,
+): string {
   if (promptId === null || promptId === undefined || promptId === NONE) {
     return NO_OWN_STYLE;
   }
-  const prompt = prompts.find(({ id }) => id === promptId);
-  return prompt === undefined ? UNSEEN_PROMPT : (prompt.name ?? '') === '' ? 'Untitled prompt' : (prompt.name ?? '');
+  const prompt = prompts?.find(({ id }) => id === promptId);
+  if (prompt === undefined) {
+    return prompts === undefined ? UNLISTED_PROMPT : UNSEEN_PROMPT;
+  }
+  return (prompt.name ?? '') === '' ? 'Untitled prompt' : (prompt.name ?? '');
 }
 
 /** The style a picker's value names, or none. */
@@ -80,9 +91,12 @@ export function SeatRow({
 }): ReactElement {
   const ids = { active: useId(), auto: useId(), style: useId(), own: useId() };
   const { update, remove } = useSeatActions(of);
-  const { data: prompts = [] } = usePrompts();
+  const { data: loadedPrompts, error: promptsError } = usePrompts();
+  // A failed read is as good as no list: nothing can be said about a prompt it would have named.
+  const listed = promptsError === undefined ? loadedPrompts : undefined;
+  const prompts = listed ?? [];
   const ownPrompt = seat.prompt_id ?? NONE;
-  const ownUnseen = ownPrompt !== NONE && !prompts.some(({ id }) => id === ownPrompt);
+  const ownUnlisted = ownPrompt !== NONE && !prompts.some(({ id }) => id === ownPrompt);
   const [problem, setProblem] = useState<string | null>(null);
   const settle = (writing: Promise<boolean>, fallback: string): void => {
     void writeProblem(writing, fallback).then(setProblem);
@@ -145,10 +159,10 @@ export function SeatRow({
             }
           >
             <option value={NONE}>{NO_OWN_STYLE}</option>
-            {ownUnseen && <option value={ownPrompt}>{UNSEEN_PROMPT}</option>}
+            {ownUnlisted && <option value={ownPrompt}>{ownStyleName(ownPrompt, listed)}</option>}
             {prompts.map((prompt) => (
               <option key={prompt.id} value={prompt.id}>
-                {ownStyleName(prompt.id, prompts)}
+                {ownStyleName(prompt.id, listed)}
               </option>
             ))}
           </select>
@@ -167,7 +181,7 @@ export function SeatRow({
           {
             key: 'prompt_id',
             label: OWN_STYLE_LABEL,
-            format: ({ prompt_id: promptId }) => ownStyleName(promptId, prompts),
+            format: ({ prompt_id: promptId }) => ownStyleName(promptId, listed),
           },
         ]}
         onResolve={(writing) => settle(writing, CHANGE_FAILURE)}

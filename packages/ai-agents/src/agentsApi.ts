@@ -42,6 +42,11 @@ export const AgentSchema = z.object({
   image_url: optionalText,
   user_id: optionalText,
   team_id: optionalText,
+  /**
+   * True for an agent loaded from a file and its clones (server 9d8412df and later; missing before).
+   * Agents loaded before the server kept it say false, so false proves nothing.
+   */
+  imported: z.boolean().optional(),
   ...versioned,
 });
 export type Agent = z.infer<typeof AgentSchema>;

@@ -30,6 +30,13 @@ describe('AgentPage', () => {
     expect(view.getByRole('link', { name: 'Agents' })).toHaveAttribute('href', '/agents');
   });
 
+  it('warns in its abilities when the server says it came from a file', async () => {
+    const store = agentsFixture();
+    store.agents = store.agents.map((agent) => (agent.id === AGENT_ID ? { ...agent, imported: true } : agent));
+    const view = renderAgents(<AgentPage params={{ agentId: AGENT_ID }} />, store);
+    expect(await view.findByText('It came from a file')).toBeInTheDocument();
+  });
+
   it('anchors its details for the sidebar’s link to them', async () => {
     const view = renderAgents(<AgentPage params={{ agentId: AGENT_ID }} />);
     const details = await view.findByRole('heading', { name: 'Details', level: 3 });

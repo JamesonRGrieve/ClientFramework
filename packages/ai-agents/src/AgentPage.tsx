@@ -98,7 +98,7 @@ export function AgentPage({ params }: { params: Record<string, string> }): React
           <Triggers agentId={agent.id} />
         </Section>
         <Section title='Abilities' description='It may use only what is ticked here.'>
-          <AgentAbilities agentId={agent.id} />
+          <AgentAbilities agentId={agent.id} imported={agent.imported} />
         </Section>
         <Section title='Context' description='Prompts put into every one of its turns, in this order.'>
           <AgentContext agentId={agent.id} />

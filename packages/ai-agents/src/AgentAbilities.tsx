@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 
+import { Alert, AlertDescription, AlertTitle } from 'zephyrex/ui/alert';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import { ListStatus } from 'zephyrex/ui/list-status';
 import { ProblemText } from 'zephyrex/ui/problem-text';
@@ -87,7 +88,11 @@ function AbilityRow({
 }
 
 /** What the agent may use: an agent may use only the abilities granted to it and enabled. */
-export function AgentAbilities({ agentId }: { agentId: string }): ReactElement {
+/**
+ * What the agent may use, and granting or taking it away. An agent the server marks `imported`
+ * (loaded from a file, or cloned from one) carries a warning: someone else wrote its instructions.
+ */
+export function AgentAbilities({ agentId, imported }: { agentId: string; imported?: boolean | undefined }): ReactElement {
   const filterId = useId();
   const { data: abilities = [], error, isLoading, mutate } = useAbilities();
   const { data: loadedGrants, error: grantsError, mutate: retryGrants } = useAgentAbilities(agentId);
@@ -104,6 +109,15 @@ export function AgentAbilities({ agentId }: { agentId: string }): ReactElement {
         </p>
       ) : (
         <LoadProblem what='what it may use' error={grantsError} onRetry={retryGrants} />
+      )}
+      {imported === true && (
+        <Alert>
+          <AlertTitle>It came from a file</AlertTitle>
+          <AlertDescription>
+            This agent, or the one it was cloned from, was loaded from a file. Whoever made the file wrote its prompts, not
+            you. Read its context prompts before you grant it any tools.
+          </AlertDescription>
+        </Alert>
       )}
       <p className='text-sm text-muted-foreground'>
         With tools, an agent acts with your permissions. If somebody else wrote its context prompts, read them before you

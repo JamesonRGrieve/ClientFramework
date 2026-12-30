@@ -2,6 +2,7 @@
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { rowOf } from 'zephyrex/testing/msw';
+import { PROMPT_ENDPOINT } from '@zephyrex/ai-prompts';
 import { AgentConversations, conversationName, ownStyleName } from './AgentConversations';
 import { AGENT_ID, agentsFixture } from './agents.mocks';
 import { CONVERSATION_AGENT_ENDPOINT } from './agentsApi';
@@ -34,6 +35,11 @@ describe('ownStyleName', () => {
     expect(ownStyleName('style', prompts)).toBe('House style');
     expect(ownStyleName('blank', prompts)).toBe('Untitled prompt');
     expect(ownStyleName('hidden', prompts)).toBe(UNSEEN);
+  });
+
+  it('says no more than that a prompt is its own until the prompts have loaded', () => {
+    expect(ownStyleName('hidden', undefined)).toBe('A prompt of its own');
+    expect(ownStyleName(null, undefined)).toBe(NO_OWN);
   });
 });
 
@@ -121,6 +127,23 @@ describe('AgentConversations', () => {
       expect(store.seats.at(-1)).toMatchObject({ conversation_id: 'notes', active: true, auto_respond: true });
     });
     expect(view.getByLabelText(PICKER)).toHaveValue('');
+  });
+});
+
+describe('AgentConversations when the prompts fail to load', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps the seat’s own prompt without saying the user can no longer see it', async () => {
+    const store = agentsFixture();
+    store.seats = store.seats.map((seat) => ({ ...seat, prompt_id: 'brief' }));
+    const { view } = renderAgentsFailing(<AgentConversations agentId={AGENT_ID} />, PROMPT_ENDPOINT, store);
+    await vi.waitFor(() => {
+      expect(view.getByLabelText(OWN_STYLE)).toHaveValue('brief');
+    });
+    expect(view.getByRole('option', { name: 'A prompt of its own' })).toBeInTheDocument();
+    expect(view.queryByRole('option', { name: UNSEEN })).not.toBeInTheDocument();
   });
 });
 
