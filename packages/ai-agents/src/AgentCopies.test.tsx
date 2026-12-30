@@ -2,6 +2,7 @@
 import { within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { AgentCopyFunctions, ImportAgent } from './AgentCopies';
 import { AGENT_ID, agentsFixture } from './agents.mocks';
 import { renderAgents } from './testing.mocks';
@@ -21,6 +22,18 @@ const SCRIBE_FILE = JSON.stringify({
 });
 
 const asFile = (text: string): File => new File([text], 'scribe.agent.json', { type: 'application/json' });
+
+/** A Blob's text, read as the browser reads a file (jsdom's Blob has no text()). */
+const readText = async (blob: Blob): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener('load', () => resolve(String(reader.result)));
+    reader.addEventListener('error', () => reject(reader.error ?? new Error('The file could not be read.')));
+    reader.readAsText(blob);
+  });
+
+/** What the saved file is checked for. */
+const SavedFileSchema = z.object({ format: z.string(), agent: z.object({ name: z.string() }) });
 
 describe('AgentCopyFunctions', () => {
   afterEach(() => {
@@ -59,8 +72,9 @@ describe('AgentCopyFunctions', () => {
       expect(click).toHaveBeenCalledOnce();
     });
     expect(click.mock.contexts[0]).toHaveProperty('download', 'Scribe.agent.json');
-    const saved: unknown = JSON.parse(await new Response(made[0]).text());
-    expect(saved).toMatchObject({ format: 'zephyrex.agent', agent: { name: 'Scribe' } });
+    expect(made).toHaveLength(1);
+    const saved = SavedFileSchema.parse(JSON.parse(await readText(made[0] ?? new Blob())));
+    expect(saved).toEqual({ format: 'zephyrex.agent', agent: { name: 'Scribe' } });
   });
 });
 

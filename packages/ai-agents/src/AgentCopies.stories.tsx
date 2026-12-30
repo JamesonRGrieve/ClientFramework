@@ -19,7 +19,7 @@ export const CloneOrSave: Story = { args: { agentId: AGENT_ID } };
 
 /** Loading an agent from a file; choose a file an export saved. */
 export const LoadFromAFile: Story = {
-  render: function LoadFromAFile() {
+  render: function ImportAgentStory() {
     return <ImportAgent />;
   },
 };

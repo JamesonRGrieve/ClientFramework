@@ -36,7 +36,7 @@ export interface NewCopy {
   leftOut: LeftOut;
 }
 
-const asNewCopy = (answer: unknown): NewCopy => {
+const asNewCopy = (answer: JsonValue): NewCopy => {
   const { agent, left_out: leftOut } = NewCopySchema.parse(answer);
   return { agent, leftOut };
 };

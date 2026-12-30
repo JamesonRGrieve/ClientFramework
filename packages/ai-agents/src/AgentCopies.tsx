@@ -8,7 +8,7 @@ import { Button } from '@jgrieve/forms/components/ui/button';
 import { Label } from '@jgrieve/forms/components/ui/label';
 import Link from 'next/link.js';
 import { type ChangeEvent, type ReactElement, useId, useState } from 'react';
-import { useClient, writeProblem } from 'zephyrex';
+import { type JsonValue, useClient, writeProblem } from 'zephyrex';
 import { Alert, AlertDescription, AlertTitle } from 'zephyrex/ui/alert';
 import { agentFileName, cloneAgent, exportAgent, importAgent, type NewCopy } from './agentCopiesApi';
 import { useAgent, useAgents } from './agentsApi';
@@ -88,7 +88,7 @@ function NewCopyNotice({ copy, loaded }: { copy: NewCopy; loaded: boolean }): Re
 }
 
 /** Saves `body` as the file `name` through the browser. */
-function download(name: string, body: unknown): void {
+function download(name: string, body: JsonValue): void {
   const url = URL.createObjectURL(new Blob([JSON.stringify(body, null, 2)], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
