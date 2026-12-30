@@ -52,6 +52,20 @@ describe('AgentDetails', () => {
     expect(await view.findByRole('radio', { name: 'Current: Renamed first' })).not.toBeChecked();
   });
 
+  it('names the rotations in the conflict panel, never by id', async () => {
+    const store = agentsFixture();
+    const user = userEvent.setup();
+    const view = renderAgents(<AgentDetails agent={rowOf(store.agents, 'helper')} />, store);
+    await view.findByRole('option', { name: 'Fast models' });
+    store.agents = store.agents.map((row) =>
+      row.id === 'helper' ? { ...row, name: 'Renamed first', updated_at: '2026-10-02T08:00:00.000001' } : row,
+    );
+    await user.selectOptions(view.getByLabelText('Thinks with'), 'Fast models');
+    await user.click(view.getByRole('button', { name: SAVE }));
+    expect(await view.findByRole('radio', { name: 'Yours: Fast models' })).toBeChecked();
+    expect(view.getByRole('radio', { name: 'Current: The default models' })).not.toBeChecked();
+  });
+
   it('says when there is nothing to save, and wants a name', async () => {
     const store = agentsFixture();
     const user = userEvent.setup();

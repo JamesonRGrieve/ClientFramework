@@ -237,4 +237,23 @@ describe('Connections', () => {
     // No instance-ability read: not "off for it".
     expect(within(view.getByRole('table', { name: INSTANCES_TABLE })).queryByText('Off for it')).toBeNull();
   });
+
+  // Each cell list is found through a link read; while that read failed, the list isn't known to be empty.
+  it.each([
+    ['/v1/provider/extension', 'Which extensions each provider supports', 'Providers', 1, 'None you can see'],
+    ['/v1/extension/ability/provider', 'Which abilities each provider offers', 'Providers', 2, 'None you can see'],
+    ['/v1/rotation/provider/instance', 'The instances in those rotations', 'Rotations', 2, 'No instance you can see'],
+  ])('says a list in a cell is not known while %s failed', async (path, problem, table, column, empty) => {
+    down = new Set([path]);
+    const view = renderConnections();
+    expect(await view.findByText(`${problem} could not be loaded.`)).toBeInTheDocument();
+    await view.findByRole('link', { name: 'GPT' });
+    const cells = within(view.getByRole('table', { name: table }))
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => within(row).getAllByRole('cell')[column]?.textContent);
+    expect(cells.length).toBeGreaterThan(0);
+    expect(cells.every((cell) => cell === NOT_KNOWN)).toBe(true);
+    expect(within(view.getByRole('table', { name: table })).queryByText(empty)).toBeNull();
+  });
 });

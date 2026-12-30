@@ -8,7 +8,7 @@ import { ProblemText } from 'zephyrex/ui/problem-text';
 import { type ReactElement, useState } from 'react';
 import { GuardedConflict, RecordSidebar, writeProblem } from 'zephyrex';
 import { useAgent, useAgentActions, useAgents } from './agentsApi';
-import { RotationPicker } from './RotationPicker';
+import { RotationPicker, useRotationName } from './RotationPicker';
 import { AGENTS_PATH, agentPagePath } from './routes';
 
 /** Where the agent page's details card is, for the sidebar to link to. */
@@ -20,6 +20,7 @@ const ROTATION_LABEL = 'Thinks with';
 function AgentRotation({ agentId }: { agentId: string }): ReactElement | null {
   const { data: agent } = useAgent(agentId);
   const { update } = useAgentActions(agentId);
+  const rotationName = useRotationName();
   const [problem, setProblem] = useState<string | null>(null);
   const settle = (writing: Promise<boolean>): void => {
     void writeProblem(writing, 'The rotation could not be changed.').then(setProblem);
@@ -35,7 +36,7 @@ function AgentRotation({ agentId }: { agentId: string }): ReactElement | null {
       />
       <GuardedConflict
         action={update}
-        fields={[{ key: 'rotation_id', label: ROTATION_LABEL, format: ({ rotation_id: id }) => id ?? 'The default models' }]}
+        fields={[{ key: 'rotation_id', label: ROTATION_LABEL, format: ({ rotation_id: id }) => rotationName(id) }]}
         onResolve={settle}
       />
       <ProblemText>{problem}</ProblemText>

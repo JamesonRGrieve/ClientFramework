@@ -1,11 +1,49 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RotationPicker } from './RotationPicker';
+import type { ReactElement } from 'react';
+import { RotationPicker, useRotationName } from './RotationPicker';
 import { ROTATION_ENDPOINT } from './agentsApi';
 import { renderAgents, renderAgentsFailing } from './testing.mocks';
 
 const PICKER = 'Thinks with';
+
+/** Each rotation id given, as useRotationName names it, one per list item. */
+function Names({ ids }: { ids: readonly (string | null)[] }): ReactElement {
+  const rotationName = useRotationName();
+  return (
+    <ul aria-label='Rotation names'>
+      {ids.map((rotationId) => (
+        <li key={rotationId ?? 'none'}>{rotationName(rotationId)}</li>
+      ))}
+    </ul>
+  );
+}
+
+describe('useRotationName', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('names a rotation, the default models, and one no longer among the rotations, never by id', async () => {
+    const view = renderAgents(<Names ids={['fast', null, 'gone']} />);
+    expect(await view.findByText('Fast models')).toBeInTheDocument();
+    expect(view.getByText('The default models')).toBeInTheDocument();
+    expect(view.getByText('A rotation you can no longer see')).toBeInTheDocument();
+    expect(view.queryByText('gone')).toBeNull();
+  });
+
+  it('says a rotation is not known yet while the rotations load', () => {
+    const view = renderAgents(<Names ids={['fast']} />);
+    expect(view.getByText('A rotation not known yet')).toBeInTheDocument();
+  });
+
+  it('says its name could not be loaded when the rotations fail', async () => {
+    const { view } = renderAgentsFailing(<Names ids={['fast']} />, ROTATION_ENDPOINT);
+    expect(await view.findByText('A rotation whose name couldn’t be loaded')).toBeInTheDocument();
+    expect(view.queryByText('fast')).toBeNull();
+  });
+});
 
 describe('RotationPicker', () => {
   afterEach(() => {

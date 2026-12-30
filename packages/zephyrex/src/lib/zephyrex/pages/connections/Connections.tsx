@@ -191,13 +191,13 @@ export function Connections(): ReactElement {
                     <TableCell>
                       {listed(
                         extensions.map((extension) => extension.name),
-                        once(['extensions'], NOT_SHOWN),
+                        once(['extensions', 'providerExtensions'], NOT_SHOWN),
                       )}
                     </TableCell>
                     <TableCell>
                       {listed(
                         abilities.map((ability) => abilityLabel(ability)),
-                        once(['abilities'], NOT_SHOWN),
+                        once(['abilities', 'providerExtensions', 'providerAbilities'], NOT_SHOWN),
                       )}
                     </TableCell>
                   </TableRow>
@@ -296,7 +296,7 @@ export function Connections(): ReactElement {
                     <TableCell>
                       {listed(
                         instances.map((instance) => instance.name),
-                        once(['instances'], 'No instance you can see'),
+                        once(['instances', 'members'], 'No instance you can see'),
                       )}
                     </TableCell>
                   </TableRow>

@@ -6,6 +6,25 @@ import { type ReactElement, useId } from 'react';
 import { useRotations } from './agentsApi';
 
 const DEFAULT = '';
+const DEFAULT_MODELS = 'The default models';
+
+/**
+ * How a rotation an agent thinks with reads where it is shown, not chosen (a conflict panel's
+ * sides): its name, or what is known of it while the rotations load, after they failed, or once
+ * it is no longer among them. Never the rotation's id.
+ */
+export function useRotationName(): (rotationId: string | null | undefined) => string {
+  const { data: rotations, error } = useRotations();
+  return (rotationId) => {
+    if (rotationId === null || rotationId === undefined) {
+      return DEFAULT_MODELS;
+    }
+    if (rotations === undefined) {
+      return error === undefined ? 'A rotation not known yet' : 'A rotation whose name couldn’t be loaded';
+    }
+    return rotations.find(({ id }) => id === rotationId)?.name ?? 'A rotation you can no longer see';
+  };
+}
 
 /**
  * Choose the rotation of model instances an agent thinks with, or none (the default). When the
@@ -31,7 +50,7 @@ export function RotationPicker({
         value={value ?? DEFAULT}
         onChange={(event) => onChange(event.target.value === DEFAULT ? null : event.target.value)}
       >
-        <option value={DEFAULT}>The default models</option>
+        <option value={DEFAULT}>{DEFAULT_MODELS}</option>
         {unnamed && (
           <option value={value} disabled>
             Current rotation (names couldn&apos;t be loaded)

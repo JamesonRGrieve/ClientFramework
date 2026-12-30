@@ -9,16 +9,17 @@ import { useRouter } from 'next/navigation.js';
 import { type ReactElement, type SyntheticEvent, useId } from 'react';
 import { type ConflictField, GuardedConflict, useDraft, useEditBase, useWriteNotice } from 'zephyrex';
 import { type Agent, useAgentActions } from './agentsApi';
-import { RotationPicker } from './RotationPicker';
+import { RotationPicker, useRotationName } from './RotationPicker';
 import { AGENTS_PATH } from './routes';
 
 const SAVE_FAILURE = 'The agent could not be saved.';
 const REMOVE_FAILURE = 'The agent could not be deleted.';
 
-const CONFLICT_FIELDS: readonly ConflictField<Agent>[] = [
+/** The fields a conflict panel compares, the rotation by its name. */
+const conflictFields = (rotationName: (rotationId: string | null | undefined) => string): ConflictField<Agent>[] => [
   { key: 'name', label: 'Name' },
   { key: 'favourite', label: 'Favourite', format: ({ favourite }) => (favourite === true ? 'Yes' : 'No') },
-  { key: 'rotation_id', label: 'Thinks with', format: ({ rotation_id: id }) => id ?? 'The default models' },
+  { key: 'rotation_id', label: 'Thinks with', format: ({ rotation_id: id }) => rotationName(id) },
   { key: 'image_url', label: 'Image' },
 ];
 
@@ -60,6 +61,7 @@ export function AgentDetails({ agent }: { agent: Agent }): ReactElement {
   const router = useRouter();
   const ids = { name: useId(), favourite: useId(), image: useId() };
   const { update, remove } = useAgentActions(agent.id);
+  const rotationName = useRotationName();
   const { base, rebaseOnSave } = useEditBase(agent);
   const [draft, setDraft] = useDraft(base, draftOf);
   const { notice, say, clear, settle } = useWriteNotice();
@@ -125,7 +127,7 @@ export function AgentDetails({ agent }: { agent: Agent }): ReactElement {
       </form>
       <GuardedConflict
         action={update}
-        fields={CONFLICT_FIELDS}
+        fields={conflictFields(rotationName)}
         onResolve={(writing) => {
           void settleSave(writing);
         }}
