@@ -8,20 +8,20 @@ import { configureApiClient } from '@/lib/api/client';
 import { withoutSession } from '@/testing/session';
 
 const HTTP_OK = 200;
-const PAGE = { items: [] };
+const NO_ROWS = {};
 
 const fresh = ({ children }: { children: ReactNode }): ReactNode => (
   <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>{children}</SWRConfig>
 );
 
-/** The shared client answers an empty page; returns the URLs asked. */
+/** The shared client answers no rows; returns the URLs asked. */
 function serving(): string[] {
   const asked: string[] = [];
   configureApiClient({
     fetchImpl: vi.fn<typeof fetch>(async (input) => {
       asked.push(input instanceof Request ? input.url : input.toString());
       return Promise.resolve(
-        new Response(JSON.stringify(PAGE), { status: HTTP_OK, headers: { 'Content-Type': 'application/json' } }),
+        new Response(JSON.stringify(NO_ROWS), { status: HTTP_OK, headers: { 'Content-Type': 'application/json' } }),
       );
     }),
   });
@@ -44,7 +44,7 @@ describe('the registry hooks', () => {
     await waitFor(() => {
       expect(result.current.every(({ data }) => data !== undefined)).toBe(true);
     });
-    expect([...asked].sort()).toEqual(['/v1/ability', '/v1/extension', '/v1/rotation', '/v1/rotation_provider_instance']);
+    expect([...asked].sort()).toEqual(['/v1/ability', '/v1/extension', '/v1/rotation', '/v1/rotation/provider/instance']);
   });
 
   it('reads soft-deleted rotations under a key of their own, so the plain list is not replaced', async () => {
@@ -59,7 +59,7 @@ describe('the registry hooks', () => {
     expect([...asked].sort()).toEqual([
       '/v1/rotation',
       '/v1/rotation?include_deleted=true',
-      '/v1/rotation_provider_instance?include_deleted=true',
+      '/v1/rotation/provider/instance?include_deleted=true',
     ]);
   });
 

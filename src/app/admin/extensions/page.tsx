@@ -4,7 +4,6 @@
 import type { JSX } from 'react';
 import { SidebarPage } from 'zephyrex/components/appwrapper/src/SidebarPage';
 import { useAbilities, useExtensions } from 'zephyrex/hooks/api';
-import { Badge } from 'zephyrex/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from 'zephyrex/ui/table';
 
@@ -20,6 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from 'z
 export default function ExtensionsCatalogPage(): JSX.Element {
   const extensions = useExtensions();
   const abilities = useAbilities();
+  const extensionNames = new Map((extensions.data?.items ?? []).map((ext) => [ext.id, ext.name]));
 
   return (
     <SidebarPage title='Extension Catalog'>
@@ -38,21 +38,17 @@ export default function ExtensionsCatalogPage(): JSX.Element {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>
-                    <TableHead>Version</TableHead>
+                    <TableHead>Friendly name</TableHead>
                     <TableHead>Description</TableHead>
-                    <TableHead className='text-right'>Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {extensions.data.items.map((ext) => (
                     <TableRow key={ext.id}>
                       <TableCell className='font-mono'>{ext.name}</TableCell>
-                      <TableCell className='text-xs'>{ext.version ?? '—'}</TableCell>
+                      <TableCell>{ext.friendly_name ?? '—'}</TableCell>
                       <TableCell className='max-w-md truncate' title={ext.description ?? ''}>
                         {ext.description ?? '—'}
-                      </TableCell>
-                      <TableCell className='text-right'>
-                        <Badge variant={ext.enabled ? 'default' : 'secondary'}>{ext.enabled ? 'enabled' : 'disabled'}</Badge>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -84,7 +80,9 @@ export default function ExtensionsCatalogPage(): JSX.Element {
                 <TableBody>
                   {abilities.data.items.map((ability) => (
                     <TableRow key={ability.id}>
-                      <TableCell className='font-mono text-xs'>{ability.extension_id}</TableCell>
+                      <TableCell className='font-mono text-xs'>
+                        {extensionNames.get(ability.extension_id) ?? ability.extension_id}
+                      </TableCell>
                       <TableCell className='font-mono'>{ability.name}</TableCell>
                       <TableCell>{ability.friendly_name ?? '—'}</TableCell>
                       <TableCell className='max-w-md truncate' title={ability.description ?? ''}>

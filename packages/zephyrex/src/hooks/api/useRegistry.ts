@@ -35,6 +35,6 @@ export const useRotationProviderInstances = ({
   includeDeleted,
 }: RegistryListOptions = {}): RegistryRead<RotationProviderInstance> =>
   useApi<Page<RotationProviderInstance>>(
-    includeDeleted === true ? ['v1/rotation_provider_instance', 'deleted'] : 'v1/rotation_provider_instance',
+    includeDeleted === true ? ['v1/rotation/provider/instance', 'deleted'] : 'v1/rotation/provider/instance',
     async (client) => new RegistryApi(client).listRotationProviderInstances(deletedQuery(includeDeleted)),
   );

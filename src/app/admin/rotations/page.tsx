@@ -75,18 +75,16 @@ export default function RotationsPage(): JSX.Element {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Name</TableHead>
-                    <TableHead>Strategy</TableHead>
-                    <TableHead>Sticky TTL (s)</TableHead>
-                    <TableHead>Cooldown (s)</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead>Extension</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {rotationItems.map((rotation) => (
                     <TableRow key={rotation.id} className={deletedRow(rotation.deleted_at)}>
                       <FirstCell deletedAt={rotation.deleted_at}>{rotation.name}</FirstCell>
-                      <TableCell className='font-mono text-xs'>{rotation.strategy}</TableCell>
-                      <TableCell>{rotation.sticky_ttl_seconds ?? '—'}</TableCell>
-                      <TableCell>{rotation.cooldown_seconds ?? '—'}</TableCell>
+                      <TableCell>{rotation.description ?? '—'}</TableCell>
+                      <TableCell className='font-mono text-xs'>{rotation.extension_id ?? 'Any'}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -110,8 +108,7 @@ export default function RotationsPage(): JSX.Element {
                   <TableRow>
                     <TableHead>Rotation</TableHead>
                     <TableHead>Provider instance</TableHead>
-                    <TableHead>Weight</TableHead>
-                    <TableHead>Priority</TableHead>
+                    <TableHead>Falls back from</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -121,8 +118,7 @@ export default function RotationsPage(): JSX.Element {
                         <span className='font-mono text-xs'>{membership.rotation_id}</span>
                       </FirstCell>
                       <TableCell className='font-mono text-xs'>{membership.provider_instance_id}</TableCell>
-                      <TableCell>{membership.weight ?? '—'}</TableCell>
-                      <TableCell>{membership.priority ?? '—'}</TableCell>
+                      <TableCell className='font-mono text-xs'>{membership.parent_id ?? '—'}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

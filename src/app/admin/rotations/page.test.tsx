@@ -12,10 +12,9 @@ const JSON_HEADERS = { 'content-type': 'application/json' };
 
 type FetchMock = Mock<(input: string) => Promise<Response>>;
 const SHOW_DELETED = 'Show deleted';
-const page = <T,>(items: T[]): { items: T[]; total: number } => ({ items, total: items.length });
-const LIVE = { id: 'r1', name: 'primary', strategy: 'round_robin' };
-const GONE = { id: 'r2', name: 'retired', strategy: 'failover', deleted_at: '2026-12-01T00:00:00Z' };
-const MEMBER = { id: 'm1', rotation_id: 'r1', provider_instance_id: 'i1' };
+const LIVE = { id: 'r1', name: 'primary', description: 'The main models', extension_id: null };
+const GONE = { id: 'r2', name: 'retired', description: null, deleted_at: '2026-12-01T00:00:00Z' };
+const MEMBER = { id: 'm1', rotation_id: 'r1', provider_instance_id: 'i1', parent_id: null };
 
 /** Serves GET /v1/user as `user`, and the rotation lists by whether they ask for deleted rows. */
 const serve = (user: { is_root: boolean }, refuseDeleted = false): FetchMock => {
@@ -29,8 +28,9 @@ const serve = (user: { is_root: boolean }, refuseDeleted = false): FetchMock => 
     }
     const bodies: Record<string, object> = {
       '/v1/user': { user: { id: 'u1', email: 'a@b.c', ...user } },
-      '/v1/rotation': page(deleted ? [LIVE, GONE] : [LIVE]),
-      '/v1/rotation_provider_instance': page([MEMBER]),
+      // Each list answers its rows under the resource's plural, as the server's list routes do.
+      '/v1/rotation': { rotations: deleted ? [LIVE, GONE] : [LIVE] },
+      '/v1/rotation/provider/instance': { rotation_provider_instances: [MEMBER] },
       // The shell asks which extensions the server runs; an empty list, as testing/msw's default
       // answers, keeps its "extensions unavailable" banner out of the page's alerts.
       '/v1/extension': { extensions: [] },
@@ -97,5 +97,13 @@ describe('RotationsPage, Show deleted', () => {
     await userEvent.click(await screen.findByLabelText(SHOW_DELETED));
     const alerts = await screen.findAllByRole('alert');
     expect(alerts[0]).toHaveTextContent('Only the root account can read deleted rows.');
+  });
+
+  it('shows each rotation’s description, and each member’s rotation and instance', async () => {
+    serve({ is_root: false });
+    renderPage();
+    expect(await screen.findByText('The main models')).toBeInTheDocument();
+    const member = (await screen.findByText(MEMBER.provider_instance_id)).closest('tr');
+    expect(within(member ?? document.body).getByText(MEMBER.rotation_id)).toBeInTheDocument();
   });
 });

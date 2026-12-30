@@ -3,46 +3,50 @@ import type { ApiClient, RequestOptions } from './client';
 import type { ApiResponse, Page, SearchCriteria, SearchQuery } from './types';
 
 /**
- * Read/write clients for the BLL-managed registry resources shipped in the
- * base install (BLL_Providers.py, BLL_Extensions.py). Each resource follows
- * the standard CRUD + SEARCH + BATCH contract from RouterMixin.
+ * Read clients for the registry resources shipped in the base install (BLL_Providers.py,
+ * BLL_Extensions.py). Each list and search answers its rows under the resource's plural
+ * (`{ "abilities": [...] }`), read here into a page of `items`.
  */
 
 export interface Extension {
   readonly id: string;
   readonly name: string;
-  readonly description?: string;
-  readonly version?: string;
-  readonly enabled: boolean;
+  readonly friendly_name?: string | null;
+  readonly description?: string | null;
 }
 
 export interface Ability {
   readonly id: string;
   readonly extension_id: string;
   readonly name: string;
-  readonly friendly_name?: string;
-  readonly description?: string;
+  readonly friendly_name?: string | null;
+  readonly description?: string | null;
+  /** An ability about the extension itself rather than a tool. */
+  readonly meta?: boolean;
 }
 
 export interface ProviderRecord {
   readonly id: string;
   readonly name: string;
-  readonly type?: string;
+  readonly friendly_name?: string | null;
 }
 
 export interface ProviderInstance {
   readonly id: string;
   readonly provider_id: string;
   readonly name: string;
-  readonly enabled: boolean;
+  readonly model_name?: string | null;
+  readonly enabled?: boolean | null;
 }
 
 export interface Rotation {
   readonly id: string;
   readonly name: string;
-  readonly strategy: string;
-  readonly sticky_ttl_seconds?: number;
-  readonly cooldown_seconds?: number;
+  readonly description?: string | null;
+  /** The extension the rotation serves, or none for any. */
+  readonly extension_id?: string | null;
+  readonly user_id?: string | null;
+  readonly team_id?: string | null;
   /** When the row was soft-deleted; present only on a read that asks for deleted rows (ROOT). */
   readonly deleted_at?: string | null;
 }
@@ -51,48 +55,74 @@ export interface RotationProviderInstance {
   readonly id: string;
   readonly rotation_id: string;
   readonly provider_instance_id: string;
-  readonly weight?: number;
-  readonly priority?: number;
+  /** The member this one falls back from, if any. */
+  readonly parent_id?: string | null;
   /** When the row was soft-deleted; present only on a read that asks for deleted rows (ROOT). */
   readonly deleted_at?: string | null;
 }
 
+/** A list or search answer: the rows under the resource's plural. */
+type Listed<T> = Readonly<Partial<Record<string, readonly T[]>>>;
+
+/** `response` with its rows, under `plural`, as a page; none when the answer has no such key. */
+const asPage = <T>(response: ApiResponse<Listed<T>>, plural: string): ApiResponse<Page<T>> => ({
+  ...response,
+  data: { items: response.data[plural] ?? [] },
+});
+
 export class RegistryApi {
   constructor(private readonly client: ApiClient) {}
 
+  private async list<T>(path: string, plural: string, options?: RequestOptions): Promise<ApiResponse<Page<T>>> {
+    return asPage(await this.client.get<Listed<T>>(path, options), plural);
+  }
+
+  /** POSTs `criteria` under the resource's key to its search route, paging and order in the query. */
+  private async search<T>(
+    resource: string,
+    plural: string,
+    criteria: SearchCriteria,
+    query?: SearchQuery,
+  ): Promise<ApiResponse<Page<T>>> {
+    return asPage(
+      await this.client.post<Listed<T>>(`/v1/${resource}/search`, { [resource]: criteria }, { query: { ...query } }),
+      plural,
+    );
+  }
+
   async listExtensions(): Promise<ApiResponse<Page<Extension>>> {
-    return this.client.list<Extension>('extension');
+    return this.list<Extension>('/v1/extension', 'extensions');
   }
 
   async searchExtensions(criteria: SearchCriteria, query?: SearchQuery): Promise<ApiResponse<Page<Extension>>> {
-    return this.client.search<Extension>('extension', criteria, query);
+    return this.search<Extension>('extension', 'extensions', criteria, query);
   }
 
   async listAbilities(): Promise<ApiResponse<Page<Ability>>> {
-    return this.client.list<Ability>('ability');
+    return this.list<Ability>('/v1/ability', 'abilities');
   }
 
   async searchAbilities(criteria: SearchCriteria, query?: SearchQuery): Promise<ApiResponse<Page<Ability>>> {
-    return this.client.search<Ability>('ability', criteria, query);
+    return this.search<Ability>('ability', 'abilities', criteria, query);
   }
 
   async listProviders(): Promise<ApiResponse<Page<ProviderRecord>>> {
-    return this.client.list<ProviderRecord>('provider');
+    return this.list<ProviderRecord>('/v1/provider', 'providers');
   }
 
   async listProviderInstances(): Promise<ApiResponse<Page<ProviderInstance>>> {
-    return this.client.list<ProviderInstance>('provider_instance');
+    return this.list<ProviderInstance>('/v1/provider/instance', 'provider_instances');
   }
 
   async listRotations(options?: RequestOptions): Promise<ApiResponse<Page<Rotation>>> {
-    return this.client.list<Rotation>('rotation', options);
+    return this.list<Rotation>('/v1/rotation', 'rotations', options);
   }
 
   async searchRotations(criteria: SearchCriteria, query?: SearchQuery): Promise<ApiResponse<Page<Rotation>>> {
-    return this.client.search<Rotation>('rotation', criteria, query);
+    return this.search<Rotation>('rotation', 'rotations', criteria, query);
   }
 
   async listRotationProviderInstances(options?: RequestOptions): Promise<ApiResponse<Page<RotationProviderInstance>>> {
-    return this.client.list<RotationProviderInstance>('rotation_provider_instance', options);
+    return this.list<RotationProviderInstance>('/v1/rotation/provider/instance', 'rotation_provider_instances', options);
   }
 }

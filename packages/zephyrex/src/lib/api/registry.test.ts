@@ -11,8 +11,8 @@ interface Sent {
   body: string | null;
 }
 
-/** A RegistryApi whose every request is answered with an empty page; each call is recorded. */
-function recording(): { registry: RegistryApi; sent: Sent[] } {
+/** A RegistryApi whose every request is answered with `answer` (no rows); each call is recorded. */
+function recording(answer: object = {}): { registry: RegistryApi; sent: Sent[] } {
   const sent: Sent[] = [];
   const fetchImpl = vi.fn<typeof fetch>(async (input, init) => {
     sent.push({
@@ -20,7 +20,7 @@ function recording(): { registry: RegistryApi; sent: Sent[] } {
       body: typeof init?.body === 'string' ? init.body : null,
     });
     return Promise.resolve(
-      new Response(JSON.stringify({ items: [] }), { status: HTTP_OK, headers: { 'Content-Type': 'application/json' } }),
+      new Response(JSON.stringify(answer), { status: HTTP_OK, headers: { 'Content-Type': 'application/json' } }),
     );
   });
   return { registry: new RegistryApi(new ApiClient({ baseUrl: '', fetchImpl })), sent };
@@ -39,9 +39,9 @@ describe('RegistryApi', () => {
       'GET /v1/extension',
       'GET /v1/ability',
       'GET /v1/provider',
-      'GET /v1/provider_instance',
+      'GET /v1/provider/instance',
       'GET /v1/rotation',
-      'GET /v1/rotation_provider_instance',
+      'GET /v1/rotation/provider/instance',
     ]);
   });
 
@@ -51,7 +51,7 @@ describe('RegistryApi', () => {
     await registry.listRotationProviderInstances({ includeDeleted: true });
     expect(sent.map(({ call }) => call)).toEqual([
       'GET /v1/rotation?include_deleted=true',
-      'GET /v1/rotation_provider_instance?include_deleted=true',
+      'GET /v1/rotation/provider/instance?include_deleted=true',
     ]);
   });
 
@@ -59,11 +59,24 @@ describe('RegistryApi', () => {
     const { registry, sent } = recording();
     await registry.searchExtensions({ name: { eq: 'email' } }, { page: 2 });
     await registry.searchAbilities({ name: { eq: 'send' } });
-    await registry.searchRotations({ strategy: { eq: 'round_robin' } });
+    await registry.searchRotations({ name: { eq: 'Mail' } });
     expect(sent).toEqual([
       { call: 'POST /v1/extension/search?page=2', body: JSON.stringify({ extension: { name: { eq: 'email' } } }) },
       { call: 'POST /v1/ability/search', body: JSON.stringify({ ability: { name: { eq: 'send' } } }) },
-      { call: 'POST /v1/rotation/search', body: JSON.stringify({ rotation: { strategy: { eq: 'round_robin' } } }) },
+      { call: 'POST /v1/rotation/search', body: JSON.stringify({ rotation: { name: { eq: 'Mail' } } }) },
     ]);
+  });
+
+  it('reads the rows under the resource’s plural as a page of items', async () => {
+    const rows = [{ id: 'r1', rotation_id: 'rot', provider_instance_id: 'i1', parent_id: null }];
+    const { registry } = recording({ rotation_provider_instances: rows });
+    expect((await registry.listRotationProviderInstances()).data).toEqual({ items: rows });
+    const searched = recording({ abilities: [{ id: 'a1', extension_id: 'e1', name: 'send' }] });
+    expect((await searched.registry.searchAbilities({})).data.items.map(({ name }) => name)).toEqual(['send']);
+  });
+
+  it('reads an answer without the plural as no rows', async () => {
+    const { registry } = recording({ items: [{ id: 'x' }] });
+    expect((await registry.listExtensions()).data).toEqual({ items: [] });
   });
 });
