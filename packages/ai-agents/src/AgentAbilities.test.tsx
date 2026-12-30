@@ -38,6 +38,16 @@ describe('AgentAbilities', () => {
     expect(view.getByText('It may use 1 ability.')).toBeInTheDocument();
   });
 
+  it('says, before any tool is granted, that with tools the agent acts with the user’s permissions', async () => {
+    const view = renderAgents(<AgentAbilities agentId='helper' />);
+    expect(await view.findByText('It may use 0 abilities.')).toBeInTheDocument();
+    expect(
+      view.getByText(
+        'With tools, an agent acts with your permissions. If somebody else wrote its context prompts, read them before you grant it any.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('grants an ability, and disables a grant', async () => {
     const store = agentsFixture();
     const user = userEvent.setup();

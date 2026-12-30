@@ -105,6 +105,10 @@ export function AgentAbilities({ agentId }: { agentId: string }): ReactElement {
       ) : (
         <LoadProblem what='what it may use' error={grantsError} onRetry={retryGrants} />
       )}
+      <p className='text-sm text-muted-foreground'>
+        With tools, an agent acts with your permissions. If somebody else wrote its context prompts, read them before you
+        grant it any.
+      </p>
       <div className='grid gap-1'>
         <Label htmlFor={filterId}>Find an ability</Label>
         <Input id={filterId} value={filter} onChange={(event) => setFilter(event.target.value)} />
