@@ -43,7 +43,9 @@ describe('AgentPage', () => {
     await vi.waitFor(() => {
       expect(view.getByRole('button', { name: 'Link' })).toBeEnabled();
     });
-    await user.selectOptions(await view.findByLabelText('Add a prompt'), await view.findByRole('option', { name: 'Brief' }));
+    // The seat row's own-style picker lists the prompts too: wait for them, then choose in this picker.
+    await view.findAllByRole('option', { name: 'Brief' });
+    await user.selectOptions(await view.findByLabelText('Add a prompt'), 'Brief');
     await user.click(view.getByRole('button', { name: 'Link' }));
     await vi.waitFor(() => {
       expect(store.agentPrompts.map(({ prompt_id: id }) => id)).toEqual(['style', 'brief']);
