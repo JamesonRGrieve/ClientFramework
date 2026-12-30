@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { main, parseArgs, type SchemaIo, USAGE } from './cli';
 import { generateZodModule } from './gqlToZod';
 import { parseIntrospection } from './introspection';
 
-const fixture = z.json().parse(JSON.parse(readFileSync(new URL('schema.fixture.json', import.meta.url), 'utf8')));
+// Literal paths, from the package (its own runs) or the workspace root (the gate's).
+const fixtureText = existsSync('src/lib/schema/schema.fixture.json')
+  ? readFileSync('src/lib/schema/schema.fixture.json', 'utf8')
+  : readFileSync('packages/zephyrex/src/lib/schema/schema.fixture.json', 'utf8');
+const fixture = z.json().parse(JSON.parse(fixtureText));
 const GRAPHQL_URL = 'http://localhost:1996/graphql';
 const SAVED = 'schema.json';
 const OUT = 'src/schema.generated.ts';

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import {
@@ -11,7 +11,11 @@ import {
   parseIntrospection,
 } from './introspection';
 
-const fixture = z.json().parse(JSON.parse(readFileSync(new URL('schema.fixture.json', import.meta.url), 'utf8')));
+// Literal paths, from the package (its own runs) or the workspace root (the gate's).
+const fixtureText = existsSync('src/lib/schema/schema.fixture.json')
+  ? readFileSync('src/lib/schema/schema.fixture.json', 'utf8')
+  : readFileSync('packages/zephyrex/src/lib/schema/schema.fixture.json', 'utf8');
+const fixture = z.json().parse(JSON.parse(fixtureText));
 /** The fixture's __schema as plain JSON, to change one field of. */
 const { __schema: savedSchema } = z.object({ __schema: z.record(z.string(), z.json()) }).parse(fixture);
 const GRAPHQL_URL = 'http://localhost:1996/graphql';
