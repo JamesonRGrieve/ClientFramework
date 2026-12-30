@@ -9,6 +9,7 @@ import { ApiError, shownTime, useClient } from 'zephyrex';
 import MarkdownBlock from 'zephyrex/components/markdown/MarkdownBlock';
 import { Card, CardContent, CardDescription, CardHeader } from 'zephyrex/ui/card';
 import type { ConversationFile } from './conversationFile';
+import { fileAuthorName } from './display';
 import { openShare, tokenOf } from './shareApi';
 
 const HTTP_NOT_FOUND = 404;
@@ -77,7 +78,7 @@ export function SharedConversationPage(): ReactElement {
     );
   }
   const { file } = opened;
-  const names = new Map(file.authors.map(({ ref, name }) => [ref, name]));
+  const names = new Map(file.authors.map((author) => [author.ref, fileAuthorName(author)]));
   const title = (file.conversation.name ?? '') === '' ? 'Shared conversation' : (file.conversation.name ?? '');
   return (
     <main className='mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 md:p-10'>

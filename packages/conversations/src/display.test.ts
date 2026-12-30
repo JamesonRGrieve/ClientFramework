@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { rowOf } from 'zephyrex/testing/msw';
 import { ADA, CHARLES, conversationsFixture, ME } from './conversations.mocks';
-import { AGENT, authorOf, conversationTitle, seatName, UNSEEN } from './display';
+import { AGENT, authorOf, conversationTitle, fileAuthorName, seatName, UNSEEN } from './display';
 
 describe('display', () => {
   it('names a message’s author, the agent for one with none, and someone unseen otherwise', () => {
@@ -10,6 +10,12 @@ describe('display', () => {
     expect(authorOf({ user_id: null, user: null })).toBe(AGENT);
     expect(authorOf({ user_id: 'u-stranger', user: null })).toBe(UNSEEN);
     expect(authorOf({ user_id: 'u-blank', user: { id: 'u-blank' } })).toBe(UNSEEN);
+  });
+
+  it('marks an author in a saved or shared conversation whose name only a loaded file gives', () => {
+    expect(fileAuthorName({ name: 'Ada Lovelace', imported: true })).toBe('Ada Lovelace (imported)');
+    expect(fileAuthorName({ name: 'Ada Lovelace', imported: false })).toBe('Ada Lovelace');
+    expect(fileAuthorName({ name: 'Ada Lovelace' })).toBe('Ada Lovelace');
   });
 
   it('names who sits in a seat', () => {

@@ -14,16 +14,23 @@ const nameOf = (user: Person | null | undefined): string => {
   return name === '' ? UNSEEN : name;
 };
 
+/** A name that only a loaded file gives, marked so no one takes it for an account's. */
+const markedImported = (name: string): string => `${name} (imported)`;
+
 /**
  * Who wrote a message: for one loaded from a file, the name the file gives, marked as imported
  * (never the account that loaded it); else its author, or the agent for a message with none.
  */
 export const authorOf = (message: Pick<Message, 'user_id' | 'user' | 'imported_author'>): string =>
   (message.imported_author ?? '') !== ''
-    ? `${message.imported_author ?? ''} (imported)`
+    ? markedImported(message.imported_author ?? '')
     : message.user_id === null || message.user_id === undefined
       ? AGENT
       : nameOf(message.user);
+
+/** An author in a saved or shared conversation, marked when only a loaded file gives the name. */
+export const fileAuthorName = (author: { name: string; imported?: boolean | undefined }): string =>
+  author.imported === true ? markedImported(author.name) : author.name;
 
 /** Who sits in a seat. */
 export const seatName = (seat: Pick<Participant, 'user'>): string => nameOf(seat.user);

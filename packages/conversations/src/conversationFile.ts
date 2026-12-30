@@ -24,7 +24,15 @@ export const ConversationFileSchema = z.object({
     is_group_chat: z.boolean(),
     created_at: stamp,
   }),
-  authors: z.array(z.object({ ref: z.string(), kind: z.enum(['user', 'agent']), name: z.string() })),
+  authors: z.array(
+    z.object({
+      ref: z.string(),
+      kind: z.enum(['user', 'agent']),
+      name: z.string(),
+      /** The name only comes from a file someone loaded: no account here vouches for it. */
+      imported: z.boolean().optional(),
+    }),
+  ),
   messages: z.array(
     z.object({
       ref: z.string(),

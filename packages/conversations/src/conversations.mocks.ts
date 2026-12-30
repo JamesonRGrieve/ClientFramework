@@ -267,12 +267,18 @@ export function conversationHandlers(store: ConversationStore = conversationsFix
   /** The conversation as the server saves it to a file, or as a share link shows it. */
   const fileOf = (found: Conversation): ConversationFile => {
     const rows = store.messages.filter((row) => row.conversation_id === found.id);
-    const authorRef = (row: Message): string => row.user_id ?? 'agent';
-    const authors = [...new Set(rows.map(authorRef))].map((ref) => {
+    // As the server: a loaded message's author is the name its file gave, marked imported.
+    const loadedName = (row: Message): string => row.imported_author ?? '';
+    const authorRef = (row: Message): string =>
+      loadedName(row) === '' ? (row.user_id ?? 'agent') : `imported:${loadedName(row)}`;
+    const authors = [...new Map(rows.map((row) => [authorRef(row), row])).entries()].map(([ref, row]) => {
+      if (loadedName(row) !== '') {
+        return { ref, kind: 'user' as const, name: loadedName(row), imported: true };
+      }
       const person = visible(ref);
       return ref === 'agent'
-        ? { ref, kind: 'agent' as const, name: 'Agent' }
-        : { ref, kind: 'user' as const, name: person === null ? 'Someone' : personName(person) };
+        ? { ref, kind: 'agent' as const, name: 'Agent', imported: false }
+        : { ref, kind: 'user' as const, name: person === null ? 'Someone' : personName(person), imported: false };
     });
     const file: ConversationFile = {
       format: 'zephyrex.conversation',
