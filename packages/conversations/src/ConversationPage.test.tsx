@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { type PageSlotDefinition, PageSlotsProvider } from 'zephyrex';
 import { ConversationPage } from './ConversationPage';
 import { renderConversations } from './testing.mocks';
 
@@ -21,6 +22,18 @@ describe('ConversationPage', () => {
     const view = renderConversations(<ConversationPage params={{ conversationId: 'dm-charles' }} />);
     expect(await view.findByRole('heading', { level: 1, name: 'Babbage' })).toBeInTheDocument();
     expect(view.queryByText('Details')).toBeNull();
+  });
+
+  it('gives what extensions add to the page the conversation shown', async () => {
+    const Added: PageSlotDefinition['component'] = ({ pageProps }) => (
+      <p>Added for {String(pageProps?.['conversationId'])}</p>
+    );
+    const view = renderConversations(
+      <PageSlotsProvider slots={{ conversation: [{ position: 'after', component: Added }] }}>
+        <ConversationPage params={{ conversationId: 'plans' }} />
+      </PageSlotsProvider>,
+    );
+    expect(await view.findByText('Added for plans')).toBeInTheDocument();
   });
 
   it('says a conversation the user isn’t in does not exist for them', async () => {

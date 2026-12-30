@@ -348,7 +348,7 @@ export function agentHandlers(store: AgentStore = agentsFixture()): RequestHandl
       endpoint: CONVERSATION_AGENT_ENDPOINT,
       single: 'conversation_agent',
       plural: 'conversation_agents',
-      filters: ['agent_id'],
+      filters: ['agent_id', 'conversation_id'],
     }),
     ...restTable({
       rows: () => store.triggers,

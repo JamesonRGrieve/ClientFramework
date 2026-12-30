@@ -14,6 +14,7 @@ describe('@zephyrex/conversations', () => {
         'useArtifacts',
         'useFeedbackActions',
         'useMyFeedback',
+        'CONVERSATION_PAGE',
         'CONVERSATIONS_PATH',
         'CONVERSATION_ENDPOINT',
         'ConversationPage',

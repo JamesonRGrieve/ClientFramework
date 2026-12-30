@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { CONVERSATION_PAGE } from '@zephyrex/conversations';
 import type { ZephyrexClientExtension } from 'zephyrex';
 import { aiAgentsExtension as registered } from 'zephyrex/extensions';
 import { AgentPage } from './AgentPage';
 import { AgentsPage } from './AgentsPage';
+import { ConversationAgentsSlot } from './ConversationAgents';
 import { ProjectPage } from './ProjectPage';
 import { ProjectsPage } from './ProjectsPage';
 import { AGENTS_PATH, PROJECTS_PATH } from './routes';
@@ -21,4 +23,6 @@ export const aiAgentsExtension: ZephyrexClientExtension = {
     { title: 'Agents', url: AGENTS_PATH },
     { title: 'Projects', url: PROJECTS_PATH },
   ],
+  // A chat's own page lists the agents in it, and seats more there.
+  pageSlots: { [CONVERSATION_PAGE]: [{ position: 'after', component: ConversationAgentsSlot }] },
 };

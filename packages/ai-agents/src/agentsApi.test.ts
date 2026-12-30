@@ -21,10 +21,12 @@ import {
   useAgentContextPromptActions,
   useAgentContextPrompts,
   useAgents,
+  useConversationAgents,
   useConversationSeatActions,
   useConversationSeats,
   useRotations,
   useShortTermMemories,
+  useSeatActions,
   useShortTermMemoryActions,
 } from './agentsApi';
 import { recordCalls } from './testing.mocks';
@@ -106,5 +108,17 @@ describe('the agents API', () => {
       ['PUT', '/v1/conversation_agent/seat-1', '{"conversation_agent":{"auto_respond":true}}', LOADED],
       ['DELETE', '/v1/agent_context_prompt/acp-1', undefined, LOADED],
     ]);
+  });
+
+  it('reads a conversation’s seats, of every agent, and ends one guarded by it as loaded', async () => {
+    const seat = rowOf(store.seats, 'seat-1');
+    store.seats.push(
+      { ...seat, id: 'seat-two', agent_id: 'helper' },
+      { ...seat, id: 'elsewhere', conversation_id: 'notes' },
+    );
+    expect(idsOf(await loaded(() => useConversationAgents('plans')))).toEqual(['seat-1', 'seat-two']);
+    const seats = renderHook(() => useSeatActions({ conversation_id: 'plans' }), { wrapper: TestWrapper }).result;
+    await expect(seats.current.remove.save(rowOf(store.seats, 'seat-two'), {})).resolves.toBe(true);
+    expect(writesOf(calls)).toEqual([['DELETE', '/v1/conversation_agent/seat-two', undefined, LOADED]]);
   });
 });

@@ -198,9 +198,20 @@ export const useShortTermMemories = (agentId: string): SWRResponse<ShortTermMemo
 export const useAgentContextPrompts = (agentId: string): SWRResponse<AgentContextPrompt[], Error, undefined> =>
   useAgentRows(AGENT_CONTEXT_PROMPT_ENDPOINT, 'agent_context_prompts', AgentContextPromptSchema, agentId);
 
+/** Which seats a list holds: one agent's, in every conversation; or one conversation's, of every agent. */
+export type SeatsOf = { agent_id: string } | { conversation_id: string };
+
+/** The seats `of` names. */
+const useSeats = (of: SeatsOf): SWRResponse<ConversationSeat[], Error, undefined> =>
+  useList(CONVERSATION_AGENT_ENDPOINT, 'conversation_agents', ConversationSeatSchema, { params: of });
+
 /** The conversations the agent takes part in. */
 export const useConversationSeats = (agentId: string): SWRResponse<ConversationSeat[], Error, undefined> =>
-  useAgentRows(CONVERSATION_AGENT_ENDPOINT, 'conversation_agents', ConversationSeatSchema, agentId);
+  useSeats({ agent_id: agentId });
+
+/** The agents seated in a conversation, of those the user may see. */
+export const useConversationAgents = (conversationId: string): SWRResponse<ConversationSeat[], Error, undefined> =>
+  useSeats({ conversation_id: conversationId });
 
 /** Seats the agent in a conversation, answering every message there when `autoRespond`. */
 export async function seatInConversation(
@@ -350,14 +361,19 @@ export function useShortTermMemoryActions(agentId: string): {
   return useRowActions(memories, ShortTermMemorySchema);
 }
 
-/** Changing and ending the agent's conversation seats. */
-export function useConversationSeatActions(agentId: string): {
+/** Changing and ending the seats `of` names. */
+export function useSeatActions(of: SeatsOf): {
   update: GuardedSave<ConversationSeat>;
   remove: GuardedSave<ConversationSeat>;
 } {
-  useConversationSeats(agentId);
+  useSeats(of);
   return useRowActions(seats, ConversationSeatSchema);
 }
+
+/** Changing and ending the agent's conversation seats. */
+export const useConversationSeatActions = (
+  agentId: string,
+): { update: GuardedSave<ConversationSeat>; remove: GuardedSave<ConversationSeat> } => useSeatActions({ agent_id: agentId });
 
 /** Unlinking the agent's context prompts. */
 export function useAgentContextPromptActions(agentId: string): { remove: GuardedSave<AgentContextPrompt> } {

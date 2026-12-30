@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { aiAgentsExtension as registered } from 'zephyrex/extensions';
 import { AgentPage } from './AgentPage';
 import { AgentsPage } from './AgentsPage';
+import { ConversationAgentsSlot } from './ConversationAgents';
 import { aiAgentsExtension } from './extension';
 import { ProjectPage } from './ProjectPage';
 import { ProjectsPage } from './ProjectsPage';
@@ -21,6 +22,12 @@ describe('aiAgentsExtension', () => {
       { title: 'Agents', url: '/agents' },
       { title: 'Projects', url: '/projects' },
     ]);
+  });
+
+  it('lists the agents in a chat on the conversation page', () => {
+    expect(aiAgentsExtension.pageSlots).toEqual({
+      conversation: [{ position: 'after', component: ConversationAgentsSlot }],
+    });
   });
 
   it('keeps its pages behind sign-in', () => {

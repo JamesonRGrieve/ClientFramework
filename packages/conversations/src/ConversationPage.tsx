@@ -5,7 +5,7 @@ import { PageHeader } from 'zephyrex/ui/page-header';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import Link from 'next/link.js';
 import type { ReactElement } from 'react';
-import { useUser } from 'zephyrex';
+import { PageWithSlots, useUser } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { Artifacts } from './Artifacts';
 import { ConversationDetails } from './ConversationDetails';
@@ -16,7 +16,7 @@ import { ConversationTags } from './ConversationTags';
 import { Participants } from './Participants';
 import { Replying } from './Replying';
 import { ShareConversation, ShareNotice } from './Sharing';
-import { CONVERSATIONS_PATH } from './routes';
+import { CONVERSATION_PAGE, CONVERSATIONS_PATH } from './routes';
 import { TranscriptActions } from './transcript';
 
 /** One conversation: its messages, who is in it, and (for a group chat) its details. */
@@ -50,66 +50,69 @@ export function ConversationPage({ params }: { params: Record<string, string> })
         description={(conversation.description ?? '') === '' ? undefined : conversation.description}
       />
       <ShareNotice conversationId={conversation.id} />
-      <Card>
-        <CardHeader className='flex flex-row flex-wrap items-center justify-between gap-2 space-y-0'>
-          <CardTitle>Messages</CardTitle>
-          <TranscriptActions conversationId={conversation.id} title={title} />
-        </CardHeader>
-        <CardContent>
-          <Messages conversationId={conversation.id} viewerId={user?.id} ownerView={viewerOwns} />
-          <Replying conversationId={conversation.id} />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Files</CardTitle>
-          <CardDescription>What has been kept with this conversation.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Artifacts conversationId={conversation.id} />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>People</CardTitle>
-          <CardDescription>
-            {conversation.is_group_chat ? 'Who is in this group chat.' : 'The two of you in this direct conversation.'}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Participants key={conversation.id} conversation={conversation} viewerId={user?.id} />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Tags</CardTitle>
-          <CardDescription>Your own tags for this conversation; others don’t see them.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ConversationTags conversationId={conversation.id} />
-        </CardContent>
-      </Card>
-      {viewerOwns && (
+      {/* Extensions add to the page here: the agents in the chat come from @zephyrex/ai-agents. */}
+      <PageWithSlots name={CONVERSATION_PAGE} pageProps={{ conversationId: conversation.id }}>
         <Card>
-          <CardHeader>
-            <CardTitle>Share by link</CardTitle>
-            <CardDescription>A read-only copy for people without an account.</CardDescription>
+          <CardHeader className='flex flex-row flex-wrap items-center justify-between gap-2 space-y-0'>
+            <CardTitle>Messages</CardTitle>
+            <TranscriptActions conversationId={conversation.id} title={title} />
           </CardHeader>
           <CardContent>
-            <ShareConversation conversationId={conversation.id} />
+            <Messages conversationId={conversation.id} viewerId={user?.id} ownerView={viewerOwns} />
+            <Replying conversationId={conversation.id} />
           </CardContent>
         </Card>
-      )}
-      {(conversation.is_group_chat || viewerOwns) && (
         <Card>
           <CardHeader>
-            <CardTitle>Details</CardTitle>
+            <CardTitle>Files</CardTitle>
+            <CardDescription>What has been kept with this conversation.</CardDescription>
           </CardHeader>
           <CardContent>
-            <ConversationDetails key={conversation.id} conversation={conversation} viewerOwns={viewerOwns} />
+            <Artifacts conversationId={conversation.id} />
           </CardContent>
         </Card>
-      )}
+        <Card>
+          <CardHeader>
+            <CardTitle>People</CardTitle>
+            <CardDescription>
+              {conversation.is_group_chat ? 'Who is in this group chat.' : 'The two of you in this direct conversation.'}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Participants key={conversation.id} conversation={conversation} viewerId={user?.id} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Tags</CardTitle>
+            <CardDescription>Your own tags for this conversation; others don’t see them.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ConversationTags conversationId={conversation.id} />
+          </CardContent>
+        </Card>
+        {viewerOwns && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Share by link</CardTitle>
+              <CardDescription>A read-only copy for people without an account.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ShareConversation conversationId={conversation.id} />
+            </CardContent>
+          </Card>
+        )}
+        {(conversation.is_group_chat || viewerOwns) && (
+          <Card>
+            <CardHeader>
+              <CardTitle>Details</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ConversationDetails key={conversation.id} conversation={conversation} viewerOwns={viewerOwns} />
+            </CardContent>
+          </Card>
+        )}
+      </PageWithSlots>
     </main>
   );
 }

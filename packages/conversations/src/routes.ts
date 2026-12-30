@@ -4,6 +4,12 @@ import { linkTo, MESSAGE_PARAM } from 'zephyrex';
 /** Where the conversation pages mount in the app (the extension's routes and links). */
 export const CONVERSATIONS_PATH = '/conversations';
 
+/**
+ * The name the conversation page takes injected content under (an extension's `pageSlots`): its
+ * `after` slots follow the page's own cards and are handed `{ conversationId }`.
+ */
+export const CONVERSATION_PAGE = 'conversation';
+
 export const conversationPagePath = (conversationId: string): string =>
   `${CONVERSATIONS_PATH}/${encodeURIComponent(conversationId)}`;
 

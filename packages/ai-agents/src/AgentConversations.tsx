@@ -6,15 +6,16 @@ import { ProblemText } from 'zephyrex/ui/problem-text';
 import { type Conversation, useConversations } from '@zephyrex/conversations';
 import { Button } from '@jgrieve/forms/components/ui/button';
 import { Label } from '@jgrieve/forms/components/ui/label';
-import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
+import { type ReactElement, type ReactNode, type SyntheticEvent, useId, useState } from 'react';
 import { GuardedConflict, useClient, writeProblem } from 'zephyrex';
 import {
   type ConversationSeat,
   RESPONSE_STYLES,
   type ResponseStyle,
+  type SeatsOf,
   seatInConversation,
-  useConversationSeatActions,
   useConversationSeats,
+  useSeatActions,
 } from './agentsApi';
 
 const NONE = '';
@@ -48,10 +49,24 @@ export const conversationName = (conversation: Pick<Conversation, 'name' | 'is_g
         : 'Direct conversation'
       : (conversation.name ?? '');
 
-/** One seat: whether the agent takes part and answers every message, each saved guarded by the seat; or leaving. */
-function SeatRow({ seat, conversation }: { seat: ConversationSeat; conversation: Conversation | undefined }): ReactElement {
+/**
+ * One seat, listed among those `of` names under `title` (its conversation on an agent's page, its
+ * agent on a conversation's): whether the agent takes part, answers every message and how it sounds,
+ * each saved guarded by the seat; or ending it, by the button `leave` names.
+ */
+export function SeatRow({
+  seat,
+  of,
+  title,
+  leave,
+}: {
+  seat: ConversationSeat;
+  of: SeatsOf;
+  title: ReactNode;
+  leave: string;
+}): ReactElement {
   const ids = { active: useId(), auto: useId(), style: useId() };
-  const { update, remove } = useConversationSeatActions(seat.agent_id);
+  const { update, remove } = useSeatActions(of);
   const [problem, setProblem] = useState<string | null>(null);
   const settle = (writing: Promise<boolean>, fallback: string): void => {
     void writeProblem(writing, fallback).then(setProblem);
@@ -59,9 +74,9 @@ function SeatRow({ seat, conversation }: { seat: ConversationSeat; conversation:
   return (
     <li className='grid gap-2 px-4 py-3 text-sm'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
-        <span className='font-medium'>{conversationName(conversation)}</span>
+        <span className='font-medium'>{title}</span>
         <Button type='button' size='sm' variant='ghost' onClick={() => settle(remove.save(seat, {}), LEAVE_FAILURE)}>
-          Leave
+          {leave}
         </Button>
       </div>
       <fieldset className='flex flex-wrap gap-4'>
@@ -114,7 +129,11 @@ function SeatRow({ seat, conversation }: { seat: ConversationSeat; conversation:
         ]}
         onResolve={(writing) => settle(writing, CHANGE_FAILURE)}
       />
-      <GuardedConflict action={remove} applyLabel='Leave anyway' onResolve={(writing) => settle(writing, LEAVE_FAILURE)} />
+      <GuardedConflict
+        action={remove}
+        applyLabel={`${leave} anyway`}
+        onResolve={(writing) => settle(writing, LEAVE_FAILURE)}
+      />
       <ProblemText>{problem}</ProblemText>
     </li>
   );
@@ -154,7 +173,13 @@ export function AgentConversations({ agentId }: { agentId: string }): ReactEleme
       {seats.length > 0 && (
         <ul aria-label='Its conversations' className='divide-y rounded-md border'>
           {seats.map((seat) => (
-            <SeatRow key={seat.id} seat={seat} conversation={conversations.find(({ id }) => id === seat.conversation_id)} />
+            <SeatRow
+              key={seat.id}
+              seat={seat}
+              of={{ agent_id: agentId }}
+              title={conversationName(conversations.find(({ id }) => id === seat.conversation_id))}
+              leave='Leave'
+            />
           ))}
         </ul>
       )}
