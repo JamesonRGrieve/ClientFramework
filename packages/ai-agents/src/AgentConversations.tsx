@@ -90,9 +90,7 @@ function SeatRow({ seat, conversation }: { seat: ConversationSeat; conversation:
             id={ids.style}
             className='rounded-md border bg-background px-2 py-1 text-sm'
             value={seat.response_style ?? NONE}
-            onChange={(event) =>
-              settle(update.save(seat, { response_style: styleOf(event.target.value) }), CHANGE_FAILURE)
-            }
+            onChange={(event) => settle(update.save(seat, { response_style: styleOf(event.target.value) }), CHANGE_FAILURE)}
           >
             <option value={NONE}>{AS_USUAL}</option>
             {RESPONSE_STYLES.map((style) => (
