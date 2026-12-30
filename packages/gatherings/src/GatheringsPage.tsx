@@ -3,6 +3,7 @@
 
 import { type ReactElement, useState } from 'react';
 import { useClient } from 'zephyrex';
+import { chipGroup } from 'zephyrex/hooks/chipKeys';
 import { Button } from 'zephyrex/ui/button';
 import { ChoiceChip } from 'zephyrex/ui/choice-chip';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
@@ -40,11 +41,11 @@ export function GatheringsPage({ people = NO_PEOPLE }: GatheringsPageProps): Rea
     <div className='grid gap-6'>
       <PageHeader title='Gatherings' description='Events you host or are invited to.' />
       <div className='flex flex-wrap items-center justify-between gap-2'>
-        <div role='group' aria-label='Which gatherings' className='flex gap-2'>
-          <ChoiceChip pressed={!past} onClick={() => setPast(false)}>
+        <div role='radiogroup' aria-label='Which gatherings' ref={chipGroup} className='flex gap-2'>
+          <ChoiceChip checked={!past} onClick={() => setPast(false)}>
             To come
           </ChoiceChip>
-          <ChoiceChip pressed={past} onClick={() => setPast(true)}>
+          <ChoiceChip checked={past} onClick={() => setPast(true)}>
             Past
           </ChoiceChip>
         </div>

@@ -26,7 +26,8 @@ describe('GatheringsPage', () => {
       expect.stringMatching(/^Picnic in the park.*You host$/),
       expect.stringMatching(/^Dinner at Ada’s.*Not answered$/),
     ]);
-    await user.click(view.getByRole('button', { name: 'Past' }));
+    await user.click(view.getByRole('radio', { name: 'Past' }));
+    expect(view.getByRole('radio', { name: 'Past' })).toBeChecked();
     expect(await view.findByText('New Year party')).toBeInTheDocument();
     expect(view.queryByText('Picnic in the park')).not.toBeInTheDocument();
   });
