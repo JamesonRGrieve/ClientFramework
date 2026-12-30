@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 'use client';
 // The agent page's context sidebar (AGInterface#187): whose agents, the agent shown (choosing another
-// opens its page), the rotation it thinks with, and what can be done with it. Cloning, importing and
-// exporting an agent wait on the server: it has no contract for them yet.
+// opens its page), the rotation it thinks with, and what can be done with it, cloning it and saving
+// it as a file among them. Loading one from a file is on the agents page.
 
 import { ProblemText } from 'zephyrex/ui/problem-text';
 import { type ReactElement, useState } from 'react';
 import { GuardedConflict, RecordSidebar, writeProblem } from 'zephyrex';
+import { AgentCopyFunctions } from './AgentCopies';
 import { useAgent, useAgentActions, useAgents } from './agentsApi';
 import { RotationPicker, useRotationName } from './RotationPicker';
 import { AGENTS_PATH, agentPagePath } from './routes';
@@ -57,6 +58,7 @@ export function AgentSidebar({ agentId }: { agentId: string }): ReactElement {
       currentId={agentId}
       hrefOf={agentPagePath}
       settings={<AgentRotation agentId={agentId} />}
+      functions={<AgentCopyFunctions agentId={agentId} />}
       actions={[
         { label: 'New agent', href: AGENTS_PATH, kind: 'create' },
         { label: 'Change or delete it', href: `#${AGENT_DETAILS_ANCHOR}`, kind: 'edit' },

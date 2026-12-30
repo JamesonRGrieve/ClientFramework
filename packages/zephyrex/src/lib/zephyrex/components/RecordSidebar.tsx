@@ -49,6 +49,8 @@ export interface RecordSidebarProps {
   actions: readonly RecordSidebarAction[];
   /** Settings of the record shown, between choosing it and its functions (an agent's rotation). */
   settings?: ReactNode;
+  /** Functions of the record shown that are buttons, not links, after the links (an agent's clone). */
+  functions?: ReactNode;
 }
 
 /** The value the owner picker gives the user's own records, which no team holds. */
@@ -85,6 +87,7 @@ export function RecordSidebar({
   hrefOf,
   actions,
   settings,
+  functions,
 }: RecordSidebarProps): ReactElement {
   const router = useRouter();
   const ids = { owner: useId(), record: useId() };
@@ -197,6 +200,7 @@ export function RecordSidebar({
             );
           })}
         </SidebarMenu>
+        {functions !== undefined && <div className='w-full px-2 pt-2 group-data-[collapsible=icon]:hidden'>{functions}</div>}
       </SidebarGroup>
     </>
   );

@@ -12,6 +12,7 @@ import { useRouter } from 'next/navigation.js';
 import { type ReactElement, type SyntheticEvent, useId, useState } from 'react';
 import { useClient, writeProblem } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
+import { ImportAgent } from './AgentCopies';
 import { createAgent, useAgents } from './agentsApi';
 import { RotationPicker } from './RotationPicker';
 import { agentPagePath } from './routes';
@@ -78,6 +79,7 @@ export function AgentsPage(): ReactElement {
         </CardHeader>
         <CardContent className='grid gap-6'>
           <NewAgentForm />
+          <ImportAgent />
           {error !== undefined && <LoadProblem what='the agents' error={error} onRetry={mutate} />}
           {error === undefined && agents.length === 0 && (
             <ListStatus loading={isLoading}>You have no agents yet.</ListStatus>

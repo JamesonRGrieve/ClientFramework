@@ -42,6 +42,12 @@ describe('AgentSidebar', () => {
     });
   });
 
+  it('offers cloning the agent and saving it as a file among its functions', async () => {
+    const view = renderAgents(<AgentSidebar agentId={AGENT_ID} />);
+    expect(await view.findByRole('button', { name: 'Clone it' })).toBeInTheDocument();
+    expect(view.getByRole('button', { name: 'Save as a file' })).toBeInTheDocument();
+  });
+
   it('links making an agent, changing this one and all of them', () => {
     const view = renderAgents(<AgentSidebar agentId={AGENT_ID} />);
     expect(view.getByRole('link', { name: 'New agent' })).toHaveAttribute('href', '/agents');

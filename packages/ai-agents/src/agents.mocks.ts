@@ -56,6 +56,7 @@ import {
 export const FIXTURE_VERSION = '2026-10-01T09:00:00.000001';
 /** The server's answer to a write it refuses as invalid. */
 const HTTP_UNPROCESSABLE = 422;
+const HTTP_CREATED = 201;
 
 export const AGENT_ID = 'scribe';
 export const PROJECT_ID = 'engine';
@@ -228,11 +229,78 @@ export function agentsFixture(): AgentStore {
 }
 
 const TurnBodySchema = z.object({ payload: z.string().nullable().optional() });
+/** An agent's file, as far as the mock reads one: the server refuses anything else (422). */
+const AgentFileSchema = z.object({
+  format: z.literal('zephyrex.agent'),
+  version: z.literal(1),
+  agent: z.object({ name: z.string().min(1), rotation: z.string().nullable() }),
+  tools: z.array(z.object({ extension: z.string(), name: z.string() })),
+});
 
 /** The agent and project routes over `store`, with the prompts, memories and conversations the pages read. */
 export function agentHandlers(store: AgentStore = agentsFixture()): RequestHandler[] {
   let ran = 0;
+  let copies = 0;
+  /** What a new agent lacks, as the server says it; `fields` the parts that differ. */
+  const leftOut = (fields: object): object => ({
+    tools: [],
+    tools_gone: 0,
+    context_prompts: 0,
+    provider_instances: 0,
+    rotation: false,
+    never_copied: ['memories', 'triggers', 'conversations'],
+    ...fields,
+  });
+  /** A new agent of the user's named `name`, kept in the store. */
+  const made = (name: string): Agent => {
+    copies += 1;
+    const row = { ...agent(`copy-${String(copies)}`, name, false, null), created_at: versionStamp() };
+    store.agents.push(row);
+    return row;
+  };
   return [
+    http.post(`*${AGENT_ENDPOINT}/import`, async ({ request }) => {
+      const file = AgentFileSchema.safeParse(await request.json());
+      if (!file.success) {
+        return HttpResponse.json({ detail: 'Not an agent’s file' }, { status: HTTP_UNPROCESSABLE });
+      }
+      const { agent: saved, tools } = file.data;
+      return HttpResponse.json(
+        { agent: made(saved.name), left_out: leftOut({ tools, rotation: saved.rotation !== null }) },
+        { status: HTTP_CREATED },
+      );
+    }),
+    http.post(`*${AGENT_ENDPOINT}/:id/clone`, ({ params: { id } }) => {
+      const found = store.agents.find((row) => row.id === id);
+      if (found === undefined) {
+        return notFound();
+      }
+      return HttpResponse.json(
+        { agent: made(`${found.name} (copy)`), left_out: leftOut({ tools: [{ extension: 'email', name: 'send_email' }] }) },
+        { status: HTTP_CREATED },
+      );
+    }),
+    http.get(`*${AGENT_ENDPOINT}/:id/export`, ({ params: { id } }) => {
+      const found = store.agents.find((row) => row.id === id);
+      if (found === undefined) {
+        return notFound();
+      }
+      const granted = new Set(store.grants.filter((grant) => grant.agent_id === id).map((grant) => grant.ability_id));
+      return HttpResponse.json({
+        format: 'zephyrex.agent',
+        version: 1,
+        agent: {
+          name: found.name,
+          keeps_tags: false,
+          rotation: store.rotations.find((rotation) => rotation.id === found.rotation_id)?.name ?? null,
+        },
+        context_prompts: [{ name: 'House style', description: null, content: 'Write plainly.' }],
+        context_prompts_left_out: 0,
+        tools: store.abilities
+          .filter((ability) => granted.has(ability.id))
+          .map((ability) => ({ extension: ability.extension_id, name: ability.name })),
+      });
+    }),
     http.post(`*${AGENT_ENDPOINT}/:id/turn`, async ({ params: { id }, request }) => {
       const found = store.agents.find((row) => row.id === id);
       if (found === undefined) {

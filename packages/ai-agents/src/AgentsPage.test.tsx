@@ -40,6 +40,20 @@ describe('AgentsPage', () => {
     expect(store.agents.at(-1)).toMatchObject({ name: 'Clerk', rotation_id: 'fast' });
   });
 
+  it('loads an agent from a file, and lists it with the others', async () => {
+    const user = userEvent.setup();
+    const view = renderAgents(<AgentsPage />);
+    const file = JSON.stringify({
+      format: 'zephyrex.agent',
+      version: 1,
+      agent: { name: 'Loaded', rotation: null },
+      tools: [],
+    });
+    await user.upload(view.getByLabelText('Load an agent from a file'), new File([file], 'loaded.agent.json'));
+    const list = await view.findByRole('list', { name: 'Agents' });
+    expect(await within(list).findByRole('link', { name: 'Loaded' })).toHaveAttribute('href', '/agents/copy-1');
+  });
+
   it('asks for a name before making an agent', async () => {
     const user = userEvent.setup();
     const view = renderAgents(<AgentsPage />);

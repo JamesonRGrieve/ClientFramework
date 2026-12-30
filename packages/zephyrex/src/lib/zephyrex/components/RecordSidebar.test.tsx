@@ -155,6 +155,16 @@ describe('RecordSidebar', () => {
     expect(view.getByText('The rotation')).toBeInTheDocument();
   });
 
+  it('shows the record’s functions that are buttons after the links, and none when there are none', () => {
+    const view = renderSidebar({ functions: <button type='button'>Clone it</button> });
+    const link = view.getByRole('link', { name: 'New agent' });
+    expect(link.compareDocumentPosition(view.getByRole('button', { name: 'Clone it' }))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    view.unmount();
+    expect(renderSidebar().queryByRole('button', { name: 'Clone it' })).toBeNull();
+  });
+
   it('links each function', () => {
     const view = renderSidebar();
     expect(view.getByRole('link', { name: 'New agent' })).toHaveAttribute('href', '/agents');
