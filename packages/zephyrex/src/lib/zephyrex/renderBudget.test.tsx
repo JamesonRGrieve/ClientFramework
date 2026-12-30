@@ -183,7 +183,7 @@ describe('registry hooks after useDeprecations wires the shared client', () => {
       'fetch',
       vi.fn(async () =>
         Promise.resolve(
-          new Response(JSON.stringify({ items: [] }), {
+          new Response(JSON.stringify({ extensions: [] }), {
             headers: { 'content-type': 'application/json', deprecation: 'true' },
           }),
         ),
