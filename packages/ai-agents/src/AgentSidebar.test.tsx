@@ -2,7 +2,8 @@
 import userEvent from '@testing-library/user-event';
 import { useRouter } from 'next/navigation.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AGENT_ID } from './agents.mocks';
+import { rowOf } from 'zephyrex/testing/msw';
+import { AGENT_ID, agentsFixture } from './agents.mocks';
 import { AGENT_ENDPOINT } from './agentsApi';
 import { AgentSidebar } from './AgentSidebar';
 import { renderAgents, renderAgentsFailing } from './testing.mocks';
@@ -25,6 +26,20 @@ describe('AgentSidebar', () => {
     });
     await user.selectOptions(picker, 'Helper');
     expect(push).toHaveBeenCalledWith('/agents/helper');
+  });
+
+  it('changes the rotation the agent thinks with, guarded by the agent as loaded', async () => {
+    const store = agentsFixture();
+    const user = userEvent.setup();
+    const view = renderAgents(<AgentSidebar agentId={AGENT_ID} />, store);
+    const rotation = await view.findByLabelText('Thinks with');
+    await vi.waitFor(() => {
+      expect(rotation).toHaveValue('fast');
+    });
+    await user.selectOptions(rotation, 'The default models');
+    await vi.waitFor(() => {
+      expect(rowOf(store.agents, AGENT_ID).rotation_id).toBeNull();
+    });
   });
 
   it('links making an agent, changing this one and all of them', () => {

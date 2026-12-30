@@ -6,7 +6,7 @@
 
 import Link from 'next/link.js';
 import { useRouter } from 'next/navigation.js';
-import { type ReactElement, useId, useState } from 'react';
+import { type ReactElement, type ReactNode, useId, useState } from 'react';
 import { LuList, LuPencil, LuPlus } from 'react-icons/lu';
 import { LoadProblem } from '../../../components/ui/load-problem';
 import {
@@ -16,13 +16,14 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '../../../components/ui/sidebar';
-import { useTeams } from '../hooks';
+import { useTeams, useUser } from '../hooks';
 
-/** A record the sidebar can switch to: its name, and the team that owns it (none: the user's own). */
+/** A record the sidebar can switch to: its name, the team that holds it, and the user who made it. */
 export interface SwitchableRecord {
   id: string;
   name: string;
   team_id?: string | null | undefined;
+  user_id?: string | null | undefined;
 }
 
 /** Something to do with the record, as a link: `create` makes another, `edit` changes this one, `list` shows them all. */
@@ -46,19 +47,33 @@ export interface RecordSidebarProps {
   /** Its page, for a record. */
   hrefOf: (id: string) => string;
   actions: readonly RecordSidebarAction[];
+  /** Settings of the record shown, between choosing it and its functions (an agent's rotation). */
+  settings?: ReactNode;
 }
 
 /** The value the owner picker gives the user's own records, which no team holds. */
 const PERSONAL = '';
+/** Its value for records no team holds that another user made, and the user may see. */
+const SHARED = '~shared';
 
 const ACTION_ICONS = { create: LuPlus, edit: LuPencil, list: LuList } as const;
 
-/** The team owning a record, or PERSONAL. */
-const ownerOf = (record: SwitchableRecord | undefined): string => record?.team_id ?? PERSONAL;
+/**
+ * Whose a record is: the team holding it; else the user's own (PERSONAL) or another's (SHARED), by
+ * who made it. A record that doesn't name its maker is taken as the user's own.
+ */
+const ownerOf = (record: SwitchableRecord | undefined, me: string): string => {
+  if ((record?.team_id ?? null) !== null) {
+    return record?.team_id ?? PERSONAL;
+  }
+  const maker = record?.user_id ?? null;
+  return maker === null || maker === me ? PERSONAL : SHARED;
+};
 
 /**
- * Whose records, which record, and what to do with it. Owners are offered only when some record is a
- * team's: the user's own, then each team holding one.
+ * Whose records, which record, and what to do with it. Owners are offered once the user is known,
+ * and only when some record isn't the user's own: theirs, those shared with them, then each team
+ * holding one. A team is named once the teams have loaded; until then it is only "A team".
  */
 export function RecordSidebar({
   noun,
@@ -69,17 +84,34 @@ export function RecordSidebar({
   currentId,
   hrefOf,
   actions,
+  settings,
 }: RecordSidebarProps): ReactElement {
   const router = useRouter();
   const ids = { owner: useId(), record: useId() };
-  const { data: teams = [] } = useTeams();
+  const { data: user } = useUser();
+  const { data: teams, error: teamsError, mutate: retryTeams } = useTeams();
   const current = records?.find(({ id }) => id === currentId);
   // Until the user picks another owner, the one holding the record shown.
   const [picked, setPicked] = useState<string | null>(null);
-  const owner = picked ?? ownerOf(current);
-  const owners = [...new Set((records ?? []).map(ownerOf).filter((team) => team !== PERSONAL))];
-  const choices = (records ?? []).filter((record) => ownerOf(record) === owner);
-  const teamName = (teamId: string): string => teams.find(({ id }) => id === teamId)?.name ?? 'A team you can no longer see';
+  // Until the user is known, whose a record is can't be told: every record is offered, and no owner.
+  const me = user?.id;
+  const owner = me === undefined ? null : (picked ?? ownerOf(current, me));
+  const owners =
+    me === undefined
+      ? []
+      : [...new Set((records ?? []).map((record) => ownerOf(record, me)).filter((key) => key !== PERSONAL))];
+  const choices =
+    me === undefined || owner === null ? (records ?? []) : (records ?? []).filter((record) => ownerOf(record, me) === owner);
+  const ownerName = (key: string): string => {
+    if (key === SHARED) {
+      return 'Shared with you';
+    }
+    if (teams === undefined) {
+      return 'A team';
+    }
+    return teams.find(({ id }) => id === key)?.name ?? 'A team you can no longer see';
+  };
+  const teamsShown = owners.some((key) => key !== SHARED);
 
   return (
     <>
@@ -101,13 +133,13 @@ export function RecordSidebar({
                 <select
                   id={ids.owner}
                   className='w-full rounded-md border bg-background px-3 py-2 text-sm'
-                  value={owner}
+                  value={owner ?? PERSONAL}
                   onChange={(event) => setPicked(event.target.value)}
                 >
                   <option value={PERSONAL}>Your own {plural}</option>
-                  {owners.map((team) => (
-                    <option key={team} value={team}>
-                      {teamName(team)}
+                  {owners.map((key) => (
+                    <option key={key} value={key}>
+                      {ownerName(key)}
                     </option>
                   ))}
                 </select>
@@ -138,7 +170,16 @@ export function RecordSidebar({
         ) : (
           <LoadProblem what={`your ${plural}`} error={error} onRetry={onRetry} className='mx-2 w-auto' />
         )}
+        {teamsShown && teamsError !== undefined && (
+          <LoadProblem what='your teams' error={teamsError} onRetry={retryTeams} className='mx-2 mt-2 w-auto' />
+        )}
       </SidebarGroup>
+      {settings !== undefined && (
+        <SidebarGroup>
+          <SidebarGroupLabel>{noun} settings</SidebarGroupLabel>
+          <div className='w-full px-2 group-data-[collapsible=icon]:hidden'>{settings}</div>
+        </SidebarGroup>
+      )}
       <SidebarGroup>
         <SidebarGroupLabel>{noun} functions</SidebarGroupLabel>
         <SidebarMenu>
