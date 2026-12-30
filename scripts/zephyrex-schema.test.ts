@@ -14,11 +14,11 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { generateZodModule } from '../packages/zephyrex/src/lib/schema/gqlToZod';
 import { parseIntrospection } from '../packages/zephyrex/src/lib/schema/introspection';
-import fixture from '../packages/zephyrex/src/lib/schema/schema.fixture.json';
 
-const generated = generateZodModule(parseIntrospection(fixture), { source: 'schema.json' });
 // Beside the fixture, so `zod` resolves from zephyrex's own dependencies, as in an app.
 const DIR = fileURLToPath(new URL('../packages/zephyrex/src/lib/schema/', import.meta.url));
+const fixture = z.json().parse(JSON.parse(readFileSync(`${DIR}schema.fixture.json`, 'utf8')));
+const generated = generateZodModule(parseIntrospection(fixture), { source: 'schema.json' });
 
 const USES = `
 import type { Member, Role, SearchResult, Team, TeamInput } from './schema.generated';

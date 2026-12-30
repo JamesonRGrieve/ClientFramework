@@ -16,12 +16,12 @@ import { DEFAULT_SCALARS, generateZodModule, SCALAR_KINDS, type ScalarKind } fro
 import { fetchIntrospection, type IntrospectionSchema, parseIntrospection } from './introspection';
 
 export interface SchemaIo {
-  readText(path: string): Promise<string>;
-  writeText(path: string, text: string): Promise<void>;
+  readText: (path: string) => Promise<string>;
+  writeText: (path: string, text: string) => Promise<void>;
   fetch: typeof fetch;
   env: Readonly<Record<string, string | undefined>>;
-  log(line: string): void;
-  error(line: string): void;
+  log: (line: string) => void;
+  error: (line: string) => void;
 }
 
 export const USAGE = `Usage: zephyrex-schema (--url <GraphQL URL> | --from <saved schema.json>) --out <module.ts>
@@ -32,12 +32,12 @@ export const USAGE = `Usage: zephyrex-schema (--url <GraphQL URL> | --from <save
   [--check]                  write nothing; fail when <module.ts> is not what the schema gives`;
 
 interface Options {
-  url?: string;
-  from?: string;
+  url: string | undefined;
+  from: string | undefined;
   out: string;
-  save?: string;
-  tokenEnv?: string;
-  apiKeyEnv?: string;
+  save: string | undefined;
+  tokenEnv: string | undefined;
+  apiKeyEnv: string | undefined;
   scalars: Record<string, ScalarKind>;
   check: boolean;
 }
@@ -62,7 +62,7 @@ export function parseArgs(args: readonly string[]): Options {
   const scalars: Record<string, ScalarKind> = {};
   let check = false;
   for (let index = 0; index < args.length; index += 1) {
-    const flag = args[index] ?? '';
+    const flag = args.at(index) ?? '';
     if (flag === '--check') {
       check = true;
       continue;
@@ -70,7 +70,7 @@ export function parseArgs(args: readonly string[]): Options {
     if (!VALUE_FLAGS.has(flag)) {
       throw new UsageError(`Unknown option ${flag}.`);
     }
-    const value = args[index + 1];
+    const value = args.at(index + 1);
     if (value === undefined || value.startsWith('--')) {
       throw new UsageError(`${flag} needs a value.`);
     }
@@ -124,15 +124,12 @@ async function readSchema(options: Options, io: SchemaIo): Promise<Introspection
     }
     return parseIntrospection(json);
   }
-  const headers: Record<string, string> = {};
-  const token = credential(io, options.tokenEnv);
-  const apiKey = credential(io, options.apiKeyEnv);
-  if (token !== undefined) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-  if (apiKey !== undefined) {
-    headers['X-API-Key'] = apiKey;
-  }
+  const bearer = credential(io, options.tokenEnv);
+  const key = credential(io, options.apiKeyEnv);
+  const headers: Record<string, string> = {
+    ...(bearer === undefined ? {} : { Authorization: `Bearer ${bearer}` }),
+    ...(key === undefined ? {} : { 'X-API-Key': key }),
+  };
   return fetchIntrospection(options.url ?? '', { headers, fetch: io.fetch });
 }
 

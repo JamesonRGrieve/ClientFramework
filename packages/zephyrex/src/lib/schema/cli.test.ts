@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { main, parseArgs, type SchemaIo, USAGE } from './cli';
 import { generateZodModule } from './gqlToZod';
 import { parseIntrospection } from './introspection';
-import fixture from './schema.fixture.json';
 
+const fixture = z.json().parse(JSON.parse(readFileSync(new URL('schema.fixture.json', import.meta.url), 'utf8')));
 const GRAPHQL_URL = 'http://localhost:1996/graphql';
 const SAVED = 'schema.json';
 const OUT = 'src/schema.generated.ts';
@@ -25,19 +26,19 @@ function fakeIo(files: Record<string, string> = {}, env: Record<string, string> 
     logged,
     errors,
     env,
-    readText: (path) => {
+    readText: async (path: string): Promise<string> => {
       const text = store.get(path);
       return text === undefined ? Promise.reject(new Error(`ENOENT: ${path}`)) : Promise.resolve(text);
     },
-    writeText: (path, text) => {
+    writeText: async (path: string, text: string): Promise<void> => {
       store.set(path, text);
       return Promise.resolve();
     },
-    fetch: vi.fn<typeof fetch>(() => Promise.resolve(new Response(JSON.stringify({ data: fixture })))),
-    log: (line) => {
+    fetch: vi.fn<typeof fetch>(async () => Promise.resolve(new Response(JSON.stringify({ data: fixture })))),
+    log: (line: string): void => {
       logged.push(line);
     },
-    error: (line) => {
+    error: (line: string): void => {
       errors.push(line);
     },
   };
@@ -103,7 +104,7 @@ describe('zephyrex-schema', () => {
     expect(notJson.errors).toEqual([`${SAVED} is not JSON.`]);
 
     const refused = fakeIo();
-    refused.fetch = vi.fn<typeof fetch>(() =>
+    refused.fetch = vi.fn<typeof fetch>(async () =>
       Promise.resolve(new Response(JSON.stringify({ data: null, errors: [{ message: 'introspection disabled' }] }))),
     );
     expect(await main(['--url', GRAPHQL_URL, '--out', OUT], refused)).toBe(1);

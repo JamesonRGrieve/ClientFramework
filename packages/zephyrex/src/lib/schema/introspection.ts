@@ -79,7 +79,7 @@ const AnswerSchema = z.object({
 const NOT_A_SCHEMA = 'This is not a GraphQL schema: expected an introspection answer with a __schema.';
 
 /** GraphQL's name grammar: every name the module writes as code must match it. */
-const GRAPHQL_NAME = /^[_A-Za-z][_0-9A-Za-z]*$/;
+const GRAPHQL_NAME = /^[_A-Za-z]\w*$/;
 
 function checkName(name: string | null | undefined): void {
   if (name !== undefined && name !== null && !GRAPHQL_NAME.test(name)) {
@@ -124,14 +124,16 @@ export function assertGraphQLNames(schema: IntrospectionSchema): IntrospectionSc
 export function parseIntrospection(json: JsonValue): IntrospectionSchema {
   const saved = SavedSchema.safeParse(json);
   if (saved.success) {
-    return assertGraphQLNames(saved.data.__schema);
+    const { __schema: schema } = saved.data;
+    return assertGraphQLNames(schema);
   }
   const answer = AnswerSchema.safeParse(json);
   if (!answer.success) {
     throw new Error(NOT_A_SCHEMA);
   }
   if (answer.data.data) {
-    return assertGraphQLNames(answer.data.data.__schema);
+    const { __schema: schema } = answer.data.data;
+    return assertGraphQLNames(schema);
   }
   const messages = (answer.data.errors ?? []).map((error) => error.message);
   if (messages.length === 0) {
