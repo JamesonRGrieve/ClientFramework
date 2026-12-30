@@ -298,8 +298,8 @@ export function gatheringsHandlers(store: GatheringsStore = gatheringsFixture(),
         return found.refused;
       }
       const { user_ids: ids } = z.object({ user_ids: z.array(z.string()) }).parse(await request.json());
-      const known = new Set(found.held.guests.map(({ user_id: id }) => id));
-      const added = ids.filter((id) => !known.has(id)).map((id) => guest(id, 'invited'));
+      const known = new Set(found.held.guests.map(({ user_id: userId }) => userId));
+      const added = ids.filter((userId) => !known.has(userId)).map((userId) => guest(userId, 'invited'));
       return keep({ ...found.held, guests: [...found.held.guests, ...added] }, true);
     }),
     http.post(`*${GATHERINGS_ENDPOINT}/:id/uninvite`, async ({ request, params: { id } }) => {
@@ -308,7 +308,7 @@ export function gatheringsHandlers(store: GatheringsStore = gatheringsFixture(),
         return found.refused;
       }
       const { user_id: gone } = z.object({ user_id: z.string() }).parse(await request.json());
-      return keep({ ...found.held, guests: found.held.guests.filter(({ user_id: id }) => id !== gone) }, true);
+      return keep({ ...found.held, guests: found.held.guests.filter(({ user_id: userId }) => userId !== gone) }, true);
     }),
     http.post(`*${GATHERINGS_ENDPOINT}/:id/answer`, async ({ request, params: { id } }) => {
       const found = acting(request, id, 'guest');
