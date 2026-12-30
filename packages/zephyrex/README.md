@@ -209,6 +209,32 @@ stays as it is.
 import { useUser, useRole, useTeams, useClient, useProviders } from 'zephyrex';
 ```
 
+## Zod Models From the Server's Schema
+
+`zephyrex-schema` writes zod models from the server's GraphQL schema: a schema and an inferred type
+for every enum, object, interface, input and union (`TeamSchema` and `Team`). Commit both the module
+and the saved schema. A production build reads the saved copy, because the server answers
+introspection only in development (`GRAPHQL_DEV_TOOLS`).
+
+```bash
+# Development: ask a running server (local or a dev server), and keep a copy of its schema
+zephyrex-schema --url http://localhost:1996/graphql --save schema.json --out src/schema.generated.ts
+# Production and CI: no server to ask
+zephyrex-schema --from schema.json --out src/schema.generated.ts
+# CI: fail when the module no longer matches the saved schema
+zephyrex-schema --from schema.json --out src/schema.generated.ts --check
+```
+
+- **Credentials:** `--token-env VAR` sends the bearer token in the environment variable `VAR`, and
+  `--api-key-env VAR` sends an API key as `X-API-Key`. A credential never goes on the command line.
+- **Scalars:** the server's own scalars and GraphQL's are known. A scalar the module has no zod type
+  for stops the run until you name one, with `--scalar Money=string` (string, number, integer,
+  boolean, date, datetime, uuid, json or file).
+- **Fields:** a nullable output field is `z.nullable`; a nullable input field may also be left out.
+  The root Query, Mutation and Subscription types are not written.
+
+The generator is also importable as `generateZodModule` from `zephyrex/schema`.
+
 ## Environment Variables
 
 The template app reads these in `zephyrex.config.ts` and `next.config.js`:

@@ -30,11 +30,13 @@
     "*.css"
   ],
   "files": [
+    "bin",
     "dist",
     "gates"
   ],
   "bin": {
-    "zephyrex-gates": "./gates/cli.mjs"
+    "zephyrex-gates": "./gates/cli.mjs",
+    "zephyrex-schema": "./bin/zephyrex-schema.mjs"
   },
   "exports": {
     "./biome": "./gates/biome-config.json",
@@ -62,6 +64,16 @@
       "zephyrex-source": "./src/hooks/*.js",
       "types": "./dist/hooks/*.d.ts",
       "default": "./dist/hooks/*.js"
+    },
+    "./schema": {
+      "zephyrex-source": "./src/lib/schema/gqlToZod.js",
+      "types": "./dist/lib/schema/gqlToZod.d.ts",
+      "default": "./dist/lib/schema/gqlToZod.js"
+    },
+    "./schema/cli": {
+      "zephyrex-source": "./src/lib/schema/cli.js",
+      "types": "./dist/lib/schema/cli.d.ts",
+      "default": "./dist/lib/schema/cli.js"
     },
     "./log": {
       "zephyrex-source": "./src/lib/log.js",

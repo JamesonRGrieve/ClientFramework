@@ -1,0 +1,244 @@
+{
+  "__schema": {
+    "queryType": { "name": "Query" },
+    "mutationType": { "name": "Mutation" },
+    "subscriptionType": null,
+    "types": [
+      {
+        "kind": "OBJECT",
+        "name": "Query",
+        "description": null,
+        "fields": [{ "name": "team", "description": null, "type": { "kind": "OBJECT", "name": "Team", "ofType": null } }],
+        "inputFields": null,
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "OBJECT",
+        "name": "Mutation",
+        "description": null,
+        "fields": [
+          {
+            "name": "createTeam",
+            "description": null,
+            "type": { "kind": "NON_NULL", "name": null, "ofType": { "kind": "OBJECT", "name": "Team", "ofType": null } }
+          }
+        ],
+        "inputFields": null,
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "OBJECT",
+        "name": "Team",
+        "description": "A team of members.",
+        "fields": [
+          {
+            "name": "id",
+            "description": null,
+            "type": { "kind": "NON_NULL", "name": null, "ofType": { "kind": "SCALAR", "name": "ID", "ofType": null } }
+          },
+          {
+            "name": "name",
+            "description": "What the team calls itself.",
+            "type": { "kind": "NON_NULL", "name": null, "ofType": { "kind": "SCALAR", "name": "String", "ofType": null } }
+          },
+          {
+            "name": "size",
+            "description": null,
+            "type": { "kind": "SCALAR", "name": "Long", "ofType": null }
+          },
+          {
+            "name": "createdAt",
+            "description": null,
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": { "kind": "SCALAR", "name": "DateTimeScalar", "ofType": null }
+            }
+          },
+          {
+            "name": "owner",
+            "description": null,
+            "type": { "kind": "OBJECT", "name": "Member", "ofType": null }
+          },
+          {
+            "name": "members",
+            "description": null,
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "LIST",
+                "name": null,
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "name": null,
+                  "ofType": { "kind": "OBJECT", "name": "Member", "ofType": null }
+                }
+              }
+            }
+          }
+        ],
+        "inputFields": null,
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "OBJECT",
+        "name": "Member",
+        "description": null,
+        "fields": [
+          {
+            "name": "id",
+            "description": null,
+            "type": { "kind": "NON_NULL", "name": null, "ofType": { "kind": "SCALAR", "name": "UUID", "ofType": null } }
+          },
+          {
+            "name": "role",
+            "description": null,
+            "type": { "kind": "NON_NULL", "name": null, "ofType": { "kind": "ENUM", "name": "Role", "ofType": null } }
+          },
+          {
+            "name": "team",
+            "description": null,
+            "type": { "kind": "NON_NULL", "name": null, "ofType": { "kind": "OBJECT", "name": "Team", "ofType": null } }
+          },
+          {
+            "name": "tags",
+            "description": null,
+            "type": { "kind": "LIST", "name": null, "ofType": { "kind": "SCALAR", "name": "String", "ofType": null } }
+          }
+        ],
+        "inputFields": null,
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "INTERFACE",
+        "name": "Node",
+        "description": null,
+        "fields": [
+          {
+            "name": "id",
+            "description": null,
+            "type": { "kind": "NON_NULL", "name": null, "ofType": { "kind": "SCALAR", "name": "ID", "ofType": null } }
+          }
+        ],
+        "inputFields": null,
+        "enumValues": null,
+        "possibleTypes": [{ "name": "Team" }]
+      },
+      {
+        "kind": "UNION",
+        "name": "SearchResult",
+        "description": null,
+        "fields": null,
+        "inputFields": null,
+        "enumValues": null,
+        "possibleTypes": [{ "name": "Team" }, { "name": "Member" }]
+      },
+      {
+        "kind": "ENUM",
+        "name": "Role",
+        "description": "What a member may do.",
+        "fields": null,
+        "inputFields": null,
+        "enumValues": [{ "name": "OWNER" }, { "name": "MEMBER" }],
+        "possibleTypes": null
+      },
+      {
+        "kind": "INPUT_OBJECT",
+        "name": "TeamInput",
+        "description": null,
+        "fields": null,
+        "inputFields": [
+          {
+            "name": "name",
+            "description": null,
+            "type": { "kind": "NON_NULL", "name": null, "ofType": { "kind": "SCALAR", "name": "String", "ofType": null } }
+          },
+          {
+            "name": "role",
+            "description": null,
+            "type": { "kind": "ENUM", "name": "Role", "ofType": null }
+          },
+          {
+            "name": "memberIds",
+            "description": null,
+            "type": {
+              "kind": "LIST",
+              "name": null,
+              "ofType": { "kind": "NON_NULL", "name": null, "ofType": { "kind": "SCALAR", "name": "ID", "ofType": null } }
+            }
+          }
+        ],
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "SCALAR",
+        "name": "ID",
+        "description": null,
+        "fields": null,
+        "inputFields": null,
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "SCALAR",
+        "name": "String",
+        "description": null,
+        "fields": null,
+        "inputFields": null,
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "SCALAR",
+        "name": "Boolean",
+        "description": null,
+        "fields": null,
+        "inputFields": null,
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "SCALAR",
+        "name": "Long",
+        "description": "A 64-bit integer, carried as a JSON number",
+        "fields": null,
+        "inputFields": null,
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "SCALAR",
+        "name": "UUID",
+        "description": null,
+        "fields": null,
+        "inputFields": null,
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "SCALAR",
+        "name": "DateTimeScalar",
+        "description": "DateTime scalar",
+        "fields": null,
+        "inputFields": null,
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "OBJECT",
+        "name": "__Schema",
+        "description": null,
+        "fields": [],
+        "inputFields": null,
+        "enumValues": null,
+        "possibleTypes": null
+      }
+    ]
+  }
+}
