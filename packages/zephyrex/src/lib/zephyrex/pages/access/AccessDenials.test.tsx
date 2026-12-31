@@ -18,6 +18,7 @@ const INTERNS_IN_LAB = 'Interns in Lab';
 const A_TEAM = 'A team';
 const LAB = 'Lab';
 const TEAM_LABEL = 'Team';
+const INTERNS_ONLY = 'Interns only';
 const NAMES = {
   people: new Map([[TEAMMATE, { id: TEAMMATE, display_name: GRACE }]]),
   teams: new Map([[TEAM, { id: TEAM, name: LAB }]]),
@@ -126,12 +127,12 @@ describe('AccessDenials', () => {
     await user.click(await page.findByRole('radio', { name: A_TEAM }));
     await page.findByRole('option', { name: LAB });
     await user.selectOptions(page.getByLabelText(TEAM_LABEL), LAB);
-    await page.findByRole('option', { name: 'Interns only' });
+    await page.findByRole('option', { name: INTERNS_ONLY });
     const roles = within(page.getByLabelText('Who in it'))
       .getAllByRole('option')
       .map(({ textContent }) => textContent);
-    expect(roles).toEqual(['Everyone in the team', 'Users only', 'Admins only', 'Interns only']);
-    await user.selectOptions(page.getByLabelText('Who in it'), 'Interns only');
+    expect(roles).toEqual(['Everyone in the team', 'Users only', 'Admins only', INTERNS_ONLY]);
+    await user.selectOptions(page.getByLabelText('Who in it'), INTERNS_ONLY);
     await user.click(page.getByRole('checkbox', { name: /See it/u }));
     fireEvent.change(page.getByLabelText('Until (optional)'), { target: { value: LAST_DAY } });
     await user.click(page.getByRole('button', { name: KEEP_OUT }));

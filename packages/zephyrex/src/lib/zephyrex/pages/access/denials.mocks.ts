@@ -24,12 +24,12 @@ const DenyBodySchema = z.object({
   user_id: optionalText,
   team_id: optionalText,
   role_id: optionalText,
-  deny_view: z.boolean(),
-  deny_execute: z.boolean(),
-  deny_copy: z.boolean(),
-  deny_edit: z.boolean(),
-  deny_delete: z.boolean(),
-  deny_share: z.boolean(),
+  deny_view: z.boolean().default(false),
+  deny_execute: z.boolean().default(false),
+  deny_copy: z.boolean().default(false),
+  deny_edit: z.boolean().default(false),
+  deny_delete: z.boolean().default(false),
+  deny_share: z.boolean().default(false),
   expires_at: optionalText,
 });
 
