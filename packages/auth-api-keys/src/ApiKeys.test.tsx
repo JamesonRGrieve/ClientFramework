@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StepUpCancelledError, StepUpProvider } from 'zephyrex';
 import { TestWrapper, testConfig } from 'zephyrex/testing';
-import { API_KEYS_ENDPOINT, type ApiKey, ApiKeys, expiryFromDate, STALE_KEY } from './ApiKeys';
+import { API_KEYS_ENDPOINT, type ApiKey, ApiKeys, expiryFromDate, limitedNote, STALE_KEY } from './ApiKeys';
 
 const SERVER = testConfig.server.baseUrl;
 const ENDPOINT = `${SERVER}${API_KEYS_ENDPOINT}`;
@@ -22,6 +22,7 @@ const NO_EXTENSIONS = { extensions: [] };
 const ISSUE_KEY = 'Issue key';
 const KEY_NAME = 'Key name';
 const ISSUED = 'zx_raw_key_3';
+const AGENT_LIMIT = 'agent:scribe';
 const SIGN_IN_AGAIN = { name: 'Sign in again' };
 
 /** The server's answer when issuing needs a more recent sign-in than the session's (server 332afc3c). */
@@ -43,6 +44,13 @@ describe('expiryFromDate', () => {
   it('is the end of the chosen day, or none', () => {
     expect(expiryFromDate('')).toBeUndefined();
     expect(new Date(expiryFromDate('2026-12-31') ?? '').getDate()).toBe(31);
+  });
+});
+
+describe('limitedNote', () => {
+  it('says what a key limited to one agent, or to another record, can do', () => {
+    expect(limitedNote(AGENT_LIMIT)).toBe('Asks one agent only, as its X-API-Key header, and signs in nowhere else.');
+    expect(limitedNote('chain:c1')).toBe('Reaches chain:c1 only, and signs in nowhere else.');
   });
 });
 
@@ -217,5 +225,12 @@ describe('ApiKeys', () => {
     const view = renderKeys();
     await user.click(await view.findByRole('button', { name: 'Revoke CI' }));
     expect(await view.findByText('You have no API keys.')).toBeInTheDocument();
+  });
+
+  it('marks a key made on an agent’s page as asking that agent only', async () => {
+    keys = [...keys, { id: 'k4', name: 'Nightly', created_at: '2026-09-02T00:00:00Z', limited_to: AGENT_LIMIT }];
+    const view = renderKeys();
+    const list = await view.findByRole('list', { name: 'API keys' });
+    expect(within(list).getAllByText(limitedNote(AGENT_LIMIT))).toHaveLength(1);
   });
 });

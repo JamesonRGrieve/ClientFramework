@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephy
 import { AgentAbilities } from './AgentAbilities';
 import { AgentConversations } from './AgentConversations';
 import { AgentDetails } from './AgentDetails';
+import { AgentKeys } from './AgentKeys';
 import { AgentModels } from './AgentModels';
 import { AGENT_DETAILS_ANCHOR, AgentSidebar } from './AgentSidebar';
 import { linkContextPrompt, useAgent, useAgentContextPromptActions, useAgentContextPrompts } from './agentsApi';
@@ -97,6 +98,9 @@ export function AgentPage({ params }: { params: Record<string, string> }): React
         </Section>
         <Section title='Triggers' description='What makes it take a turn by itself.'>
           <Triggers agentId={agent.id} />
+        </Section>
+        <Section title='Keys' description='Let a program ask this agent, and only this agent, as you.'>
+          <AgentKeys agentId={agent.id} />
         </Section>
         <Section title='Models' description='What it thinks on: pinned, or off for this agent alone.'>
           <AgentModels agentId={agent.id} rotationId={agent.rotation_id} />

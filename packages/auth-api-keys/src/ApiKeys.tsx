@@ -22,6 +22,8 @@ export const ApiKeySchema = z.object({
   expires_at: z.string().nullable().optional(),
   last_used_at: z.string().nullable().optional(),
   is_revoked: z.boolean().optional(),
+  // The one record a key reaches (agent:<id>, made on that agent's page); none for a key that does all its user can.
+  limited_to: z.string().nullable().optional(),
   // The row's version, sent back verbatim as If-Match on a revoke.
   updated_at: z.string().nullable().optional(),
 });
@@ -39,6 +41,12 @@ export const IssuedKeySchema = z.object({
   expires_at: z.string().nullable().optional(),
 });
 export type IssuedKey = z.infer<typeof IssuedKeySchema>;
+
+/** What a key limited to one record (`agent:<id>`) can do: ask that agent, and sign in nowhere. */
+export const limitedNote = (limitedTo: string): string =>
+  limitedTo.startsWith('agent:')
+    ? 'Asks one agent only, as its X-API-Key header, and signs in nowhere else.'
+    : `Reaches ${limitedTo} only, and signs in nowhere else.`;
 
 const dateOr = (value: string | null | undefined, never: string): string =>
   value === null || value === undefined ? never : new Date(value).toLocaleDateString();
@@ -90,6 +98,9 @@ function KeyRow({
             Created {dateOr(apiKey.created_at, '')} · last used {dateOr(apiKey.last_used_at, 'never')} · expires{' '}
             {dateOr(apiKey.expires_at, 'never')}
           </p>
+          {typeof apiKey.limited_to === 'string' && (
+            <p className='text-sm text-muted-foreground'>{limitedNote(apiKey.limited_to)}</p>
+          )}
         </div>
         <div className='flex gap-2'>
           <Button

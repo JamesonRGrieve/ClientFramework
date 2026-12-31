@@ -1,7 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { fetchFrom, rowOf } from 'zephyrex/testing/msw';
-import { AGENT_ID, agentHandlers, agentsFixture, FIXTURE_VERSION, TURN_ID } from './agents.mocks';
+import type { AgentKey } from './agentKeysApi';
+import {
+  AGENT_ID,
+  agentHandlers,
+  agentKeyHandlers,
+  agentsFixture,
+  FIXTURE_VERSION,
+  MOCK_KEY_PREFIX,
+  TURN_ID,
+} from './agents.mocks';
+
+const KEYS = '/v1/auth/api-keys';
+const SCRIBE_LIMIT = 'agent:scribe';
 
 const BASE = 'http://localhost:1996';
 const HTTP_OK = 200;
@@ -55,5 +67,29 @@ describe('the mock agents server', () => {
     const one = await serve(`${BASE}/v1/activity/act-page`, request('GET'));
     await expect(one.json()).resolves.toMatchObject({ activity: { id: 'act-page', invocation_instance_id: TURN_ID } });
     expect((await serve(`${BASE}/v1/activity/gone`, request('GET'))).status).toBe(HTTP_NOT_FOUND);
+  });
+
+  it('serves API keys: issues one limited to an agent, keeps the limit across a rotation, and holds each change to the key’s version', async () => {
+    const keys: AgentKey[] = [];
+    const serve = fetchFrom(agentKeyHandlers(keys));
+    await expect((await serve(`${BASE}/v1/extension`, request('GET'))).json()).resolves.toMatchObject({
+      extensions: [{ name: 'auth_api_keys' }],
+    });
+    const issued = await serve(`${BASE}${KEYS}/issue`, request('POST', { name: 'Report', limited_to: SCRIBE_LIMIT }));
+    await expect(issued.json()).resolves.toEqual({ id: 'key-1', name: 'Report', key: `${MOCK_KEY_PREFIX}1` });
+    const [first] = keys;
+    const seen = `"${first?.updated_at ?? ''}"`;
+    expect((await serve(`${BASE}${KEYS}/rotate`, request('POST', { key_id: 'key-1' }))).status).toBe(
+      HTTP_PRECONDITION_REQUIRED,
+    );
+    expect((await serve(`${BASE}${KEYS}/key-1`, request('DELETE', undefined, '"old"'))).status).toBe(
+      HTTP_PRECONDITION_FAILED,
+    );
+    expect((await serve(`${BASE}${KEYS}/rotate`, request('POST', { key_id: 'key-1' }, seen))).status).toBe(HTTP_OK);
+    expect(keys.map(({ id, limited_to: limit, is_revoked: revoked }) => [id, limit, revoked === true])).toEqual([
+      ['key-1', SCRIBE_LIMIT, true],
+      ['key-2', SCRIBE_LIMIT, false],
+    ]);
+    expect((await serve(`${BASE}${KEYS}/key-1`, request('DELETE', undefined, seen))).status).toBe(HTTP_NOT_FOUND);
   });
 });

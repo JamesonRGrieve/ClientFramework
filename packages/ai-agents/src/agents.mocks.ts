@@ -5,8 +5,9 @@
 // conversations and provider instances the pages read are served too.
 import { http, HttpResponse, type RequestHandler } from 'msw';
 import type { ProviderInstance } from 'zephyrex';
-import { notFound, restTable, versionStamp } from 'zephyrex/testing/msw';
+import { notFound, refuseStale, restTable, serverExtensions, versionStamp } from 'zephyrex/testing/msw';
 import { z } from 'zod';
+import { AGENT_KEYS_ENDPOINT, type AgentKey, KEYS_EXTENSION } from './agentKeysApi';
 import { AGENT_MODEL_ENDPOINT, type AgentModel, AgentModelSchema } from './agentModelsApi';
 import {
   ABILITY_ENDPOINT,
@@ -59,6 +60,11 @@ export const FIXTURE_VERSION = '2026-10-01T09:00:00.000001';
 /** The server's answer to a write it refuses as invalid. */
 const HTTP_UNPROCESSABLE = 422;
 const HTTP_CREATED = 201;
+const HTTP_NO_CONTENT = 204;
+
+/** What an issue asks for: a name and, for a key that asks one agent only, what it is limited to. */
+const IssueSchema = z.object({ name: z.string(), limited_to: z.string().nullable().optional() });
+const RotateSchema = z.object({ key_id: z.string() });
 
 export const AGENT_ID = 'scribe';
 export const PROJECT_ID = 'engine';
@@ -512,5 +518,56 @@ export function agentHandlers(store: AgentStore = agentsFixture()): RequestHandl
       filters: [],
     }),
     http.get('*/v1/memory', () => HttpResponse.json({ memories: [] })),
+  ];
+}
+
+/** The key a mock issue or rotation hands out, once, numbered from 1. */
+export const MOCK_KEY_PREFIX = 'zx_agent_key_';
+
+/**
+ * The server's API keys (auth_api_keys) over `keys`, and its extensions list running them: issue,
+ * rotate and revoke, each rotate and revoke held to the key's version. A key issued with
+ * `limited_to` keeps it across a rotation, as the server's does.
+ */
+export function agentKeyHandlers(keys: AgentKey[]): RequestHandler[] {
+  let issued = 0;
+  const mint = (name: string, limitedTo: string | null): { id: string; name: string; key: string } => {
+    issued += 1;
+    const id = `key-${String(issued)}`;
+    keys.push({ id, name, created_at: versionStamp(), updated_at: versionStamp(), limited_to: limitedTo });
+    return { id, name, key: `${MOCK_KEY_PREFIX}${String(issued)}` };
+  };
+  return [
+    serverExtensions(KEYS_EXTENSION),
+    http.get(`*${AGENT_KEYS_ENDPOINT}`, () => HttpResponse.json({ api_keys: keys })),
+    http.post(`*${AGENT_KEYS_ENDPOINT}/issue`, async ({ request }) => {
+      const body = IssueSchema.parse(await request.json());
+      return HttpResponse.json(mint(body.name, body.limited_to ?? null));
+    }),
+    http.post(`*${AGENT_KEYS_ENDPOINT}/rotate`, async ({ request }) => {
+      const { key_id: keyId } = RotateSchema.parse(await request.json());
+      const found = keys.find((row) => row.id === keyId && row.is_revoked !== true);
+      if (found === undefined) {
+        return notFound();
+      }
+      const stale = refuseStale(request, found);
+      if (stale !== null) {
+        return stale;
+      }
+      found.is_revoked = true;
+      return HttpResponse.json(mint(found.name, found.limited_to ?? null));
+    }),
+    http.delete(`*${AGENT_KEYS_ENDPOINT}/:id`, ({ params: { id }, request }) => {
+      const found = keys.find((row) => row.id === id && row.is_revoked !== true);
+      if (found === undefined) {
+        return notFound();
+      }
+      const stale = refuseStale(request, found);
+      if (stale !== null) {
+        return stale;
+      }
+      found.is_revoked = true;
+      return new HttpResponse(null, { status: HTTP_NO_CONTENT });
+    }),
   ];
 }
