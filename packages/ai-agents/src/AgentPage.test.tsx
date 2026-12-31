@@ -17,6 +17,7 @@ describe('AgentPage', () => {
       'Run it',
       'Turns',
       'Triggers',
+      'Models',
       'Abilities',
       'Context',
       'Working memory',

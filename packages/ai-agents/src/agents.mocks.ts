@@ -2,10 +2,12 @@
 // An in-memory agents server for the package's tests and stories (never compiled into dist): each
 // resource as the server's REST routes (each change held to the row's version), and on top of them
 // running a turn, a webhook trigger's secret, and a turn's activity tree. The prompts, memories and
-// conversations the pages read are served too.
+// conversations and provider instances the pages read are served too.
 import { http, HttpResponse, type RequestHandler } from 'msw';
+import type { ProviderInstance } from 'zephyrex';
 import { notFound, restTable, versionStamp } from 'zephyrex/testing/msw';
 import { z } from 'zod';
+import { AGENT_MODEL_ENDPOINT, type AgentModel, AgentModelSchema } from './agentModelsApi';
 import {
   ABILITY_ENDPOINT,
   type Ability,
@@ -82,6 +84,10 @@ export interface AgentStore {
   memoryLimit?: number;
   agentPrompts: AgentContextPrompt[];
   seats: ConversationSeat[];
+  /** The provider instances the user sees. */
+  instances: ProviderInstance[];
+  /** Agents' links to them: pins, and instances switched off for one agent. */
+  models: AgentModel[];
   triggers: Trigger[];
   turns: Turn[];
   activities: TurnActivity[];
@@ -150,7 +156,7 @@ const project = (id: string, name: string, parentId: string | null): Project => 
   ...stamped,
 });
 
-/** One agent (a favourite) with a grant, working memory, a context prompt, a seat, two triggers and two turns; a project nesting another. */
+/** One agent (a favourite) with a grant, working memory, a context prompt, a seat, a model switched off, two triggers and two turns; two models the user sees; a project nesting another. */
 export function agentsFixture(): AgentStore {
   return {
     agents: [agent('helper', 'Helper', false, null), agent(AGENT_ID, 'Scribe', true, 'fast')],
@@ -177,6 +183,18 @@ export function agentsFixture(): AgentStore {
     workingMemory: [{ id: 'wm-tone', agent_id: AGENT_ID, key: 'tone', content: 'Formal.', ...stamped }],
     agentPrompts: [{ id: 'acp-1', agent_id: AGENT_ID, prompt_id: 'style', ...stamped }],
     seats: [{ id: 'seat-1', agent_id: AGENT_ID, conversation_id: 'plans', active: true, auto_respond: false, ...stamped }],
+    instances: [
+      { id: 'cloud', name: 'Cloud', provider_id: 'openai', model_name: 'gpt-5', enabled: true, created_at: FIXTURE_VERSION },
+      {
+        id: 'local',
+        name: 'Local box',
+        provider_id: 'ollama',
+        model_name: null,
+        enabled: true,
+        created_at: FIXTURE_VERSION,
+      },
+    ],
+    models: [{ id: 'pia-cloud', agent_id: AGENT_ID, provider_instance_id: 'cloud', enabled: false, ...stamped }],
     triggers: [
       trigger('every-monday', { cron: '0 9 * * 1', invocation_payload: 'Write the weekly summary.', fire_count: 2 }),
       trigger('hook', { invocation_type: 'event', event_source: 'webhook', priority: 1 }),
@@ -417,6 +435,17 @@ export function agentHandlers(store: AgentStore = agentsFixture()): RequestHandl
       single: 'conversation_agent',
       plural: 'conversation_agents',
       filters: ['agent_id', 'conversation_id'],
+    }),
+    http.get('*/v1/provider/instance', () => HttpResponse.json({ provider_instances: store.instances })),
+    ...restTable({
+      rows: () => store.models,
+      set: (rows) => (store.models = rows),
+      schema: AgentModelSchema,
+      endpoint: AGENT_MODEL_ENDPOINT,
+      single: 'provider_instance_agent',
+      plural: 'provider_instance_agents',
+      filters: ['agent_id'],
+      defaults: { enabled: true },
     }),
     ...restTable({
       rows: () => store.triggers,
