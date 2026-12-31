@@ -25,7 +25,7 @@ import { withoutSession, withSession } from '@/testing/session';
 import { TestWrapper, testConfig } from '@/testing/TestWrapper';
 
 const HTTP_OK = 200;
-const HTTP_NOT_FOUND = 404;
+const ROUTE_NOT_FOUND = 404;
 const HTTP_PRECONDITION_FAILED = 412;
 const BASE = testConfig.server.baseUrl;
 const ME = { id: 'u-me', email: 'me@example.com', first_name: 'Me' };
@@ -160,7 +160,7 @@ describe('useRole', () => {
     const fetchMock = vi.fn(async (url: string) => {
       const path = url.replace(BASE, '');
       if (path === BUILT_IN_ROLES_PATH) {
-        return Promise.resolve(new Response(JSON.stringify({ detail: 'Not Found' }), { status: HTTP_NOT_FOUND }));
+        return Promise.resolve(new Response(JSON.stringify({ detail: 'Not Found' }), { status: ROUTE_NOT_FOUND }));
       }
       const body = path === '/v1/user' ? { user: ME } : members(ADMIN_ROLE_ID);
       return Promise.resolve(new Response(JSON.stringify(body), { status: HTTP_OK }));
