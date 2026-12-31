@@ -83,7 +83,7 @@ export function accountHandlers(store: AccountsStore = accountsFixture()): Reque
       if (found === undefined) {
         return HttpResponse.json({ detail: 'Account not found' }, { status: HTTP_NOT_FOUND });
       }
-      if (store.connections.some((row) => row.agent_id === agentId && row.identity_id === identityId)) {
+      if (store.connections.some((held) => held.agent_id === agentId && held.identity_id === identityId)) {
         return HttpResponse.json({ detail: ALREADY }, { status: HTTP_CONFLICT });
       }
       made += 1;

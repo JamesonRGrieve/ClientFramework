@@ -99,6 +99,7 @@ function ConnectForm({ agentId, unconnected }: { agentId: string; unconnected: r
     ).then((found) => {
       setProblem(found);
       setBusy(false);
+      return found;
     });
   };
   return (
