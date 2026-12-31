@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // An in-memory chains server for the package's tests and stories (never compiled into dist): the
 // chains, steps, runs and step results as the server's REST routes (each change held to the row's
-// version), running a chain, and stopping a run. The prompts and abilities steps name are served too.
+// version), running a chain, and stopping a run; the webhooks that start a chain or a prompt, and their
+// secrets. The prompts and abilities steps name are served too.
 import { http, HttpResponse, type RequestHandler } from 'msw';
 import { notFound, restTable, versionStamp } from 'zephyrex/testing/msw';
 import { z } from 'zod';
@@ -22,6 +23,7 @@ import {
   type StepResult,
   StepResultSchema,
 } from './chainsApi';
+import { CHAIN_WEBHOOK_ENDPOINT, type ChainWebhook, ChainWebhookSchema } from './chainWebhooksApi';
 
 /** When the fixture's rows were recorded: their version until a test or story changes one. */
 export const FIXTURE_VERSION = '2026-10-01T09:00:00.000001';
@@ -57,7 +59,11 @@ export interface ChainStore {
   results: StepResult[];
   prompts: z.infer<typeof PromptSchema>[];
   abilities: z.infer<typeof AbilitySchema>[];
+  webhooks: ChainWebhook[];
 }
+
+/** The secret the fixture's server shows for a webhook, once. */
+export const shownSecret = (webhookId: string): string => `whsec-${webhookId}`;
 
 const stamped = { created_at: FIXTURE_VERSION, updated_at: null };
 
@@ -124,6 +130,19 @@ const result = (sequence: number, stepName: string, kind: string, durationMs: nu
   duration_ms: durationMs,
 });
 
+const webhook = (id: string, fields: Partial<ChainWebhook>): ChainWebhook => ({
+  id,
+  user_id: 'u-me',
+  chain_id: null,
+  prompt_id: null,
+  name: null,
+  enabled: true,
+  last_fired_at: null,
+  fire_count: 0,
+  ...stamped,
+  ...fields,
+});
+
 /** A favourite chain of four steps (a search, a check, a summary and a set) with a run of each outcome; and a second chain. */
 export function chainsFixture(): ChainStore {
   return {
@@ -172,6 +191,15 @@ export function chainsFixture(): ChainStore {
     results: RUN_STEPS.map(([stepName, kind, durationMs], index) => result(index + 1, stepName, kind, durationMs)),
     prompts: [{ id: 'brief', name: 'Brief', favourite: true, content: 'Summarise {TEXT}.' }],
     abilities: [{ id: 'ab-search', name: 'web_search', friendly_name: 'Search the web', extension_id: 'ext-web' }],
+    webhooks: [
+      webhook('wh-digest', {
+        chain_id: CHAIN_ID,
+        name: 'Nightly import',
+        fire_count: 3,
+        last_fired_at: '2026-10-02T03:00:00',
+      }),
+      webhook('wh-brief', { prompt_id: 'brief', enabled: false }),
+    ],
   };
 }
 
@@ -181,6 +209,18 @@ const RunBodySchema = z.object({ inputs: z.record(z.string(), z.json()) });
 export function chainHandlers(store: ChainStore = chainsFixture()): RequestHandler[] {
   let ran = 0;
   return [
+    http.post(`*${CHAIN_WEBHOOK_ENDPOINT}/:id/secret`, ({ params: { id } }) => {
+      const found = store.webhooks.find((row) => row.id === id);
+      if (found === undefined) {
+        return notFound();
+      }
+      return HttpResponse.json({
+        webhook_id: found.id,
+        secret: shownSecret(found.id),
+        timestamp_header: 'X-Zephyrex-Timestamp',
+        signature_header: 'X-Zephyrex-Signature',
+      });
+    }),
     http.post(`*${CHAIN_ENDPOINT}/:id/run`, async ({ params: { id }, request }) => {
       const found = store.chains.find((row) => row.id === id);
       if (found === undefined) {
@@ -258,6 +298,16 @@ export function chainHandlers(store: ChainStore = chainsFixture()): RequestHandl
       single: 'chain_step_result',
       plural: 'chain_step_results',
       filters: ['chain_run_id'],
+    }),
+    ...restTable({
+      rows: () => store.webhooks,
+      set: (rows) => (store.webhooks = rows),
+      schema: ChainWebhookSchema,
+      endpoint: CHAIN_WEBHOOK_ENDPOINT,
+      single: 'chain_webhook',
+      plural: 'chain_webhooks',
+      filters: ['chain_id', 'prompt_id'],
+      defaults: { user_id: 'u-me', chain_id: null, prompt_id: null, enabled: true, fire_count: 0 },
     }),
     ...restTable({
       rows: () => store.prompts,

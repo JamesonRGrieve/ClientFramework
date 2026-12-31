@@ -12,7 +12,7 @@ describe('ChainPage', () => {
   it('shows the chain with each of its sections', async () => {
     const view = renderChains(<ChainPage params={{ chainId: CHAIN_ID }} />);
     expect(await view.findByRole('heading', { name: 'Daily digest', level: 1 })).toBeInTheDocument();
-    for (const title of ['Run it', 'Steps', 'Runs', 'Details']) {
+    for (const title of ['Run it', 'Steps', 'Runs', 'Webhooks', 'Details']) {
       expect(view.getByRole('heading', { name: title, level: 3 })).toBeInTheDocument();
     }
     expect(view.getByRole('link', { name: 'Chains' })).toHaveAttribute('href', '/chains');

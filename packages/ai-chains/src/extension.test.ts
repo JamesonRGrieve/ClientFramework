@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { aiChainsExtension as registered } from 'zephyrex/extensions';
 import { ChainPage } from './ChainPage';
 import { ChainsPage } from './ChainsPage';
+import { PromptWebhooksSlot } from './ChainWebhooks';
 import { aiChainsExtension } from './extension';
 
 describe('aiChainsExtension', () => {
@@ -14,6 +15,10 @@ describe('aiChainsExtension', () => {
       { path: '/chains/:chainId', component: ChainPage },
     ]);
     expect(aiChainsExtension.navItems).toEqual([{ title: 'Chains', url: '/chains' }]);
+  });
+
+  it('adds the webhooks that ask a prompt to the prompt’s page', () => {
+    expect(aiChainsExtension.pageSlots).toEqual({ prompt: [{ position: 'after', component: PromptWebhooksSlot }] });
   });
 
   it('keeps its pages behind sign-in', () => {

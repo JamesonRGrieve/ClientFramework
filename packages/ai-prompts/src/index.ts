@@ -4,7 +4,7 @@
 export { aiPromptsExtension } from './extension';
 export { PromptPage } from './PromptPage';
 export { PromptsPage } from './PromptsPage';
-export { PROMPTS_PATH, promptPagePath } from './routes';
+export { PROMPT_PAGE, PROMPTS_PATH, promptPagePath } from './routes';
 export {
   ARGUMENT_ENDPOINT,
   ArgumentSchema,

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { type PageSlotDefinition, PageSlotsProvider } from 'zephyrex';
 import { PromptPage } from './PromptPage';
 import { SUMMARY_ID } from './prompts.mocks';
 import { renderPrompts } from './testing.mocks';
@@ -15,6 +16,16 @@ describe('PromptPage', () => {
     expect(view.getByRole('form', { name: 'Prompt details' })).toBeInTheDocument();
     expect(await view.findByRole('list', { name: 'Arguments' })).toBeInTheDocument();
     expect(view.getByRole('form', { name: 'Try the prompt' })).toBeInTheDocument();
+  });
+
+  it('shows what an extension adds to the page, handed the prompt', async () => {
+    const Added: PageSlotDefinition['component'] = ({ pageProps }) => <p>Added for {String(pageProps?.['promptId'])}</p>;
+    const view = renderPrompts(
+      <PageSlotsProvider slots={{ prompt: [{ position: 'after', component: Added }] }}>
+        <PromptPage params={{ promptId: SUMMARY_ID }} />
+      </PageSlotsProvider>,
+    );
+    expect(await view.findByText(`Added for ${SUMMARY_ID}`)).toBeInTheDocument();
   });
 
   it('says a prompt that isn’t there does not exist for the user', async () => {

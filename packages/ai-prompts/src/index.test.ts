@@ -11,6 +11,7 @@ describe('@zephyrex/ai-prompts', () => {
         'BuiltPromptSchema',
         'MAX_PROMPT_CHARACTERS',
         'PROMPTS_PATH',
+        'PROMPT_PAGE',
         'PROMPT_ENDPOINT',
         'PromptPage',
         'PromptSchema',

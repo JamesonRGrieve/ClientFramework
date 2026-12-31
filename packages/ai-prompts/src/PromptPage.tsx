@@ -5,14 +5,15 @@ import { PageHeader } from 'zephyrex/ui/page-header';
 import { LoadProblem } from 'zephyrex/ui/load-problem';
 import Link from 'next/link.js';
 import type { ReactElement } from 'react';
+import { PageWithSlots } from 'zephyrex';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { PromptArguments } from './PromptArguments';
 import { PromptEditor } from './PromptEditor';
 import { usePrompt } from './promptsApi';
-import { PROMPTS_PATH } from './routes';
+import { PROMPT_PAGE, PROMPTS_PATH } from './routes';
 import { TryPrompt } from './TryPrompt';
 
-/** One prompt: its text, its arguments' defaults, and trying it. */
+/** One prompt: its text, its arguments' defaults, trying it, and what extensions add (its webhooks, from @zephyrex/ai-chains). */
 export function PromptPage({ params }: { params: Record<string, string> }): ReactElement {
   const promptId = params['promptId'] ?? '';
   const { data: prompt, error, isLoading, mutate } = usePrompt(promptId);
@@ -37,31 +38,33 @@ export function PromptPage({ params }: { params: Record<string, string> }): Reac
         title={prompt.name === null || prompt.name === undefined || prompt.name === '' ? 'Untitled prompt' : prompt.name}
         back={{ href: PROMPTS_PATH, label: 'Prompts' }}
       />
-      <Card>
-        <CardHeader>
-          <CardTitle>Prompt</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <PromptEditor key={prompt.id} prompt={prompt} />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Arguments</CardTitle>
-          <CardDescription>Each variable&apos;s default; a variable with none must be given a value.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <PromptArguments prompt={prompt} />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Try it</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <TryPrompt key={prompt.id} prompt={prompt} />
-        </CardContent>
-      </Card>
+      <PageWithSlots name={PROMPT_PAGE} pageProps={{ promptId: prompt.id }}>
+        <Card>
+          <CardHeader>
+            <CardTitle>Prompt</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <PromptEditor key={prompt.id} prompt={prompt} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Arguments</CardTitle>
+            <CardDescription>Each variable&apos;s default; a variable with none must be given a value.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <PromptArguments prompt={prompt} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Try it</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <TryPrompt key={prompt.id} prompt={prompt} />
+          </CardContent>
+        </Card>
+      </PageWithSlots>
     </main>
   );
 }

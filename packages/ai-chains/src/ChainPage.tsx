@@ -12,6 +12,7 @@ import { ChainRuns } from './ChainRuns';
 import { CHAIN_DETAILS_ANCHOR, ChainSidebar } from './ChainSidebar';
 import { useChain } from './chainsApi';
 import { ChainSteps } from './ChainSteps';
+import { ChainWebhooks } from './ChainWebhooks';
 import { CHAIN_PAGE, CHAINS_PATH } from './routes';
 import { RunChain } from './RunChain';
 
@@ -39,7 +40,7 @@ function Section({
   );
 }
 
-/** One chain: running it, its steps, what its runs did, and its details and bounds. */
+/** One chain: running it, its steps, what its runs did, the webhooks that start it, and its details and bounds. */
 export function ChainPage({ params }: { params: Record<string, string> }): ReactElement {
   const chainId = params['chainId'] ?? '';
   const { data: chain, error, isLoading, mutate } = useChain(chainId);
@@ -79,6 +80,9 @@ export function ChainPage({ params }: { params: Record<string, string> }): React
         </Section>
         <Section title='Runs' description='How each run went, and the steps it executed.'>
           <ChainRuns chainId={chain.id} />
+        </Section>
+        <Section title='Webhooks' description='Another program starts it by a signed call, as you.'>
+          <ChainWebhooks target={{ kind: 'chain', id: chain.id }} />
         </Section>
         <Section title='Details' id={CHAIN_DETAILS_ANCHOR}>
           <ChainDetails key={chain.id} chain={chain} />
