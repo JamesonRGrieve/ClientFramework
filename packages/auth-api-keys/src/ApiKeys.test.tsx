@@ -23,6 +23,7 @@ const ISSUE_KEY = 'Issue key';
 const KEY_NAME = 'Key name';
 const ISSUED = 'zx_raw_key_3';
 const AGENT_LIMIT = 'agent:scribe';
+const DEPLOY_BODY = '{"name":"Deploy"}';
 const SIGN_IN_AGAIN = { name: 'Sign in again' };
 
 /** The server's answer when issuing needs a more recent sign-in than the session's (server 332afc3c). */
@@ -130,7 +131,7 @@ describe('ApiKeys', () => {
     await user.type(await view.findByLabelText(KEY_NAME), 'Deploy');
     await user.click(view.getByRole('button', { name: ISSUE_KEY }));
     expect(await view.findByText(ISSUED)).toBeInTheDocument();
-    expect(calls.find(({ url }) => url === `${ENDPOINT}/issue`)?.init?.body).toBe('{"name":"Deploy"}');
+    expect(calls.find(({ url }) => url === `${ENDPOINT}/issue`)?.init?.body).toBe(DEPLOY_BODY);
     await user.click(view.getByRole('button', { name: 'Done' }));
     expect(view.queryByText(ISSUED)).toBeNull();
     expect(await view.findByText('Deploy')).toBeInTheDocument();
@@ -159,7 +160,7 @@ describe('ApiKeys', () => {
     await user.type(within(dialog).getByLabelText('Password'), 'secret');
     await user.click(within(dialog).getByRole('button', SIGN_IN_AGAIN));
     expect(await view.findByText(ISSUED)).toBeInTheDocument();
-    expect(issues().map((init) => init?.body)).toEqual(['{"name":"Deploy"}', '{"name":"Deploy"}']);
+    expect(issues().map((init) => init?.body)).toEqual([DEPLOY_BODY, DEPLOY_BODY]);
   });
 
   it('issues nothing when the user closes the sign-in, and says so', async () => {

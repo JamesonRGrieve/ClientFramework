@@ -62,9 +62,9 @@ describe('the agent keys API', () => {
       key: `${MOCK_KEY_PREFIX}1`,
     });
     await issueAgentKey(client, AGENT_ID, 'Brief', '2026-12-31T23:59:59.000Z');
-    expect(writesOf(calls).map(([, , body]) => JSON.parse(String(body)))).toEqual([
-      { name: 'Report', limited_to: `agent:${AGENT_ID}` },
-      { name: 'Brief', limited_to: `agent:${AGENT_ID}`, expires_at: '2026-12-31T23:59:59.000Z' },
+    expect(writesOf(calls).map(([, , body]) => body)).toEqual([
+      JSON.stringify({ name: 'Report', limited_to: `agent:${AGENT_ID}` }),
+      JSON.stringify({ name: 'Brief', limited_to: `agent:${AGENT_ID}`, expires_at: '2026-12-31T23:59:59.000Z' }),
     ]);
   });
 

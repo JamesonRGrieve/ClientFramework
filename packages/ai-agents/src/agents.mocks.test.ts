@@ -78,7 +78,7 @@ describe('the mock agents server', () => {
     const issued = await serve(`${BASE}${KEYS}/issue`, request('POST', { name: 'Report', limited_to: SCRIBE_LIMIT }));
     await expect(issued.json()).resolves.toEqual({ id: 'key-1', name: 'Report', key: `${MOCK_KEY_PREFIX}1` });
     const [first] = keys;
-    const seen = `"${first?.updated_at ?? ''}"`;
+    const seen = `"${first.updated_at ?? ''}"`;
     expect((await serve(`${BASE}${KEYS}/rotate`, request('POST', { key_id: 'key-1' }))).status).toBe(
       HTTP_PRECONDITION_REQUIRED,
     );
