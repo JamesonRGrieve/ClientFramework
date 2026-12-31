@@ -3,6 +3,7 @@
 // servers need msw installed.
 import { getResponse, http, HttpResponse, type RequestHandler } from 'msw';
 import { z } from 'zod';
+import { BUILT_IN_ROLES_PATH, DEFAULT_BUILT_IN_ROLES } from '../lib/zephyrex/builtInRoles';
 import { etagOf, type Versioned } from '../lib/zephyrex/client';
 
 const CREATED = 201;
@@ -50,14 +51,18 @@ export const notFound = (): Response => HttpResponse.json({ detail: 'Not found' 
 /** The server’s default answer to the shell’s extensions read in a unit test: it runs none. */
 const NO_EXTENSIONS = http.get('*/v1/extension', () => HttpResponse.json({ extensions: [] }));
 
+/** The server's built-in roles at their default ids, as in the stories; role checks read them. */
+const DEFAULT_ROLES = http.get(`*${BUILT_IN_ROLES_PATH}`, () => HttpResponse.json({ roles: DEFAULT_BUILT_IN_ROLES }));
+
 /**
  * A `fetch` answered by msw `handlers`, for stubbing in unit tests with the same mock server the
  * stories use. The shell asks which extensions the server runs; unless a handler answers that, the
- * server runs none, as in the stories. Any other request no handler answers gets an empty JSON
- * object, like the app shell's reads.
+ * server runs none, as in the stories. Its built-in roles have the default ids unless a handler
+ * says otherwise. Any other request no handler answers gets an empty JSON object, like the app
+ * shell's reads.
  */
 export function fetchFrom(handlers: RequestHandler[]): typeof fetch {
-  const answers = [...handlers, NO_EXTENSIONS];
+  const answers = [...handlers, NO_EXTENSIONS, DEFAULT_ROLES];
   return async (input, init) => {
     const request = new Request(input instanceof Request ? input : String(input), init);
     return (await getResponse(answers, request)) ?? HttpResponse.json({});

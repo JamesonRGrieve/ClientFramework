@@ -106,6 +106,7 @@ const EXPORTS = [
   'UpgradePrompt',
   'useActiveExtensions',
   'useAppDrawer',
+  'useBuiltInRoles',
   'useClient',
   'useConversationFeed',
   'useDraft',

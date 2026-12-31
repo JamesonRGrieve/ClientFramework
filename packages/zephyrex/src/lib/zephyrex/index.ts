@@ -62,7 +62,9 @@ export {
   useMarkNotificationRead,
   ADMIN_ROLE_ID,
   SUPERADMIN_ROLE_ID,
+  useBuiltInRoles,
 } from './hooks';
+export type { BuiltInRole } from './builtInRoles';
 export type { User, Role, Team, TeamMembership, ServerExtension, Provider, Notification, UseReadOptions } from './hooks';
 export type { RoleGate, RoleFlags } from './roleGate';
 export { activeTeamId, clearCookie, setActiveTeam } from './cookies';

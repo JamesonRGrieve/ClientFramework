@@ -5,6 +5,7 @@ import type { ReactElement } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
+import { BUILT_IN_ROLES_PATH, DEFAULT_BUILT_IN_ROLES } from './builtInRoles';
 import {
   ADMIN_ROLE_ID,
   type Notification as InboxNotification,
@@ -24,16 +25,21 @@ import { withoutSession, withSession } from '@/testing/session';
 import { TestWrapper, testConfig } from '@/testing/TestWrapper';
 
 const HTTP_OK = 200;
+const HTTP_NOT_FOUND = 404;
 const HTTP_PRECONDITION_FAILED = 412;
 const BASE = testConfig.server.baseUrl;
 const ME = { id: 'u-me', email: 'me@example.com', first_name: 'Me' };
 
 type Routes = Record<string, object>;
 
+/** The server's built-in roles, at their default ids unless a test serves its own. */
+const BUILT_IN = { [BUILT_IN_ROLES_PATH]: { roles: DEFAULT_BUILT_IN_ROLES } };
+
 /** Serve JSON by exact path; anything else is an empty object. Returns the fetch mock. */
 const serve = (routes: Routes): Mock<(url: string) => Promise<Response>> => {
+  const answers: Routes = { ...BUILT_IN, ...routes };
   const fetchMock = vi.fn(async (url: string) =>
-    Promise.resolve(new Response(JSON.stringify(routes[url.replace(BASE, '')] ?? {}), { status: HTTP_OK })),
+    Promise.resolve(new Response(JSON.stringify(answers[url.replace(BASE, '')] ?? {}), { status: HTTP_OK })),
   );
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
@@ -125,6 +131,51 @@ describe('useRole', () => {
     await waitFor(() => {
       expect(result.current).toEqual({ isAdmin: true, isSuperAdmin: true, isRoot: false, roleId: SUPERADMIN_ROLE_ID });
     });
+  });
+
+  it('reads which role is the admin or superadmin from the server’s own ids, never the default ones', async () => {
+    const own = DEFAULT_BUILT_IN_ROLES.map((role) => ({ ...role, id: `own-${role.name}` }));
+    serve({
+      '/v1/user': { user: ME },
+      '/v1/team/t1/user': members('own-admin'),
+      [BUILT_IN_ROLES_PATH]: { roles: own },
+    });
+    const { result } = renderHook(() => useRole('t1'), { wrapper: TestWrapper });
+    await waitFor(() => {
+      expect(result.current).toEqual({ isAdmin: true, isSuperAdmin: false, isRoot: false, roleId: 'own-admin' });
+    });
+    serve({
+      '/v1/user': { user: ME },
+      '/v1/team/t2/user': members(ADMIN_ROLE_ID),
+      [BUILT_IN_ROLES_PATH]: { roles: own },
+    });
+    const { result: defaultId } = renderHook(() => useRole('t2'), { wrapper: TestWrapper });
+    await waitFor(() => {
+      expect(defaultId.current.roleId).toBe(ADMIN_ROLE_ID);
+    });
+    expect(defaultId.current.isAdmin).toBe(false);
+  });
+
+  it('takes the default ids from a server older than the built-in roles, and none from a failed read', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      const path = url.replace(BASE, '');
+      if (path === BUILT_IN_ROLES_PATH) {
+        return Promise.resolve(new Response(JSON.stringify({ detail: 'Not Found' }), { status: HTTP_NOT_FOUND }));
+      }
+      const body = path === '/v1/user' ? { user: ME } : members(ADMIN_ROLE_ID);
+      return Promise.resolve(new Response(JSON.stringify(body), { status: HTTP_OK }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { result } = renderHook(() => useRole('t1'), { wrapper: TestWrapper });
+    await waitFor(() => {
+      expect(result.current.isAdmin).toBe(true);
+    });
+    serve({ '/v1/user': { user: ME }, '/v1/team/t2/user': members(ADMIN_ROLE_ID), [BUILT_IN_ROLES_PATH]: {} });
+    const { result: failed } = renderHook(() => useRole('t2'), { wrapper: TestWrapper });
+    await waitFor(() => {
+      expect(failed.current.roleId).toBe(ADMIN_ROLE_ID);
+    });
+    expect(failed.current.isAdmin).toBe(false);
   });
 
   it('reads ROOT from the user (is_root), with or without a team role', async () => {

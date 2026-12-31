@@ -3,6 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { deleteCookie, setCookie } from 'cookies-next/client';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BUILT_IN_ROLES_PATH, DEFAULT_BUILT_IN_ROLES } from './builtInRoles';
 import { ADMIN_ROLE_ID } from './hooks';
 import type { NavItemDefinition } from './types';
 import { useNavItems } from './useNavItems';
@@ -41,11 +42,14 @@ describe('useNavItems', () => {
     const members = Promise.withResolvers<Response>();
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url: string) =>
-        url.replace(BASE, '') === '/v1/team/t1/user'
-          ? members.promise
-          : Promise.resolve(new Response(JSON.stringify({ user: ME }), { status: HTTP_OK })),
-      ),
+      vi.fn(async (url: string) => {
+        const path = url.replace(BASE, '');
+        if (path === '/v1/team/t1/user') {
+          return members.promise;
+        }
+        const body = path === BUILT_IN_ROLES_PATH ? { roles: DEFAULT_BUILT_IN_ROLES } : { user: ME };
+        return Promise.resolve(new Response(JSON.stringify(body), { status: HTTP_OK }));
+      }),
     );
     const { result } = renderHook(() => useNavItems(), { wrapper });
     // While the role loads, the gated entry stays hidden rather than flashing up.

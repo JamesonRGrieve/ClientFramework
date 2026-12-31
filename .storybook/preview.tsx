@@ -3,6 +3,7 @@ import type { AnyHandler } from 'msw';
 import type { MswParameter, mswLoader as MswLoader } from 'msw-storybook-addon/csf3';
 import React from 'react';
 import { TooltipProvider } from '../packages/zephyrex/src/components/ui/tooltip';
+import { BUILT_IN_ROLES_PATH, DEFAULT_BUILT_IN_ROLES } from '../packages/zephyrex/src/lib/zephyrex/builtInRoles';
 import './storybook.css';
 
 type MswStoryLoader = ReturnType<typeof MswLoader>;
@@ -42,6 +43,8 @@ async function loadMsw(): Promise<MswStoryLoader> {
     // The default for every story: the server runs no extensions. A story that needs some overrides it
     // with its own `/v1/extension` handler (testing/msw's `serverExtensions(...)`, or a failing answer).
     http.get('*/v1/extension', () => HttpResponse.json({ extensions: [] })),
+    // The server's built-in roles, at its default ids: role checks read them, never fixed ids.
+    http.get(`*${BUILT_IN_ROLES_PATH}`, () => HttpResponse.json({ roles: DEFAULT_BUILT_IN_ROLES })),
   ];
   return async (context) => {
     // The loader is given this render's own context, not a copy: it sets `context.msw`, and the addon's

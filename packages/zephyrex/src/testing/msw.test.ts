@@ -2,6 +2,7 @@
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { BUILT_IN_ROLES_PATH, DEFAULT_BUILT_IN_ROLES } from '../lib/zephyrex/builtInRoles';
 import { fetchFrom, notFound, recordingFetch, refuseStale, restTable, rowOf, versionStamp, writesOf } from './msw';
 
 const BASE = 'http://localhost:1996';
@@ -27,6 +28,14 @@ describe('fetchFrom', () => {
     const unmatched = await answer(`${BASE}/v1/elsewhere`);
     expect(unmatched.status).toBe(200);
     await expect(unmatched.json()).resolves.toEqual({});
+  });
+
+  it('answers the built-in roles at their default ids unless a handler gives the server its own', async () => {
+    await expect((await answer(`${BASE}${BUILT_IN_ROLES_PATH}`)).json()).resolves.toEqual({
+      roles: DEFAULT_BUILT_IN_ROLES,
+    });
+    const own = fetchFrom([http.get(`*${BUILT_IN_ROLES_PATH}`, () => HttpResponse.json({ roles: [] }))]);
+    await expect((await own(`${BASE}${BUILT_IN_ROLES_PATH}`)).json()).resolves.toEqual({ roles: [] });
   });
 });
 

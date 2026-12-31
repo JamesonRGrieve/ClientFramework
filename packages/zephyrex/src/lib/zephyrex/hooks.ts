@@ -7,6 +7,13 @@ import useSWR, { type SWRConfiguration, type SWRResponse, useSWRConfig } from 's
 import { z } from 'zod';
 import { HTTP_STATUS } from '../api/httpStatus';
 import { ApiError, StaleWriteError, type Versioned, type ZephyrexClient } from './client';
+import {
+  BUILT_IN_ROLES_PATH,
+  type BuiltInRole,
+  builtInRoleId,
+  BuiltInRolesSchema,
+  DEFAULT_BUILT_IN_ROLES,
+} from './builtInRoles';
 import { activeTeamId, setActiveTeam, teamToActivate } from './cookies';
 import type { RoleFlags } from './roleGate';
 import { subscribeToSession } from './sessionSignal';
@@ -139,8 +146,34 @@ export function useUser(): SWRResponse<User, Error, undefined> {
 
 // --- Role ---
 
-export const SUPERADMIN_ROLE_ID = 'FFFFFFFF-0000-0000-FFFF-FFFFFFFFFFFF';
-export const ADMIN_ROLE_ID = 'FFFFFFFF-0000-0000-AAAA-FFFFFFFFFFFF';
+/**
+ * The superadmin role's id on a server left at its default settings. A server may set its own
+ * (`SUPERADMIN_ROLE_ID`): read it with `useBuiltInRoles`, as `useRole` does.
+ */
+export const SUPERADMIN_ROLE_ID = builtInRoleId(DEFAULT_BUILT_IN_ROLES, 'superadmin') ?? '';
+/**
+ * The admin role's id on a server left at its default settings. A server may set its own
+ * (`ADMIN_ROLE_ID`): read it with `useBuiltInRoles`, as `useRole` does.
+ */
+export const ADMIN_ROLE_ID = builtInRoleId(DEFAULT_BUILT_IN_ROLES, 'admin') ?? '';
+
+/**
+ * This server's built-in roles (`user`, `admin`, `superadmin`) and their ids. A server older than
+ * the route answers 404: it has the default ids, so those are its answer. Teams' own roles are not
+ * among them.
+ */
+export function useBuiltInRoles(): SWRResponse<readonly BuiltInRole[], Error, undefined> {
+  return useRead(BUILT_IN_ROLES_PATH, async (client, path) => {
+    try {
+      return BuiltInRolesSchema.parse(await client.get(path)).roles;
+    } catch (error) {
+      if (isNotFound(error)) {
+        return DEFAULT_BUILT_IN_ROLES;
+      }
+      throw error;
+    }
+  });
+}
 
 const TeamMembershipSchema = z.object({
   user_id: z.string(),
@@ -168,7 +201,8 @@ export interface Role extends RoleFlags {
 
 /**
  * The signed-in user's role in `teamId` (default: the active team). Roles belong to team
- * memberships, not users, so this reads the team's members (GET /v1/team/{id}/user).
+ * memberships, not users, so this reads the team's members (GET /v1/team/{id}/user). Whether it is
+ * the admin or superadmin role is read against this server's built-in roles, never fixed ids.
  */
 export function useRole(teamId: string | null = activeTeamId()): Role {
   const { data: user } = useUser();
@@ -184,17 +218,16 @@ export function useRole(teamId: string | null = activeTeamId()): Role {
     }
   });
   const roleId = members?.find((member) => member.user_id === user?.id)?.role_id ?? null;
+  // This server's own ids for the roles: neither flag holds until they have loaded.
+  const { data: builtIns } = useBuiltInRoles();
+  const adminId = builtInRoleId(builtIns, 'admin');
+  const superAdminId = builtInRoleId(builtIns, 'superadmin');
   // ROOT is the account, not a team role: false while the user loads, and for any other account.
   const isRoot = user?.is_root === true;
-  return useMemo(
-    () => ({
-      isAdmin: roleId === ADMIN_ROLE_ID || roleId === SUPERADMIN_ROLE_ID,
-      isSuperAdmin: roleId === SUPERADMIN_ROLE_ID,
-      isRoot,
-      roleId,
-    }),
-    [roleId, isRoot],
-  );
+  return useMemo(() => {
+    const isSuperAdmin = roleId !== null && roleId === superAdminId;
+    return { isAdmin: isSuperAdmin || (roleId !== null && roleId === adminId), isSuperAdmin, isRoot, roleId };
+  }, [roleId, adminId, superAdminId, isRoot]);
 }
 
 // --- Teams ---

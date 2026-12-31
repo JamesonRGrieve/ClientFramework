@@ -8,6 +8,7 @@ import { type ReactElement, type ReactNode, useState } from 'react';
 import { SWRConfig, type SWRConfiguration } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { DEFAULT_BUILT_IN_ROLES } from './builtInRoles';
 import { useNotifications, useProviders, useRole, useSelectedTeam, useServerExtensions, useTeams, useUser } from './hooks';
 import { useList } from './useList';
 import { ZephyrexApp } from './index';
@@ -26,6 +27,7 @@ const ROUTES = new Map<string, object>([
   ['/v1/user', { user: { id: 'u1', email: 'ada@example.com' } }],
   ['/v1/team', { teams: [TEAM] }],
   ['/v1/team/t1/user', { user_teams: [{ user_id: 'u1', team_id: 't1', role_id: 'r1' }] }],
+  ['/v1/role/public/built-in', { roles: DEFAULT_BUILT_IN_ROLES }],
   ['/v1/extension', { extensions: [] }],
   ['/v1/provider', { providers: [] }],
   ['/v1/user-notifications', { user_notifications: [] }],
@@ -99,6 +101,7 @@ const REGION_ROUTES = [
   '/v1/user',
   '/v1/team',
   '/v1/team/t1/user',
+  '/v1/role/public/built-in',
   '/v1/extension',
   '/v1/user-notifications',
   '/v1/notifications',
