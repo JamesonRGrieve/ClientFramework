@@ -47,11 +47,8 @@ const ChainWebhookSecretSchema = z.object({
 });
 export type ChainWebhookSecret = z.infer<typeof ChainWebhookSecretSchema>;
 
-/** A webhook's fields as its owner sets them. */
-export interface ChainWebhookFields {
-  name: string | null;
-  enabled: boolean;
-}
+/** A webhook's fields as its owner sets them (a type, not an interface: a record write sends it as JSON). */
+export type ChainWebhookFields = { name: string | null; enabled: boolean };
 
 /** The field naming what a webhook starts. */
 const targetOf = (target: WebhookTarget): { chain_id: string } | { prompt_id: string } =>
