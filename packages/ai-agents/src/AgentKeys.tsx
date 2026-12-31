@@ -127,7 +127,7 @@ function KeyRow({
   );
 }
 
-/** Keys that let a program ask this agent, and only this agent, as the user. */
+/** The user's own keys that let a program ask this agent alone, as them; others' keys to it aren't shown. */
 function KeysOf({ agentId }: { agentId: string }): ReactElement {
   const nameId = useId();
   const expiryId = useId();
@@ -210,12 +210,12 @@ function KeysOf({ agentId }: { agentId: string }): ReactElement {
           void settleRevoke(writing).then(setProblem);
         }}
       />
-      {error !== undefined && <LoadProblem what='its keys' error={error} onRetry={mutate} />}
+      {error !== undefined && <LoadProblem what='your keys for this agent' error={error} onRetry={mutate} />}
       {error === undefined && (keys?.length ?? 0) === 0 && (
-        <ListStatus loading={isLoading}>No program can ask it yet: it has no keys.</ListStatus>
+        <ListStatus loading={isLoading}>You have no keys for this agent.</ListStatus>
       )}
       {keys !== undefined && keys.length > 0 && (
-        <ul aria-label='Its keys' className='divide-y rounded-md border'>
+        <ul aria-label='Your keys for this agent' className='divide-y rounded-md border'>
           {keys.map((agentKey) => (
             <KeyRow key={agentKey.id} agentKey={agentKey} onRotate={onRotate} onRevoke={onRevoke} />
           ))}

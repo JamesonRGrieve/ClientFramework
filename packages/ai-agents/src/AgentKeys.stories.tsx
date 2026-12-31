@@ -36,7 +36,7 @@ type Story = StoryObj<typeof AgentKeys>;
 /** An agent a nightly job asks with its own key. */
 export const WithAKey: Story = {};
 
-/** An agent no program can ask yet: issuing its first key shows it once, with the call to make. */
+/** No key of yours for this agent yet: issuing one shows it once, with the call to make. */
 export const NoKeysYet: Story = {
   parameters: { msw: { handlers: [...agentKeyHandlers([]), ...agentHandlers()] } },
 };

@@ -12,6 +12,7 @@ import { renderAgents } from './testing.mocks';
 const KEY_NAME = 'Key name';
 const ISSUE_KEY = 'Issue key';
 const HTTP_UNPROCESSABLE = 422;
+const YOUR_KEYS = 'Your keys for this agent';
 const NIGHTLY = 'Nightly report';
 const LIMIT = `agent:${AGENT_ID}`;
 const FIRST_KEY = `${MOCK_KEY_PREFIX}1`;
@@ -73,7 +74,7 @@ describe('AgentKeys', () => {
       key('k3', 'Other agent', 'agent:clerk'),
       { ...key('k4', 'Gone'), is_revoked: true },
     ]);
-    const list = await view.findByRole('list', { name: 'Its keys' });
+    const list = await view.findByRole('list', { name: YOUR_KEYS });
     expect(within(list).getAllByRole('listitem')).toHaveLength(1);
     expect(within(list).getByText(NIGHTLY)).toBeInTheDocument();
   });
@@ -86,7 +87,7 @@ describe('AgentKeys', () => {
       sent = body;
       return undefined;
     });
-    expect(await view.findByText('No program can ask it yet: it has no keys.')).toBeInTheDocument();
+    expect(await view.findByText('You have no keys for this agent.')).toBeInTheDocument();
     await user.type(view.getByLabelText(KEY_NAME), NIGHTLY);
     await user.click(view.getByRole('button', { name: ISSUE_KEY }));
     const notice = await view.findByRole('status');
@@ -94,7 +95,7 @@ describe('AgentKeys', () => {
     expect(notice).toHaveTextContent(`POST ${testConfig.server.baseUrl}/v1/agent/${AGENT_ID}/ask`);
     expect(notice).toHaveTextContent('X-API-Key');
     expect(JSON.parse(sent)).toEqual({ name: NIGHTLY, limited_to: LIMIT });
-    expect(await view.findByRole('list', { name: 'Its keys' })).toHaveTextContent(NIGHTLY);
+    expect(await view.findByRole('list', { name: YOUR_KEYS })).toHaveTextContent(NIGHTLY);
     await user.click(within(notice).getByRole('button', { name: 'Done' }));
     expect(view.queryByText(FIRST_KEY)).not.toBeInTheDocument();
   });
