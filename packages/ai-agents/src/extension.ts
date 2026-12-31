@@ -5,9 +5,13 @@ import { aiAgentsExtension as registered } from 'zephyrex/extensions';
 import { AgentPage } from './AgentPage';
 import { AgentsPage } from './AgentsPage';
 import { ConversationAgentsSlot } from './ConversationAgents';
+import { ExtensionChoices } from './ExtensionChoices';
 import { ProjectPage } from './ProjectPage';
 import { ProjectsPage } from './ProjectsPage';
 import { AGENTS_PATH, PROJECTS_PATH } from './routes';
+import { TeamExtensionRules } from './TeamExtensionRules';
+
+const EXTENSION_CHOICES_PRIORITY = 45;
 
 /** The AI agents client extension with its pages and menu entries, for an app's `extensions`. */
 export const aiAgentsExtension: ZephyrexClientExtension = {
@@ -25,4 +29,9 @@ export const aiAgentsExtension: ZephyrexClientExtension = {
   ],
   // A chat's own page lists the agents in it, and seats more there.
   pageSlots: { [CONVERSATION_PAGE]: [{ position: 'after', component: ConversationAgentsSlot }] },
+  // A team's admins say which extensions its agents may use; each person chooses where it is left to them.
+  teamSections: [TeamExtensionRules],
+  managementTabs: [
+    { id: 'agent-extensions', label: 'Agent extensions', component: ExtensionChoices, priority: EXTENSION_CHOICES_PRIORITY },
+  ],
 };

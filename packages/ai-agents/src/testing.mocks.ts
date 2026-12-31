@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { TestWrapper } from 'zephyrex/testing';
 import { type Call, fetchFrom, recordingFetch } from 'zephyrex/testing/msw';
 import { agentHandlers, agentsFixture, type AgentStore } from './agents.mocks';
+import { rulesFixture, rulesHandlers, type RulesStore } from './extensionRules.mocks';
 
 /** Renders `ui` under the Zephyrex test app, its requests answered by the agent routes over `store`. */
 export function renderAgents(ui: ReactElement, store: AgentStore = agentsFixture()): RenderResult {
@@ -50,4 +51,10 @@ export function recordCalls(store: AgentStore): Call[] {
   const recorded = recordingFetch(agentHandlers(store));
   vi.stubGlobal('fetch', vi.fn(recorded.fetch));
   return recorded.calls;
+}
+
+/** Renders `ui` under the Zephyrex test app, its requests answered by the extension rules server over `store`. */
+export function renderRules(ui: ReactElement, store: RulesStore = rulesFixture()): RenderResult {
+  vi.stubGlobal('fetch', vi.fn(fetchFrom(rulesHandlers(store))));
+  return render(createElement(TestWrapper, null, ui));
 }

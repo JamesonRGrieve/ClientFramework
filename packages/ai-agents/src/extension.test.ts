@@ -5,8 +5,10 @@ import { AgentPage } from './AgentPage';
 import { AgentsPage } from './AgentsPage';
 import { ConversationAgentsSlot } from './ConversationAgents';
 import { aiAgentsExtension } from './extension';
+import { ExtensionChoices } from './ExtensionChoices';
 import { ProjectPage } from './ProjectPage';
 import { ProjectsPage } from './ProjectsPage';
+import { TeamExtensionRules } from './TeamExtensionRules';
 
 describe('aiAgentsExtension', () => {
   it('is the registered AI agents extension, with the agent and project pages and menu entries', () => {
@@ -28,6 +30,13 @@ describe('aiAgentsExtension', () => {
     expect(aiAgentsExtension.pageSlots).toEqual({
       conversation: [{ position: 'after', component: ConversationAgentsSlot }],
     });
+  });
+
+  it('puts the team’s extension rules on the team page and each person’s own choices on their account page', () => {
+    expect(aiAgentsExtension.teamSections).toEqual([TeamExtensionRules]);
+    expect(aiAgentsExtension.managementTabs).toEqual([
+      { id: 'agent-extensions', label: 'Agent extensions', component: ExtensionChoices, priority: 45 },
+    ]);
   });
 
   it('keeps its pages behind sign-in', () => {
