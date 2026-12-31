@@ -18,6 +18,7 @@ describe('AgentPage', () => {
       'Turns',
       'Triggers',
       'Keys',
+      'Accounts',
       'Kept out',
       'Models',
       'Abilities',

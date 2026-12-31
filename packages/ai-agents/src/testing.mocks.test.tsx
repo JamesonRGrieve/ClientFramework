@@ -3,9 +3,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { agentsFixture } from './agents.mocks';
 import { useAgents } from './agentsApi';
 import { useTeamExtensionRules } from './extensionRulesApi';
-import { recordCalls, renderAgents, renderRules } from './testing.mocks';
+import { useAgentAccounts } from './agentAccountsApi';
+import { recordCalls, renderAccounts, renderAgents, renderRules } from './testing.mocks';
 
 const BASE = 'http://localhost:1996';
+
+function ConnectionCount(): string {
+  return `${String(useAgentAccounts('scribe').data?.length ?? 0)} connections`;
+}
 
 function RuleCount(): string {
   return `${String(useTeamExtensionRules().data?.length ?? 0)} rules`;
@@ -38,5 +43,9 @@ describe('the test helpers', () => {
 
   it('render from the extension rules server', async () => {
     expect(await renderRules(<RuleCount />).findByText('2 rules')).toBeInTheDocument();
+  });
+
+  it('render from the outside accounts server', async () => {
+    expect(await renderAccounts(<ConnectionCount />).findByText('1 connections')).toBeInTheDocument();
   });
 });

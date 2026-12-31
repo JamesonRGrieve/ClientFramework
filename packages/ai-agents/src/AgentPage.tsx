@@ -10,6 +10,7 @@ import { PageWithSlots, useClient } from 'zephyrex';
 import { AccessDenials } from 'zephyrex/pages/access';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { AgentAbilities } from './AgentAbilities';
+import { AgentAccounts } from './AgentAccounts';
 import { AgentConversations } from './AgentConversations';
 import { AgentDetails } from './AgentDetails';
 import { AgentKeys } from './AgentKeys';
@@ -102,6 +103,9 @@ export function AgentPage({ params }: { params: Record<string, string> }): React
         </Section>
         <Section title='Keys' description='Let a program ask this agent, and only this agent, as you.'>
           <AgentKeys agentId={agent.id} />
+        </Section>
+        <Section title='Accounts' description='The outside accounts it uses: Google, Microsoft and the like.'>
+          <AgentAccounts agentId={agent.id} ownerId={agent.user_id ?? null} />
         </Section>
         <Section title='Kept out' description='Who may not reach it, whatever they are granted.'>
           <AccessDenials resourceType='agents' resourceId={agent.id} />
