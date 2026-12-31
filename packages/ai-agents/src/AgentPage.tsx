@@ -7,6 +7,7 @@ import { AgentMemories } from '@zephyrex/ai-memories';
 import Link from 'next/link.js';
 import type { ReactElement, ReactNode } from 'react';
 import { PageWithSlots, useClient } from 'zephyrex';
+import { AccessDenials } from 'zephyrex/pages/access';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { AgentAbilities } from './AgentAbilities';
 import { AgentConversations } from './AgentConversations';
@@ -101,6 +102,9 @@ export function AgentPage({ params }: { params: Record<string, string> }): React
         </Section>
         <Section title='Keys' description='Let a program ask this agent, and only this agent, as you.'>
           <AgentKeys agentId={agent.id} />
+        </Section>
+        <Section title='Kept out' description='Who may not reach it, whatever they are granted.'>
+          <AccessDenials resourceType='agents' resourceId={agent.id} />
         </Section>
         <Section title='Models' description='What it thinks on: pinned, or off for this agent alone.'>
           <AgentModels agentId={agent.id} rotationId={agent.rotation_id} />

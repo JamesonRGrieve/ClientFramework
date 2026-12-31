@@ -6,6 +6,7 @@ import { LoadProblem } from 'zephyrex/ui/load-problem';
 import Link from 'next/link.js';
 import type { ReactElement, ReactNode } from 'react';
 import { PageWithSlots } from 'zephyrex';
+import { AccessDenials } from 'zephyrex/pages/access';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from 'zephyrex/ui/card';
 import { ChainDetails } from './ChainDetails';
 import { ChainRuns } from './ChainRuns';
@@ -83,6 +84,9 @@ export function ChainPage({ params }: { params: Record<string, string> }): React
         </Section>
         <Section title='Webhooks' description='Another program starts it by a signed call, as you.'>
           <ChainWebhooks target={{ kind: 'chain', id: chain.id }} />
+        </Section>
+        <Section title='Kept out' description='Who may not reach it, whatever they are granted.'>
+          <AccessDenials resourceType='chains' resourceId={chain.id} />
         </Section>
         <Section title='Details' id={CHAIN_DETAILS_ANCHOR}>
           <ChainDetails key={chain.id} chain={chain} />
