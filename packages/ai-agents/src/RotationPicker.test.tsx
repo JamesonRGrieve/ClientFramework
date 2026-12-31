@@ -26,10 +26,10 @@ describe('useRotationName', () => {
     vi.unstubAllGlobals();
   });
 
-  it('names a rotation, the default models, and one no longer among the rotations, never by id', async () => {
+  it('names a rotation, no rotation, and one no longer among the rotations, never by id', async () => {
     const view = renderAgents(<Names ids={['fast', null, 'gone']} />);
     expect(await view.findByText(FAST)).toBeInTheDocument();
-    expect(view.getByText('The default models')).toBeInTheDocument();
+    expect(view.getByText('No rotation')).toBeInTheDocument();
     expect(view.getByText('A rotation you can no longer see')).toBeInTheDocument();
     expect(view.queryByText('gone')).toBeNull();
   });
@@ -51,7 +51,7 @@ describe('RotationPicker', () => {
     vi.unstubAllGlobals();
   });
 
-  it('offers the default models and each rotation, and says which is chosen', async () => {
+  it('offers no rotation and each rotation, and says which is chosen', async () => {
     const onChange = vi.fn();
     const user = userEvent.setup();
     const view = renderAgents(<RotationPicker value={null} onChange={onChange} />);
@@ -61,12 +61,12 @@ describe('RotationPicker', () => {
     expect(onChange).toHaveBeenLastCalledWith('fast');
   });
 
-  it('chooses no rotation for the default models', async () => {
+  it('chooses no rotation', async () => {
     const onChange = vi.fn();
     const user = userEvent.setup();
     const view = renderAgents(<RotationPicker value='fast' onChange={onChange} />);
     expect(await view.findByLabelText(PICKER)).toHaveValue('fast');
-    await user.selectOptions(view.getByLabelText(PICKER), 'The default models');
+    await user.selectOptions(view.getByLabelText(PICKER), 'No rotation');
     expect(onChange).toHaveBeenLastCalledWith(null);
   });
 

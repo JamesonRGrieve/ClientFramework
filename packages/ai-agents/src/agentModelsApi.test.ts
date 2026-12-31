@@ -56,10 +56,12 @@ describe('the agent models API', () => {
     ]);
   });
 
-  it('reads how an agent uses a model from its link to it', () => {
+  it('reads how an agent uses a model from its links to it, one off among two winning', () => {
     const link = rowOf(store.models, 'pia-cloud');
-    expect(modelUse(undefined)).toBe('rotation');
-    expect(modelUse(link)).toBe('off');
-    expect(modelUse({ ...link, enabled: true })).toBe('pinned');
+    const pin = { ...link, id: 'pia-again', enabled: true };
+    expect(modelUse([])).toBe('rotation');
+    expect(modelUse([link])).toBe('off');
+    expect(modelUse([pin])).toBe('pinned');
+    expect(modelUse([pin, link])).toBe('off');
   });
 });

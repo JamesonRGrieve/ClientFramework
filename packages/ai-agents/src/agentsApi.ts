@@ -37,7 +37,7 @@ export const AgentSchema = z.object({
   id: z.string(),
   name: z.string(),
   favourite: z.boolean(),
-  /** The rotation of model instances it thinks with; none to use its pinned instances or the default. */
+  /** The rotation of model instances it thinks with, unless it has pins; with neither, its turns fail. */
   rotation_id: optionalText,
   image_url: optionalText,
   user_id: optionalText,

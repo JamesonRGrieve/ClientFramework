@@ -36,18 +36,22 @@ const formatUse = ({ enabled }: Partial<AgentModel>): string => USE_LABELS[enabl
 const instanceTitle = (instance: ProviderInstance): string =>
   (instance.model_name ?? '') === '' ? instance.name : `${instance.name} (${instance.model_name ?? ''})`;
 
+/** Writes `write` to each of `rows` in turn, stopping at the first that is not saved. */
+const inTurn = async (rows: readonly AgentModel[], write: (row: AgentModel) => Promise<boolean>): Promise<boolean> =>
+  rows.reduce<Promise<boolean>>(async (before, row) => (await before) && write(row), Promise.resolve(true));
+
 /**
  * One model the user can see and how the agent uses it. Choosing "as its rotation says" removes the
- * agent's link to it; pinned and off are the same link, turned.
+ * agent's links to it; pinned and off are the same link, turned.
  */
 function ModelRow({
   agentId,
   instance,
-  link,
+  linksToIt,
 }: {
   agentId: string;
   instance: ProviderInstance;
-  link: AgentModel | undefined;
+  linksToIt: readonly AgentModel[];
 }): ReactElement {
   const client = useClient();
   const id = useId();
@@ -57,23 +61,27 @@ function ModelRow({
   const settle = (writing: Promise<unknown>): void => {
     void writeProblem(writing, CHANGE_FAILED).then(setProblem);
   };
+  const current = modelUse(linksToIt);
 
   const choose = (use: ModelUse): void => {
-    if (link === undefined) {
-      if (use !== 'rotation') {
-        settle(
-          (async (): Promise<void> => {
-            await linkAgentModel(client, agentId, instance.id, use === 'pinned');
-            await mutate();
-          })(),
-        );
-      }
+    if (use === current) {
       return;
     }
-    if (use === 'rotation') {
-      settle(remove.save(link, {}));
-    } else if (use !== modelUse(link)) {
-      settle(update.save(link, { enabled: use === 'pinned' }));
+    if (current === 'rotation') {
+      settle(
+        (async (): Promise<void> => {
+          await linkAgentModel(client, agentId, instance.id, use === 'pinned');
+          await mutate();
+        })(),
+      );
+    } else if (use === 'rotation') {
+      settle(inTurn(linksToIt, async (link) => remove.save(link, {})));
+    } else if (use === 'pinned') {
+      // Every link that is off is turned, or the one left off would still win.
+      const off = linksToIt.filter(({ enabled }) => !enabled);
+      settle(inTurn(off, async (link) => update.save(link, { enabled: true })));
+    } else {
+      settle(inTurn(linksToIt.slice(0, 1), async (link) => update.save(link, { enabled: false })));
     }
   };
 
@@ -84,7 +92,7 @@ function ModelRow({
         <select
           id={id}
           className='rounded-md border bg-background px-2 py-1 text-sm'
-          value={modelUse(link)}
+          value={current}
           onChange={(event) => {
             if (isUse(event.target.value)) {
               choose(event.target.value);
@@ -122,9 +130,7 @@ function UnseenModelRow({ agentId, link }: { agentId: string; link: AgentModel }
   return (
     <li className='grid gap-2 px-4 py-3 text-sm'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
-        <span>
-          A model you can no longer see: {link.enabled ? 'pinned, and skipped while unseen' : 'off for this agent'}
-        </span>
+        <span>A model you can no longer see: {link.enabled ? 'pinned' : 'off for this agent'}</span>
         <Button type='button' size='sm' variant='ghost' onClick={() => settle(remove.save(link, {}))}>
           Remove
         </Button>
@@ -135,22 +141,39 @@ function UnseenModelRow({ agentId, link }: { agentId: string; link: AgentModel }
   );
 }
 
-/** What the agent thinks on, in one sentence, from its links and its rotation. */
+/**
+ * What the agent thinks on, in one sentence, as the server picks it: its pins (a model linked both
+ * ways is off), in the order linked; with none, its rotation; with neither, nothing, and its turns
+ * fail. A pinned agent none of whose pins can be used fails too, never falling back to its rotation.
+ */
 function thinksOn(
   links: readonly AgentModel[],
-  named: (instanceId: string) => string,
-  /** The rotation’s name, or null for the default models. */
+  seen: readonly ProviderInstance[],
+  /** The rotation’s name, or null for none. */
   rotation: string | null,
 ): string {
-  const pins = links.filter(({ enabled }) => enabled).map(({ provider_instance_id: instance }) => named(instance));
-  const off = links.filter(({ enabled }) => !enabled).length;
-  const offModels = off === 1 ? 'One model is' : `${String(off)} models are`;
-  const never = off === 0 ? '' : ` ${offModels} off for it.`;
-  if (pins.length > 0) {
-    return `It thinks only on its pinned models, in the order pinned: ${pins.join(', ')}.${never}`;
+  const off = new Set(links.filter(({ enabled }) => !enabled).map(({ provider_instance_id: instance }) => instance));
+  const pinned = [
+    ...new Set(
+      links
+        .filter(({ enabled, provider_instance_id: instance }) => enabled && !off.has(instance))
+        .map(({ provider_instance_id: instance }) => instance),
+    ),
+  ];
+  const offModels = off.size === 1 ? 'One model is' : `${String(off.size)} models are`;
+  const never = off.size === 0 ? '' : ` ${offModels} off for it.`;
+  if (pinned.length > 0) {
+    const pins = pinned.map((instanceId) => seen.find(({ id }) => id === instanceId));
+    if (pins.every((pin) => pin?.enabled === false)) {
+      return `Every model it is pinned to is switched off for everyone, so its turns fail until one is switched on or another is pinned.${never}`;
+    }
+    const names = pins.map((pin) => (pin === undefined ? 'a model you can no longer see' : instanceTitle(pin)));
+    return `It thinks only on its pinned models, in the order pinned: ${names.join(', ')}.${never}`;
   }
-  const fallback = rotation === null ? 'the default models' : `its rotation, ${rotation}`;
-  return `It thinks on ${fallback}.${never}`;
+  if (rotation === null) {
+    return `It has no models to think on, so its turns fail: choose a rotation it thinks with, or pin a model.${never}`;
+  }
+  return `It thinks on its rotation, ${rotation}.${never}`;
 }
 
 /**
@@ -185,24 +208,20 @@ export function AgentModels({
   }
   const seen = instances.data;
   const linked = links.data;
-  const linkTo = (instanceId: string): AgentModel | undefined =>
-    linked.find(({ provider_instance_id: instance }) => instance === instanceId);
-  const named = (instanceId: string): string => {
-    const instance = seen.find(({ id }) => id === instanceId);
-    return instance === undefined ? 'a model you can no longer see' : instanceTitle(instance);
-  };
+  const linksTo = (instanceId: string): AgentModel[] =>
+    linked.filter(({ provider_instance_id: instance }) => instance === instanceId);
   const unseen = linked.filter(({ provider_instance_id: instance }) => !seen.some(({ id }) => id === instance));
   return (
     <div className='grid gap-4'>
       <p className='text-sm'>
-        {thinksOn(linked, named, rotationId === null || rotationId === undefined ? null : rotationName(rotationId))}
+        {thinksOn(linked, seen, rotationId === null || rotationId === undefined ? null : rotationName(rotationId))}
       </p>
       {seen.length === 0 && unseen.length === 0 ? (
-        <ListStatus loading={false}>No models you can use: it thinks on its rotation.</ListStatus>
+        <ListStatus loading={false}>No models you can see to pin or switch off.</ListStatus>
       ) : (
         <ul aria-label='Models' className='divide-y rounded-md border'>
           {seen.map((instance) => (
-            <ModelRow key={instance.id} agentId={agentId} instance={instance} link={linkTo(instance.id)} />
+            <ModelRow key={instance.id} agentId={agentId} instance={instance} linksToIt={linksTo(instance.id)} />
           ))}
           {unseen.map((link) => (
             <UnseenModelRow key={link.id} agentId={agentId} link={link} />

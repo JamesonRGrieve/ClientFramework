@@ -6,7 +6,7 @@ import { type ReactElement, useId } from 'react';
 import { useRotations } from './agentsApi';
 
 const DEFAULT = '';
-const DEFAULT_MODELS = 'The default models';
+const NO_ROTATION = 'No rotation';
 
 /**
  * How a rotation an agent thinks with reads where it is shown, not chosen (a conflict panel's
@@ -17,7 +17,7 @@ export function useRotationName(): (rotationId: string | null | undefined) => st
   const { data: rotations, error } = useRotations();
   return (rotationId) => {
     if (rotationId === null || rotationId === undefined) {
-      return DEFAULT_MODELS;
+      return NO_ROTATION;
     }
     if (rotations === undefined) {
       return error === undefined ? 'A rotation not known yet' : 'A rotation whose name couldn’t be loaded';
@@ -27,9 +27,9 @@ export function useRotationName(): (rotationId: string | null | undefined) => st
 }
 
 /**
- * Choose the rotation of model instances an agent thinks with, or none (the default). When the
+ * Choose the rotation of model instances an agent thinks with, or none (then it thinks only on its pins). When the
  * rotations fail to load, the rotation chosen is still shown as chosen, by a disabled option, so the
- * form never claims the default models and an unchanged save sends nothing.
+ * form never claims no rotation and an unchanged save sends nothing.
  */
 export function RotationPicker({
   value,
@@ -50,7 +50,7 @@ export function RotationPicker({
         value={value ?? DEFAULT}
         onChange={(event) => onChange(event.target.value === DEFAULT ? null : event.target.value)}
       >
-        <option value={DEFAULT}>{DEFAULT_MODELS}</option>
+        <option value={DEFAULT}>{NO_ROTATION}</option>
         {unnamed && (
           <option value={value} disabled>
             Current rotation (names couldn&apos;t be loaded)

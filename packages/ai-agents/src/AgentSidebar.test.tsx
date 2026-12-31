@@ -36,7 +36,7 @@ describe('AgentSidebar', () => {
     await vi.waitFor(() => {
       expect(rotation).toHaveValue('fast');
     });
-    await user.selectOptions(rotation, 'The default models');
+    await user.selectOptions(rotation, 'No rotation');
     await vi.waitFor(() => {
       expect(rowOf(store.agents, AGENT_ID).rotation_id).toBeNull();
     });

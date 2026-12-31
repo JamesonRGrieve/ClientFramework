@@ -41,12 +41,15 @@ export const useAgentModels = (agentId: string): SWRResponse<AgentModel[], Error
     sort: (a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''),
   });
 
-/** How the agent uses a model, read from its link to it (none: as its rotation says). */
-export const modelUse = (link: AgentModel | undefined): ModelUse => {
-  if (link === undefined) {
+/**
+ * How the agent uses a model, read from its links to it: none, as its rotation says. The server
+ * keeps no rule against two links to one model (two tabs), and one off among them wins.
+ */
+export const modelUse = (linksToIt: readonly AgentModel[]): ModelUse => {
+  if (linksToIt.length === 0) {
     return 'rotation';
   }
-  return link.enabled ? 'pinned' : 'off';
+  return linksToIt.some(({ enabled }) => !enabled) ? 'off' : 'pinned';
 };
 
 /** Pins a model to the agent (`enabled`), or switches it off for the agent, where it has no link yet. */

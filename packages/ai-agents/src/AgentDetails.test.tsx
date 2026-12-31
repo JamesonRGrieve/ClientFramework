@@ -63,7 +63,7 @@ describe('AgentDetails', () => {
     await user.selectOptions(view.getByLabelText('Thinks with'), 'Fast models');
     await user.click(view.getByRole('button', { name: SAVE }));
     expect(await view.findByRole('radio', { name: 'Yours: Fast models' })).toBeChecked();
-    expect(view.getByRole('radio', { name: 'Current: The default models' })).not.toBeChecked();
+    expect(view.getByRole('radio', { name: 'Current: No rotation' })).not.toBeChecked();
   });
 
   it('says when there is nothing to save, and wants a name', async () => {
