@@ -49,6 +49,7 @@ function SecretShownOnce({ secret }: { secret: WebhookSecret }): ReactElement {
         Callers send {secret.timestamp_header} (Unix seconds) and {secret.signature_header}: sha256= the HMAC-SHA256 of the
         timestamp, a dot and the body, keyed by the secret.
       </p>
+      <p className='font-medium'>Any secret it had before no longer works: callers still signing with it are refused.</p>
     </div>
   );
 }

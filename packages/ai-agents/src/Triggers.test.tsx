@@ -47,6 +47,9 @@ describe('Triggers', () => {
     expect(await view.findByRole('status')).toHaveTextContent(
       /never shown again\.whsec-shown-onceCallers send X-Zephyrex-Timestamp .* and X-Zephyrex-Signature/,
     );
+    expect(view.getByRole('status')).toHaveTextContent(
+      'Any secret it had before no longer works: callers still signing with it are refused.',
+    );
   });
 
   it('makes a schedule, checking it first', async () => {

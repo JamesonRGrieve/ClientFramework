@@ -25,6 +25,8 @@ import {
 const MAX_NAME_LENGTH = 200;
 const UNNAMED = 'Unnamed webhook';
 const CHANGE_FAILED = 'The webhook could not be changed.';
+const NO_FIRST_SECRET =
+  'The webhook was made, but its secret wasn’t, so it refuses every call: give it one with “New signing secret” in its row.';
 
 /** What a call to a webhook carries and gets back, for what it starts. */
 const CALL_HINTS: Readonly<Record<WebhookTarget['kind'], string>> = {
@@ -35,7 +37,14 @@ const CALL_HINTS: Readonly<Record<WebhookTarget['kind'], string>> = {
 };
 
 /** A webhook's new secret, shown once, with how a caller signs. */
-function SecretShownOnce({ secret }: { secret: ChainWebhookSecret }): ReactElement {
+function SecretShownOnce({
+  secret,
+  replaced,
+}: {
+  secret: ChainWebhookSecret;
+  /** Whether it replaced the webhook's secret, which stops working at once. */
+  replaced: boolean;
+}): ReactElement {
   return (
     <div role='status' className='grid gap-1 rounded border p-3 text-xs'>
       <p className='font-medium'>Copy this secret now: it is never shown again.</p>
@@ -44,6 +53,9 @@ function SecretShownOnce({ secret }: { secret: ChainWebhookSecret }): ReactEleme
         Callers send {secret.timestamp_header} (Unix seconds) and {secret.signature_header}: sha256= the HMAC-SHA256 of the
         timestamp, a dot and the body, keyed by the secret. An unsigned, stale or repeated call is refused.
       </p>
+      {replaced && (
+        <p className='font-medium'>The secret it had before no longer works: callers still signing with it are refused.</p>
+      )}
     </div>
   );
 }
@@ -111,7 +123,7 @@ function WebhookRow({ webhook }: { webhook: ChainWebhook }): ReactElement {
           Delete
         </Button>
       </div>
-      {secret !== null && <SecretShownOnce secret={secret} />}
+      {secret !== null && <SecretShownOnce secret={secret} replaced />}
       <GuardedConflict
         action={update}
         fields={[{ key: 'enabled', label: 'On', format: ({ enabled }) => (enabled === true ? 'Yes' : 'No') }]}
@@ -138,15 +150,21 @@ function NewWebhookForm({ target }: { target: WebhookTarget }): ReactElement {
   const submit = (event: SyntheticEvent<HTMLFormElement>): void => {
     event.preventDefault();
     setSecret(null);
-    const making = (async (): Promise<void> => {
-      const made = await createChainWebhook(client, target, {
-        name: label.trim() === '' ? null : label.trim(),
-        enabled: true,
-      });
+    void (async (): Promise<void> => {
+      const making = createChainWebhook(client, target, { name: label.trim() === '' ? null : label.trim(), enabled: true });
+      const notMade = await writeProblem(making, 'The webhook could not be made.');
+      if (notMade !== null) {
+        setProblem(notMade);
+        return;
+      }
+      const made = await making;
       setLabel('');
-      setSecret(await newChainWebhookSecret(client, made.id));
+      const giving = (async (): Promise<void> => {
+        setSecret(await newChainWebhookSecret(client, made.id));
+      })();
+      // Made without a secret, it refuses every call: making another would leave this one so.
+      setProblem((await writeProblem(giving, NO_FIRST_SECRET)) === null ? null : NO_FIRST_SECRET);
     })();
-    void writeProblem(making, 'The webhook could not be made.').then(setProblem);
   };
 
   return (
@@ -166,7 +184,7 @@ function NewWebhookForm({ target }: { target: WebhookTarget }): ReactElement {
       <div>
         <Button type='submit'>Make webhook</Button>
       </div>
-      {secret !== null && <SecretShownOnce secret={secret} />}
+      {secret !== null && <SecretShownOnce secret={secret} replaced={false} />}
       <ProblemText>{problem}</ProblemText>
     </form>
   );

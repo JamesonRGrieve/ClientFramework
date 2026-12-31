@@ -1,16 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { within } from '@testing-library/react';
+import { render, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { nth } from 'zephyrex/testing';
-import { rowOf } from 'zephyrex/testing/msw';
-import { CHAIN_ID, chainsFixture, shownSecret } from './chains.mocks';
+import { nth, TestWrapper } from 'zephyrex/testing';
+import { fetchFrom, rowOf } from 'zephyrex/testing/msw';
+import { CHAIN_ID, chainHandlers, chainsFixture, shownSecret } from './chains.mocks';
 import { ChainWebhooks, PromptWebhooksSlot } from './ChainWebhooks';
+import { CHAIN_WEBHOOK_ENDPOINT } from './chainWebhooksApi';
 import { renderChains } from './testing.mocks';
 
 const CHAIN = { kind: 'chain', id: CHAIN_ID } as const;
 const MAKE = 'Make webhook';
+const WHAT_CALLS_IT = 'What calls it (optional)';
+const OLD_SECRET_STOPS = /The secret it had before no longer works/;
 const NEVER_AGAIN = /never shown again\./;
+/** A secret that could not be made, as a server that is down answers. */
+const HTTP_UNAVAILABLE = 503;
 
 describe('ChainWebhooks', () => {
   afterEach(() => {
@@ -51,18 +57,50 @@ describe('ChainWebhooks', () => {
     expect(shown).toHaveTextContent(NEVER_AGAIN);
     expect(shown).toHaveTextContent(shownSecret('wh-digest'));
     expect(shown).toHaveTextContent(/Callers send X-Zephyrex-Timestamp .* and X-Zephyrex-Signature/);
+    expect(shown).toHaveTextContent(OLD_SECRET_STOPS);
   });
 
   it('makes a webhook for the chain and gives it its first secret at once', async () => {
     const store = chainsFixture();
     const user = userEvent.setup();
     const view = renderChains(<ChainWebhooks target={CHAIN} />, store);
-    await user.type(await view.findByLabelText('What calls it (optional)'), '  Shop form ');
+    await user.type(await view.findByLabelText(WHAT_CALLS_IT), '  Shop form ');
     await user.click(view.getByRole('button', { name: MAKE }));
     const form = view.getByRole('form', { name: 'New webhook' });
-    expect(await within(form).findByRole('status')).toHaveTextContent(shownSecret('chain_webhook-1'));
+    const shown = await within(form).findByRole('status');
+    expect(shown).toHaveTextContent(shownSecret('chain_webhook-1'));
+    expect(shown).not.toHaveTextContent(OLD_SECRET_STOPS);
     expect(store.webhooks.at(-1)).toMatchObject({ chain_id: CHAIN_ID, prompt_id: null, name: 'Shop form', enabled: true });
-    expect(view.getByLabelText('What calls it (optional)')).toHaveValue('');
+    expect(view.getByLabelText(WHAT_CALLS_IT)).toHaveValue('');
+  });
+
+  it('says a webhook made without its first secret was made, and how to give it one', async () => {
+    const store = chainsFixture();
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        fetchFrom([
+          http.post(`*${CHAIN_WEBHOOK_ENDPOINT}/:id/secret`, () =>
+            HttpResponse.json({ detail: 'Server unavailable' }, { status: HTTP_UNAVAILABLE }),
+          ),
+          ...chainHandlers(store),
+        ]),
+      ),
+    );
+    const view = render(
+      <TestWrapper>
+        <ChainWebhooks target={CHAIN} />
+      </TestWrapper>,
+    );
+    await user.click(await view.findByRole('button', { name: MAKE }));
+    expect(
+      await view.findByText(
+        'The webhook was made, but its secret wasn’t, so it refuses every call: give it one with “New signing secret” in its row.',
+      ),
+    ).toBeInTheDocument();
+    expect(store.webhooks.at(-1)).toMatchObject({ id: 'chain_webhook-1', chain_id: CHAIN_ID });
+    expect(view.queryByText(NEVER_AGAIN)).toBeNull();
   });
 
   it('says when nothing outside starts it', async () => {
