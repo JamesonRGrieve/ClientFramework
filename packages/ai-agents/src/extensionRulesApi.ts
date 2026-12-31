@@ -60,19 +60,19 @@ export const extensionTitle = (name: string): string => {
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
-const byCreation = (a: { created_at?: string | null }, b: { created_at?: string | null }): number =>
+const byCreation = (a: { created_at?: string | null | undefined }, b: { created_at?: string | null | undefined }): number =>
   (a.created_at ?? '').localeCompare(b.created_at ?? '');
 
 /** The rules of the teams the user is in (members read them), or of `teamId` alone. */
 export const useTeamExtensionRules = (teamId?: string): SWRResponse<TeamExtension[], Error, undefined> =>
-  useList(TEAM_EXTENSION_ENDPOINT, 'team_extensions', TeamExtensionSchema, {
+  useList<TeamExtension>(TEAM_EXTENSION_ENDPOINT, 'team_extensions', TeamExtensionSchema, {
     ...(teamId === undefined ? {} : { params: { team_id: teamId } }),
     sort: byCreation,
   });
 
 /** The user's own choices (the server answers each user with theirs alone). */
 export const useExtensionChoices = (): SWRResponse<UserExtension[], Error, undefined> =>
-  useList(USER_EXTENSION_ENDPOINT, 'user_extensions', UserExtensionSchema, { sort: byCreation });
+  useList<UserExtension>(USER_EXTENSION_ENDPOINT, 'user_extensions', UserExtensionSchema, { sort: byCreation });
 
 /**
  * The rule that counts among one team's rules about one extension: none is up to each user, and of

@@ -32,6 +32,8 @@ import {
 
 const client = new ZephyrexClient({ baseUrl: testConfig.server.baseUrl });
 const LOADED = `"${RULES_VERSION}"`;
+const SEARCH_RULE = 'rule-search';
+const MAIL_CHOICE = 'choice-mail';
 
 describe('the extension rules API', () => {
   let store = rulesFixture();
@@ -50,11 +52,11 @@ describe('the extension rules API', () => {
 
   it('reads one team’s rules, every team’s the user can read, and the user’s own choices', async () => {
     const lab = await loaded(() => useTeamExtensionRules(LAB));
-    expect(lab.map(({ id }) => id)).toEqual(['rule-search']);
+    expect(lab.map(({ id }) => id)).toEqual([SEARCH_RULE]);
     const every = await loaded(() => useTeamExtensionRules());
-    expect(every.map(({ id }) => id)).toEqual(['rule-search', 'rule-mail']);
+    expect(every.map(({ id }) => id)).toEqual([SEARCH_RULE, 'rule-mail']);
     const mine = await loaded(() => useExtensionChoices());
-    expect(mine.map(({ id }) => id)).toEqual(['choice-mail']);
+    expect(mine.map(({ id }) => id)).toEqual([MAIL_CHOICE]);
   });
 
   it('makes a team’s first rule and the user’s first choice, then changes each guarded by the row as loaded', async () => {
@@ -69,11 +71,11 @@ describe('the extension rules API', () => {
       enabled: false,
     });
     const rule = renderHook(() => useTeamRuleChange(LAB), { wrapper: TestWrapper }).result;
-    await expect(rule.current.save(rowOf(store.rules, 'rule-search'), { rule: 'user' })).resolves.toBe(true);
-    expect(rowOf(store.rules, 'rule-search').rule).toBe('user');
+    await expect(rule.current.save(rowOf(store.rules, SEARCH_RULE), { rule: 'user' })).resolves.toBe(true);
+    expect(rowOf(store.rules, SEARCH_RULE).rule).toBe('user');
     const choice = renderHook(() => useChoiceChange(), { wrapper: TestWrapper }).result;
-    await expect(choice.current.save(rowOf(store.choices, 'choice-mail'), { enabled: true })).resolves.toBe(true);
-    expect(rowOf(store.choices, 'choice-mail').enabled).toBe(true);
+    await expect(choice.current.save(rowOf(store.choices, MAIL_CHOICE), { enabled: true })).resolves.toBe(true);
+    expect(rowOf(store.choices, MAIL_CHOICE).enabled).toBe(true);
     expect(writesOf(calls)).toEqual([
       [
         'POST',
