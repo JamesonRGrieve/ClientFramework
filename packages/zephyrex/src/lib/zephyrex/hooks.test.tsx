@@ -156,7 +156,7 @@ describe('useRole', () => {
     expect(defaultId.current.isAdmin).toBe(false);
   });
 
-  it('takes the default ids from a server older than the built-in roles, and none from a failed read', async () => {
+  it('assumes the default ids on a server older than the built-in roles, and none from an answer without roles', async () => {
     const fetchMock = vi.fn(async (url: string) => {
       const path = url.replace(BASE, '');
       if (path === BUILT_IN_ROLES_PATH) {

@@ -21,8 +21,9 @@ const ADMIN_ID = 'FFFFFFFF-0000-0000-AAAA-FFFFFFFFFFFF';
 const SUPERADMIN_ID = 'FFFFFFFF-0000-0000-FFFF-FFFFFFFFFFFF';
 
 /**
- * The built-in roles of a server left at its default settings: what a server older than the
- * built-in roles route has, and what the test and story servers answer.
+ * The built-in roles of a server left at its default settings, and what the test and story servers
+ * answer. A server older than the built-in roles route doesn't tell its ids, so these are assumed
+ * for it, as before; such a server set up with its own ids shows nobody as admin until updated.
  */
 export const DEFAULT_BUILT_IN_ROLES: readonly BuiltInRole[] = [
   { id: USER_ID, name: 'user', friendly_name: 'User', parent_id: null },

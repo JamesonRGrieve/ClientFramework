@@ -159,7 +159,8 @@ export const ADMIN_ROLE_ID = builtInRoleId(DEFAULT_BUILT_IN_ROLES, 'admin') ?? '
 
 /**
  * This server's built-in roles (`user`, `admin`, `superadmin`) and their ids. A server older than
- * the route answers 404: it has the default ids, so those are its answer. Teams' own roles are not
+ * the route answers 404 and doesn't tell its ids, so the default ones are assumed, as before: one
+ * set up with its own ids shows nobody as admin until it is updated. Teams' own roles are not
  * among them.
  */
 export function useBuiltInRoles(): SWRResponse<readonly BuiltInRole[], Error, undefined> {
