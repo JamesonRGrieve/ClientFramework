@@ -20,7 +20,7 @@ const optionalText = z.string().nullable().optional();
  * `provider` is the server's to say, and stays when the account is unlinked: the agent keeps off its
  * user's other accounts there until the connection is removed.
  */
-export const AgentAccountSchema = z.object({
+const AgentAccountSchema = z.object({
   id: z.string(),
   agent_id: z.string(),
   identity_id: z.string(),
@@ -31,7 +31,7 @@ export const AgentAccountSchema = z.object({
 export type AgentAccount = z.infer<typeof AgentAccountSchema>;
 
 /** One of the signed-in user's accounts at an identity provider; the server never returns its tokens. */
-export const OutsideAccountSchema = z.object({
+const OutsideAccountSchema = z.object({
   id: z.string(),
   provider: z.string(),
   email: optionalText,
